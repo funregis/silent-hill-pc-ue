@@ -150,6 +150,17 @@ SH_TEST(json_merge_array_positions_after_and_before) {
     SH_CHECK(has(w, "\"$after\": no entry id = 7"));
 }
 
+// The entries are looked up by a table of names, which has to follow every insertion, move and removal.
+SH_TEST(json_merge_names_follow_moves_and_removals) {
+    SH_CHECK(merged(R"([{"id":"a"},{"id":"b"},{"id":"c"}])",
+                    R"([{"id":"a","$remove":true},{"id":"c","v":1},{"id":"n","$before":"c"},{"id":"b","v":2},)"
+                    R"({"id":"z"},{"id":"c","v":3,"$before":"b"},{"id":"z","v":4},{"id":"n","v":5}])") ==
+             R"([{"id":"c","v":3},{"id":"b","v":2},{"id":"n","v":5},{"id":"z","v":4}])");
+    // Of two entries of one name, the first is the one a patch changes.
+    SH_CHECK(merged(R"([{"id":"a","v":1},{"id":"a","v":2}])", R"([{"id":"a","v":3}])") ==
+             R"([{"id":"a","v":3},{"id":"a","v":2}])");
+}
+
 SH_TEST(json_merge_keyless_and_scalar_arrays_replace_unless_append) {
     MergeStats s;
     SH_CHECK(merged(R"({"a": [1, 2, 3]})", R"({"a": [4]})", &s) == R"({"a":[4]})");
