@@ -556,6 +556,7 @@ void apply_settings_before_window() {
     graphics.extra_lights = sh::config::settings().extraLights;
     sh::scene::set_texture_cache(static_cast<std::size_t>(std::max(0, sh::config::settings().textureCacheMb)) << 20,
                                  static_cast<std::uint32_t>(std::max(2, sh::config::settings().textureCacheMaps)));
+    sh::scene::set_texture_blocks(sh::config::settings().textureCompression != 0);
     // The rest of a map's textures ahead of their use: within that cache and a quarter of the machine's memory, since
     // the decoded pictures stay in it too.
     if (sh::config::settings().textureWarmup != 0)

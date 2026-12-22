@@ -684,13 +684,23 @@ struct SceneRenderer::Impl {
         for (;;) {
             const SceneTexture& t = scaled ? *scaled : source;
             // An upscaled picture is minified at a distance: its levels are built here, the shader picks them.
+            const bool packed = !scaled && !t.blocks.empty() && device.caps().blockTextures;
             const std::vector<SceneTexture> made =
-                t.mipmapped && (scaled || t.levels.empty()) ? sh::scene::mip_levels(t) : std::vector<SceneTexture>{};
+                !packed && t.mipmapped && (scaled || t.levels.empty()) ? sh::scene::mip_levels(t) : std::vector<SceneTexture>{};
             const std::vector<SceneTexture>& mips = t.mipmapped && !scaled && !t.levels.empty() ? t.levels : made;
-            TextureDesc desc{TextureFormat::RGBA8, static_cast<std::uint32_t>(t.width),
+            TextureDesc desc{packed ? TextureFormat::BC7 : TextureFormat::RGBA8, static_cast<std::uint32_t>(t.width),
                              static_cast<std::uint32_t>(t.height), kUsageSampled, name};
-            desc.mipLevels = static_cast<std::uint32_t>(mips.size() + 1);
+            desc.mipLevels = static_cast<std::uint32_t>(packed ? t.blocks.size() : mips.size() + 1);
             auto tex = device.createTexture(desc);
+            if (tex && packed) {
+                for (std::uint32_t l = 0; l < desc.mipLevels; ++l) {
+                    upload_left -= static_cast<std::int64_t>(t.blocks[l].size());
+                    cmd.uploadTextureLevel(tex.value(), l, {0, 0, std::max(t.width >> l, 1), std::max(t.height >> l, 1)},
+                                           std::as_bytes(std::span(t.blocks[l])));
+                }
+                if (desc.mipLevels > 1) mip_levels[tex.value().raw] = desc.mipLevels;
+                return tex;
+            }
             if (tex) {
                 upload_left -= static_cast<std::int64_t>(t.rgba.size());
                 for (const SceneTexture& mip : mips) upload_left -= static_cast<std::int64_t>(mip.rgba.size());
@@ -1261,6 +1271,7 @@ SceneRenderer::~SceneRenderer() = default;
 Result<std::unique_ptr<SceneRenderer>> SceneRenderer::create(Device& device, TextureFormat color_format) {
     using R = Result<std::unique_ptr<SceneRenderer>>;
     auto impl = std::make_unique<Impl>(device, color_format);
+    allow_texture_blocks(device.caps().blockTextures);
     const auto vsrc = shaders::sceneVert();
     const auto fsrc = shaders::sceneFrag();
     if (spirvBackend(device.backend()) && (vsrc.spirv.empty() || fsrc.spirv.empty()))

@@ -443,6 +443,13 @@ void set_texture_warmup(std::size_t bytes);
 void set_texture_side(int max_side);
 // `t` by set_texture_side.
 SceneTexture sized_texture(SceneTexture t);
+// Large pictures are packed into BC7 blocks as they are decoded, a quarter of the video memory (off at the start).
+// Pictures already decoded stay as they are.
+void set_texture_blocks(bool on);
+// The renderer's word on set_texture_blocks: the device takes such textures. Without it none is packed.
+void allow_texture_blocks(bool taken);
+// Makes the mip chain of a `mipmapped` picture ahead of its upload, packed by set_texture_blocks. For the workers.
+void prepare_levels(SceneTexture& t);
 void warm_map_textures();
 // Whether the video memory has room for them (the renderer tells; none are read before it did).
 void allow_texture_warmup(bool room);

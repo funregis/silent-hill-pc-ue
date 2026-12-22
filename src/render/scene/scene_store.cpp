@@ -2,6 +2,7 @@
 // and the C face of scene_c.h.
 
 #include "render/scene/area_cells.h"
+#include "render/scene/bc7_encode.h"
 #include "render/scene/scene.h"
 #include "render/scene/scene_c.h"
 
@@ -36,11 +37,13 @@ struct TextureEntry {
     std::uint32_t used = 0;
 };
 
-// What a decoded texture holds in memory, its levels included; its GPU copy is about as big.
+// What a decoded texture holds in memory, its levels included; its GPU copy is about as big, or a quarter of it in
+// blocks.
 std::size_t memory_of(const TextureEntry& e) {
     if (!e.texture) return 0;
     std::size_t bytes = e.texture->rgba.size();
     for (const SceneTexture& level : e.texture->levels) bytes += level.rgba.size();
+    for (const std::vector<std::uint8_t>& level : e.texture->blocks) bytes += level.size();
     return bytes;
 }
 struct ModelFile {
@@ -124,6 +127,15 @@ void drop_early_textures(Store& s) {
 Store& store() {
     static Store* s = new Store;  // never destroyed: renderers may outlive static destructors at exit
     return *s;
+}
+
+// set_texture_blocks and allow_texture_blocks, read by the same workers as texture_side.
+struct BlockSwitch {
+    std::atomic<bool> wanted{false}, taken{false};
+};
+BlockSwitch& texture_blocks() {
+    static BlockSwitch blocks;
+    return blocks;
 }
 
 // set_texture_side: the workers that decode read it too.
@@ -354,7 +366,7 @@ Result<SceneTexture> decode_whole(const std::vector<std::uint8_t>& png,
     if (decoded) {
         decoded.value() = sized_texture(std::move(decoded.value()));
         decoded.value().mipmapped = mipmapped || hi_res(decoded.value());
-        if (decoded.value().mipmapped) decoded.value().levels = mip_levels(decoded.value());
+        prepare_levels(decoded.value());
     }
     return decoded;
 }
@@ -442,6 +454,21 @@ void set_texture_side(int max_side) {
 SceneTexture sized_texture(SceneTexture t) {
     const int side = texture_side();
     return side > 0 && (t.width > side || t.height > side) ? fit_texture(t, side) : t;
+}
+
+void set_texture_blocks(bool on) { texture_blocks().wanted = on; }
+
+void allow_texture_blocks(bool taken) { texture_blocks().taken = taken; }
+
+void prepare_levels(SceneTexture& t) {
+    if (!t.mipmapped || t.width <= 0 || t.height <= 0) return;
+    t.levels = mip_levels(t);
+    // A small picture of a mod saves nothing worth its loss.
+    if (!texture_blocks().wanted || !texture_blocks().taken || !hi_res(t)) return;
+    t.blocks.push_back(encode_bc7(t.rgba, t.width, t.height));
+    for (const SceneTexture& level : t.levels)
+        t.blocks.push_back(encode_bc7(level.rgba, level.width, level.height));
+    t.levels = {};
 }
 
 void set_texture_warmup(std::size_t bytes) { store().warm_limit = bytes; }
@@ -566,7 +593,7 @@ void prefetch_textures(std::span<const std::pair<std::string, int>> wanted) {
             }
             j.out = sized_texture(std::move(decoded.value()));
             j.out->mipmapped = j.mipmapped || hi_res(*j.out);
-            if (j.out->mipmapped) j.out->levels = mip_levels(*j.out);
+            prepare_levels(*j.out);
         }
     };
     const std::size_t threads =

@@ -157,6 +157,12 @@ if(SH_TEST_PICTURE IN_LIST SH_TEST_SOURCES)
                  INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/third_party")
 endif()
 
+# Its blocks are read back by the same decoder.
+set(SH_TEST_BC7_ENCODE "${CMAKE_CURRENT_SOURCE_DIR}/render/bc7_encode_test.cpp")
+if(SH_TEST_BC7_ENCODE IN_LIST SH_TEST_SOURCES)
+    set_property(SOURCE "${SH_TEST_BC7_ENCODE}" APPEND PROPERTY INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/third_party")
+endif()
+
 # The check of a mod's model file and the registry of oversized ones are compiled into the game (src/formats/game,
 # src/render/geometry); their tests build the files themselves (the registry's game host stays out).
 set(SH_TEST_MODEL_FILE_CHECK "${CMAKE_CURRENT_SOURCE_DIR}/render/model_file_check_test.cpp")

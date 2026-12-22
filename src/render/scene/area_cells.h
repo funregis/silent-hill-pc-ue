@@ -85,6 +85,9 @@ struct SceneTexture {
     bool mipmapped = false;
     // Its mip_levels() when they were made ahead of the upload (prefetch_textures); empty: made at the upload.
     std::vector<SceneTexture> levels;
+    // The picture and its levels as BC7 blocks, the largest first, for a device that takes them (set_texture_blocks);
+    // `levels` is empty then.
+    std::vector<std::vector<std::uint8_t>> blocks;
 };
 
 // The levels below `t` for a mip chain: each half the one before (sides rounded down, at least 1), colour averaged
