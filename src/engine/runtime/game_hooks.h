@@ -19,6 +19,8 @@ namespace sh::hooks {
 void install_game_script_hosts();
 void game_boot();                 // the boot scripts registered their handlers
 // -1 easy, 0 normal, 1 hard; `story`: the story of the new game (a mod's, mod.json "stories"), empty for the game's.
+// The row picked in the New Game list (difficulties.json "label"), for the game.new_game event that follows.
+void set_new_game_choice(const std::string& label);
 void game_new(int difficulty, const std::string& story = {});
 // The start of a mod's story chosen on the new game's story choice: `event` (the story's "start", by default
 // "story.start") with the story's id. False when a handler cancelled it.

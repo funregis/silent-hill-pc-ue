@@ -9,6 +9,8 @@ namespace {
 constexpr FieldInfo kNewGame[] = {
     {"difficulty", "string", false, "easy, normal or hard"},
     {"story", "string", false, "the story of the new game (a mod's, mod.json \"stories\"); \"\" for the game's own"},
+    {"choice", "string", false,
+     "the row picked in the New Game list (its label in difficulties.json); \"\" without one"},
 };
 constexpr FieldInfo kStory[] = {{"story", "string", false, "the story's id, e.g. cybil_story:main"}};
 constexpr FieldInfo kSlot[] = {

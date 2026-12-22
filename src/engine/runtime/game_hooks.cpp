@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace sh::hooks {
 
@@ -305,12 +306,20 @@ void game_boot() {
     }
 }
 
+namespace {
+std::string s_new_game_choice;
+}
+
+void set_new_game_choice(const std::string& label) { s_new_game_choice = label; }
+
 void game_new(int difficulty, const std::string& story) {
     s_flags_valid = false;
+    const std::string choice = std::exchange(s_new_game_choice, {});
     if (listening("game.new_game")) {
         Event ev("game.new_game");
         ev.set("difficulty", std::string(difficulty < 0 ? "easy" : difficulty > 0 ? "hard" : "normal"), true);
         ev.set("story", story, true);
+        ev.set("choice", choice, true);
         bus().emit(ev);
     }
 }

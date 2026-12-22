@@ -128,6 +128,12 @@ struct StoryBoot {
 };
 StoryBoot g_story_boot;
 
+// Tells the scripts which row of the difficulty list the new game was started from.
+void note_choice(int difficulty_index) {
+    const char* label = link::difficulty_label(difficulty_index);
+    sh::hooks::set_new_game_choice(label != nullptr ? label : "");
+}
+
 // The New Game boot of the title menu, also run by the map warp: the savegame wipe, the run hooks, the player and
 // the first map load. `story`: the story the game belongs to (a mod's), empty for the game's own.
 void new_game_boot(int map_id, std::int32_t base_difficulty, bool warp = false, const std::string& story = {}) {
@@ -435,6 +441,7 @@ public:
             map_id = 0;
         }
         g_story_boot = {};
+        note_choice(difficulty);
         new_game_boot(map_id, link::difficulty_base(difficulty));
     }
     int story_count() const override { return static_cast<int>(sh::mods::active_stories().size()); }
@@ -475,6 +482,7 @@ public:
         sh::mods::StoryNewGame game;
         game.story = stories[row - 1].decl.id;
         game.difficulty = link::difficulty_base(difficulty);
+        note_choice(difficulty);
         story_new_game(game, difficulty);
     }
     bool skip_opening_movie() const override { return g_story_boot.skip_movie; }
