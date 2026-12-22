@@ -87,6 +87,7 @@ While a session runs, the console's cheats, the debug menu and the editor work o
 | --- | --- | --- |
 | `show_multiplayer` | 1 | the title's MULTIPLAYER entry (Options > Interface > Show Multiplayer) |
 | `split_screen` | 0 | the halves of a split screen: 0 side by side, 1 one above the other (Options > Graphics > Split Screen) |
+| `split_texture_size` | 2048 | the longest side a texture keeps in a split screen, where two games share the video memory; larger ones are scaled down as they load, 0 keeps every size |
 | `coop_player_name` | empty (the character's name) | the nickname the others see (Multiplayer > Settings and Options > Interface, 20 characters; changed in a session, the others see it at once); equal names get numbers: `Harry 1`, `Harry 2` |
 | `coop_master_url` | empty | the master server (`https://master.example.org`); empty means the build's default (`SH_COOP_MASTER_URL`, the project's `https://shpcmasterserver.trustcrypt.com`), `off` means none: no public games and no joining by code alone |
 | `coop_stun_server` | empty | the STUN server (`host:port`) of a session whose master names none (a master's relays all answer STUN and are used first) or that has no master; empty is `stun.cloudflare.com:3478`, `off` none |

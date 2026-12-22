@@ -177,6 +177,7 @@ struct Settings {
     int tpsCameraCollision;
     int moddingTools;
     int splitScreen;  // the two halves of a split screen: 0 side by side, 1 one above the other
+    int splitTextureSize;  // the longest side a texture keeps while two games share the video memory, 0 = any
     int showMultiplayer;  // the title shows MULTIPLAYER (Options > Interface)
     int checkUpdates;  // ask GitHub for a newer release when the title first shows (engine/update)
     // Multiplayer (features/coop, docs/coop/): nothing of it runs until a session is hosted or joined.

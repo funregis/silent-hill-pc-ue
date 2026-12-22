@@ -2,10 +2,14 @@
 #include "features/coop/coop_data.h"
 
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <future>
+#include <map>
 #include <mutex>
 #include <optional>
+#include <thread>
 
 #include "engine/ids/game_numbers.h"
 #include "engine/log/sh_log.h"
@@ -181,14 +185,90 @@ sh::net::Digest base_data_hash() {
     return digest;
 }
 
+namespace {
+
+// A mod's folder as it was read: `files` tells whether it is still the same (names, sizes and times of the files).
+struct HashedTree {
+    sh::net::Digest files{};
+    sh::net::Digest hash{};
+};
+
+sh::net::Digest files_mark(const fs::path& root) {
+    sh::net::room::Sha256 h;
+    for (const TreeFile& f : tree_files(root, nullptr, false)) {
+        std::error_code ec;
+        const auto time = fs::last_write_time(f.file, ec).time_since_epoch().count();
+        h.update(f.path + '\0' + std::to_string(f.size) + '\0' + std::to_string(time) + '\0');
+    }
+    return h.finish();
+}
+
+using TreeRead = std::shared_future<HashedTree>;
+
+// By root folder; the game's thread alone uses it.
+std::map<fs::path, TreeRead>& tree_reads() {
+    static auto* reads = new std::map<fs::path, TreeRead>;  // never destroyed: a read may outlive static destructors
+    return *reads;
+}
+
+// A thread of its own, not one of the background workers: a large mod would hold up the pictures they decode.
+TreeRead start_tree_read(const fs::path& root) {
+    std::packaged_task<HashedTree()> read([root] {
+        HashedTree t;
+        t.files = files_mark(root);
+        t.hash = tree_hash(root);
+        return t;
+    });
+    TreeRead result = read.get_future().share();
+    std::thread(std::move(read)).detach();
+    return result;
+}
+
+const TreeRead& tree_read(const fs::path& root) {
+    auto it = tree_reads().find(root);
+    if (it == tree_reads().end()) it = tree_reads().emplace(root, start_tree_read(root)).first;
+    return it->second;
+}
+
+sh::net::ModInfo listed(const sh::mods::ResolvedMod& m) {
+    sh::net::ModInfo info;
+    info.id = m.candidate.manifest.id;
+    info.version = m.candidate.manifest.version_text;
+    return info;
+}
+
+}  // namespace
+
+std::vector<sh::net::ModInfo> listed_mods() {
+    std::vector<sh::net::ModInfo> out;
+    for (const sh::mods::ResolvedMod* m : sh::mods::registry().active()) out.push_back(listed(*m));
+    return out;
+}
+
 std::vector<sh::net::ModInfo> active_mods() {
+    const auto mods = sh::mods::registry().active();
+    for (const sh::mods::ResolvedMod* m : mods) tree_read(m->candidate.root);  // side by side
+    std::vector<sh::net::ModInfo> out;
+    for (const sh::mods::ResolvedMod* m : mods) {
+        const fs::path& root = m->candidate.root;
+        HashedTree tree = tree_read(root).get();
+        if (tree.files != files_mark(root)) {
+            tree_reads().erase(root);
+            tree = tree_read(root).get();
+        }
+        out.push_back(listed(*m));
+        out.back().hash = tree.hash;
+    }
+    return out;
+}
+
+std::vector<sh::net::ModInfo> hashed_mods() {
     std::vector<sh::net::ModInfo> out;
     for (const sh::mods::ResolvedMod* m : sh::mods::registry().active()) {
-        sh::net::ModInfo info;
-        info.id = m->candidate.manifest.id;
-        info.version = m->candidate.manifest.version_text;
-        info.hash = tree_hash(m->candidate.root);
-        out.push_back(std::move(info));
+        const TreeRead& read = tree_read(m->candidate.root);
+        if (read.wait_for(std::chrono::seconds(0)) != std::future_status::ready) continue;
+        out.push_back(listed(*m));
+        out.back().hash = read.get().hash;
     }
     return out;
 }

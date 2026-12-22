@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "features/coop/coop_split.h"
 
-#include <SDL3/SDL_cpuinfo.h>
 #include <SDL3/SDL_timer.h>
 
 #include <algorithm>
@@ -61,14 +60,14 @@ sh::platform::WindowArea window_half(int player) {
     return {a.x, a.y, a.w, a.h};
 }
 
-// Two games keep their maps' pictures in one video memory: each takes a part that leaves room for the rest of both.
+// Two games keep their maps' pictures in one video memory: each takes a part that leaves room for the rest of both, and
+// large pictures are scaled down. Full, the driver moves textures out and back, which stops both games again and again.
 void set_texture_cache(bool shared) {
     const sh::config::Settings& c = sh::config::settings();
     const std::size_t bytes = static_cast<std::size_t>(std::max(0, c.textureCacheMb)) << 20;
     sh::scene::set_texture_cache(shared ? bytes / 3 : bytes,
                                  static_cast<std::uint32_t>(std::max(2, c.textureCacheMaps)));
-    const bool warm = !shared && c.textureWarmup != 0;
-    sh::scene::set_texture_warmup(warm ? static_cast<std::size_t>(std::max(0, SDL_GetSystemRAM())) / 4 << 20 : 0);
+    sh::scene::set_texture_side(shared ? c.splitTextureSize : 0);
 }
 
 void take_half(int player) {
@@ -117,7 +116,7 @@ bool split_start_second(const std::string& text) {
     c.showConsole = 0;
     c.coopVoice = 0;
     c.textureCacheMb /= 3;
-    c.textureWarmup = 0;
+    sh::scene::set_texture_side(c.splitTextureSize);
     // Another player than the first game's: the host keeps his things and his place by this id.
     std::snprintf(c.coopPlayerId, sizeof c.coopPlayerId, "%s", net::room::new_password_salt().c_str());
     sh::platform::start_in_window_area(half);

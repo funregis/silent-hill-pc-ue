@@ -369,6 +369,35 @@ SH_TEST(scene_texture_files_are_read_by_the_worker) {
     std::filesystem::remove(file);
 }
 
+// set_texture_side scales larger pictures down as they are decoded; those already loaded follow with the next map.
+SH_TEST(scene_texture_side_bounds_the_pictures) {
+    sh::png::Image im;
+    im.width = 8;
+    im.height = 4;
+    im.color_type = sh::png::ColorType::Rgba;
+    im.pixels.assign(8 * 4 * 4, 255);
+    const auto png = sh::png::encode(im);
+    SH_CHECK(png);
+    if (!png) return;
+    sc::set_file_reader([&](std::string_view) -> std::optional<std::vector<std::uint8_t>> { return png.value(); });
+    const auto width_of = [](const char* path) {
+        const auto t = sc::find_texture(path, 0);
+        return t ? t->width : 0;
+    };
+    SH_CHECK(width_of("tex/whole.png") == 8);
+    sc::set_texture_side(4);
+    SH_CHECK(width_of("tex/whole.png") == 8);
+    const auto small = sc::find_texture("tex/new.png", 0);
+    SH_CHECK(small && small->width == 4 && small->height == 2 && small->rgba.size() == 4 * 2 * 4);
+    sc::begin_map();
+    SH_CHECK(width_of("tex/whole.png") == 4);
+    sc::set_texture_side(0);
+    sc::begin_map();
+    SH_CHECK(width_of("tex/new.png") == 8);
+    sc::forget_assets();
+    sc::set_file_reader(nullptr);
+}
+
 // begin_map() keeps the textures of the last two maps; the cache keeps older ones while they fit its size and were
 // drawn within its count of maps, the most recently drawn first.
 SH_TEST(scene_texture_cache_keeps_recent_textures_within_its_size) {

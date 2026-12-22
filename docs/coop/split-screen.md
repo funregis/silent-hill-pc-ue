@@ -25,7 +25,7 @@ A door that closed between the players must not end the game: an event that has 
 
 The second half is a second process of the same game (`src/features/coop/coop_split.cpp`, `src/engine/app/partner_process.cpp`), started with `--split-partner`, which carries the port, the room's code, the display's rectangle and the first game's window. Player 1's game hosts a room whose port answers on `127.0.0.1` only and which no list names; the second game joins it at once, says *Ready*, and the game starts. From there on it is a session as every other: [architecture.md](architecture.md).
 
-The second game reads the same `config.cfg` and mods, and writes neither `config.cfg` nor `mods_config.cfg`. Its window has no frame and never takes the keyboard, so typing stays with player 1. Both games lower their texture cache to a third of `texture_cache_mb` and leave `texture_warmup` out, because they share one graphics card.
+The second game reads the same `config.cfg` and mods, and writes neither `config.cfg` nor `mods_config.cfg`. Its window has no frame and never takes the keyboard, so typing stays with player 1. Both games lower their texture cache to a third of `texture_cache_mb` and scale textures down to `split_texture_size` (2048 pixels on the longest side, 0 = no limit), because they share one graphics card: a mod's 4096x4096 picture takes 85 MB of video memory, a quarter of that at 2048. Neither compares the other's data and mods, which are the same folders.
 
 The pure rules (the halves, the pads, the sound, the command line's text) are in `src/engine/coop/split_screen.h` and tested in `tests/coop/split_screen_test.cpp`.
 

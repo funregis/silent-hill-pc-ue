@@ -334,6 +334,7 @@ void make_pictures(Model& m) {
         t->height = tex.height;
         t->rgba = std::move(tex.rgba);
         tex.rgba.clear();
+        *t = sh::scene::sized_texture(std::move(*t));
         // As add_prelit_texture decides: larger than a page of the disc is a replacement picture.
         t->mipmapped = t->width > 256 || t->height > 256;
         if (t->mipmapped) t->levels = sh::scene::mip_levels(*t);

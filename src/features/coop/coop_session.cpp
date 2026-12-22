@@ -314,12 +314,15 @@ net::IceSettings Session::ice() const {
 static net::LocalInfo local_info(const std::string& character) {
     net::LocalInfo info;
     info.game_version = game_version();
-    info.data_hash = base_data_hash();
+    // Both halves of a split screen read the same folders: nothing to compare, and reading every file of large mods
+    // stops each game for many seconds.
+    const bool one_folder = split_role() != sh::coop::split::Role::None;
+    if (!one_folder) info.data_hash = base_data_hash();
     info.player_name = player_name(character);
     info.character = character;
     info.platform = platform_name();
     info.player_id = player_id();
-    info.mods = active_mods();
+    info.mods = one_folder ? listed_mods() : active_mods();
     return info;
 }
 
@@ -2131,7 +2134,8 @@ std::vector<sh::coop::FoundGame> Session::games() const {
         for (const sh::coop::RelayRow& r : pings) {
             if (r.ping_ms >= 0 && (best < 0 || r.ping_ms < best)) best = r.ping_ms;
         }
-        const std::vector<net::ModInfo> own = active_mods();
+        // Asked for every frame the list is open: a mod not hashed yet does not count as had, until it is.
+        const std::vector<net::ModInfo> own = hashed_mods();
         for (sh::coop::FoundGame g : browser_->listed()) {
             int relay_ms = -1;
             for (const sh::coop::RelayRow& r : pings) {

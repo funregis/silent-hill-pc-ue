@@ -95,6 +95,7 @@ struct Store {
     std::array<std::size_t, 3> warm_listed{};
     std::size_t warm_limit = 0;  // set_texture_warmup
     bool warm_room = false;      // allow_texture_warmup
+    bool resize_textures = false;  // set_texture_side changed: the next map reads the loaded ones again
 };
 
 // The early read of `path` in `early`, taken out of it: true with the parse in `parsed` (left empty when the file
@@ -123,6 +124,12 @@ void drop_early_textures(Store& s) {
 Store& store() {
     static Store* s = new Store;  // never destroyed: renderers may outlive static destructors at exit
     return *s;
+}
+
+// set_texture_side: the workers that decode read it too.
+std::atomic<int>& texture_side() {
+    static std::atomic<int> side{0};
+    return side;
 }
 
 std::string upper(std::string_view s) {
@@ -345,6 +352,7 @@ Result<SceneTexture> decode_whole(const std::vector<std::uint8_t>& png,
     Result<SceneTexture> decoded = decode_scene_texture(
         png, tim ? std::span<const std::uint8_t>(*tim) : std::span<const std::uint8_t>(), palette);
     if (decoded) {
+        decoded.value() = sized_texture(std::move(decoded.value()));
         decoded.value().mipmapped = mipmapped || hi_res(decoded.value());
         if (decoded.value().mipmapped) decoded.value().levels = mip_levels(decoded.value());
     }
@@ -424,6 +432,16 @@ void prefetch_cell_textures(std::span<const std::string> stems) {
         if (s.textures.count(key) || s.early_textures.count(key) || s.unreadable.count(key)) continue;
         start_texture_decode(s, key);
     }
+}
+
+void set_texture_side(int max_side) {
+    Store& s = store();
+    if (texture_side().exchange(max_side) != max_side) s.resize_textures = !s.textures.empty();
+}
+
+SceneTexture sized_texture(SceneTexture t) {
+    const int side = texture_side();
+    return side > 0 && (t.width > side || t.height > side) ? fit_texture(t, side) : t;
 }
 
 void set_texture_warmup(std::size_t bytes) { store().warm_limit = bytes; }
@@ -546,7 +564,7 @@ void prefetch_textures(std::span<const std::pair<std::string, int>> wanted) {
                 j.error = decoded.error();
                 continue;
             }
-            j.out = std::move(decoded.value());
+            j.out = sized_texture(std::move(decoded.value()));
             j.out->mipmapped = j.mipmapped || hi_res(*j.out);
             if (j.out->mipmapped) j.out->levels = mip_levels(*j.out);
         }
@@ -585,6 +603,7 @@ std::shared_ptr<const SceneTexture> find_texture(const std::string& path, int pa
         auto decoded = decode_scene_texture(*png, tim ? std::span<const std::uint8_t>(*tim) : std::span<const std::uint8_t>(),
                                             palette);
         if (decoded) {
+            decoded.value() = sized_texture(std::move(decoded.value()));
             decoded.value().mipmapped =
                 embedded(path) || hi_res(decoded.value()) || (s.mipmap_query && s.mipmap_query(path));
             tex = std::make_shared<const SceneTexture>(std::move(decoded.value()));
@@ -615,6 +634,7 @@ void add_prelit_texture(std::uint64_t key, int width, int height, const std::uin
     t.width = width;
     t.height = height;
     t.rgba.assign(rgba, rgba + static_cast<std::size_t>(width) * height * 4);
+    t = sized_texture(std::move(t));
     t.mipmapped = hi_res(t);
     s.prelit_textures.emplace(key, std::make_shared<const SceneTexture>(std::move(t)));
 }
@@ -711,6 +731,7 @@ std::vector<std::shared_ptr<const CellMesh>> loaded_cells() {
 void begin_map() {
     Store& s = store();
     drop_early_textures(s);
+    if (std::exchange(s.resize_textures, false)) refresh_textures([](const std::string&) { return true; });
     ++s.map;
     if (s.map <= kMapsKept) return;
     const std::uint32_t oldest_kept = s.map - kMapsKept;

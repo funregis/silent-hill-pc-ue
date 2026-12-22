@@ -438,6 +438,11 @@ void prefetch_cell_textures(std::span<const std::string> stems);
 // until the textures held take `bytes` of set_texture_warmup (0, the start: none ahead) or the texture cache's size.
 // So a walk through a map whose pictures fit in memory reads none of them.
 void set_texture_warmup(std::size_t bytes);
+// The longest side a picture keeps (0, the start: any): a larger one is scaled down as it is decoded, for two games
+// that share one video memory. The map's pictures already loaded are read again from the next begin_map() on.
+void set_texture_side(int max_side);
+// `t` by set_texture_side.
+SceneTexture sized_texture(SceneTexture t);
 void warm_map_textures();
 // Whether the video memory has room for them (the renderer tells; none are read before it did).
 void allow_texture_warmup(bool room);
