@@ -158,10 +158,14 @@ public:
     std::vector<sh::coop::RelayRow> relays() const override;
     void measure_relays() override;
     Result<void> host_room(const sh::coop::HostOptions& options) override;
+    Result<void> start_split(const sh::coop::HostOptions& options) override;
+    std::string split_screen() const override;
+    // Two players on this screen (coop_split.cpp): the second game's join and end, the windows, the sound.
+    void split_frame();
     Result<void> join_room(const std::string& target, const std::string& password) override;
     Result<void> join_code(const std::string& code) override;
     Result<void> join_address(const std::string& address, const std::string& password) override;
-    Result<void> pick_save() override;
+    Result<void> pick_save(const std::string& menu) override;
     std::string picked_save() const override { return picked_save_; }
     void clear_picked_save() override { picked_save_.clear(); }
     std::string nickname() const override;
@@ -232,6 +236,7 @@ public:
 
     // The game's hooks (coop_link.h): static entries that reach the session.
     static bool gate_event(int event, int sys_state, int param);
+    static bool gate_waits();
     static void draw_partners();
     static bool player_died();
     static bool cheats_blocked();
@@ -432,6 +437,15 @@ private:
     bool everyone_here(std::int32_t radius) const;
     void scene_frame();
     bool gate(int event, int sys_state, int param);
+    bool play_event(int event, int sys_state, int param);
+    // (Split screen) How long an event has been asking while its players are apart. One that asked for kLongWaitMs
+    // starts with whoever is there: a way that closed between them must not end the game.
+    struct WaitingEvent {
+        std::uint64_t since_ms = 0, last_ms = 0;
+    };
+    std::map<std::pair<std::string, int>, WaitingEvent> waiting_events_;
+    bool gate_waits_ = false;    // the event asked about last waits for the partners to come near
+    bool gate_overdue_ = false;  // the event asked about now waited long enough
     void run_pending_events();
     void enemies_frame(std::uint64_t now_ms);
     void take_enemies(int peer, const sh::net::EnemyStates& e, std::uint64_t now_ms);
@@ -499,6 +513,7 @@ private:
     std::string picked_save_;
     bool pick_pending_ = false;
     std::uint64_t pick_since_ms_ = 0;
+    std::string pick_menu_;  // the page of the Multiplayer screen the load screen returns to
     std::string shown_name_;  // a joiner's own name as the host numbered it
     enum class Pending { None, HostLobby, Join };
     Pending pending_ = Pending::None;

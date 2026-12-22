@@ -65,7 +65,7 @@ static_assert(static_cast<int>(pr::kPresetCount) == static_cast<int>(RENDER_PRES
 // The config keys of the plain settings (gamedata/menus/options.lua lists the rows).
 constexpr const char* kSettingKeys[] = {
     // Display
-    "resolution_aspect", "resolution", "fullscreen", "vsync", "fps_cap",
+    "resolution_aspect", "resolution", "fullscreen", "split_screen", "vsync", "fps_cap",
     // Graphics
     "texture_filter", "msaa", "use_pgxp", "post_process", "fog_strength", "bullet_decals",
     "extra_lights",

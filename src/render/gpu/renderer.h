@@ -39,6 +39,8 @@ struct InitParams {
     const char* window_name = "Silent Hill";
     int width = 640, height = 480;
     int fullscreen = 0;   // 0 windowed, 1 exclusive, 2 borderless
+    std::uint64_t window_flags = 0;  // DeviceParams
+    bool raise = true;               // DeviceParams
     int msaa = 0;         // scene target samples asked for (snapped to 0/2/4/8)
     BackendKind backend = BackendKind::Gl;  // the `renderer` key
     bool vulkan_validation = false;         // `vulkan_validation`: the Khronos layer when installed

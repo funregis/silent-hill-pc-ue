@@ -465,6 +465,30 @@ bool read_skin_derive(const fs::path& manifest, SkinDerive& out, std::string& er
             out.edits.push_back(std::move(edit));
         }
     }
+    if (const sh::json::Value* recolor = derive->find("recolor"); recolor != nullptr) {
+        error = "\"derive\" \"recolor\" is a list of {\"rect\": [left, top, right, bottom], \"color\": [r, g, b]}";
+        if (!recolor->is_array()) return false;
+        const auto numbers = [](const sh::json::Value* list, auto& to) {
+            if (list == nullptr || !list->is_array() || list->array().size() != to.size()) return false;
+            for (std::size_t i = 0; i < to.size(); ++i) {
+                if (!list->array()[i].is_number()) return false;
+                to[i] = static_cast<float>(list->array()[i].number());
+            }
+            return true;
+        };
+        for (const sh::json::Value& r : recolor->array()) {
+            SkinRecolor area;
+            if (!r.is_object() || !numbers(r.find("rect"), area.rect) || !numbers(r.find("color"), area.color)) {
+                return false;
+            }
+            if (const sh::json::Value* gain = r.find("gain"); gain != nullptr) {
+                if (!gain->is_number() || gain->number() < 0) return false;
+                area.gain = static_cast<float>(gain->number());
+            }
+            out.recolor.push_back(area);
+        }
+        error.clear();
+    }
     return true;
 }
 
@@ -550,6 +574,8 @@ Result<SkinModel> load_skin_model(const fs::path& file, const TextureResolver& r
             for (std::size_t i; (i = next.fetch_add(1)) < jobs.size();) {
                 const auto bytes = texture_bytes(jobs[i]->file);
                 if (!bytes || !decode_rgba(*bytes, *jobs[i])) jobs[i]->rgba.clear();
+                if (derive != nullptr) jobs[i]->recolor = derive->recolor;
+                recolor_rgba(jobs[i]->rgba, jobs[i]->width, jobs[i]->height, jobs[i]->recolor);
             }
         };
         const std::size_t threads = std::min<std::size_t>({jobs.size(), std::max(1u, std::thread::hardware_concurrency()), 6});
@@ -591,6 +617,8 @@ Result<SkinModel> load_skin_model(const fs::path& file, const TextureResolver& r
         } else if (!m.image_bytes.empty()) {
             SkinTexture tex;
             if (decode_rgba(m.image_bytes, tex)) {
+                if (derive != nullptr) tex.recolor = derive->recolor;
+                recolor_rgba(tex.rgba, tex.width, tex.height, tex.recolor);
                 out.texture = static_cast<int>(model.textures.size());
                 model.textures.push_back(std::move(tex));
             } else {
@@ -733,6 +761,29 @@ std::vector<fs::path> skin_picture_files(const fs::path& file) {
     return out;
 }
 
+void recolor_rgba(std::vector<std::uint8_t>& rgba, int width, int height, const std::vector<SkinRecolor>& recolor) {
+    if (width <= 0 || height <= 0 ||
+        rgba.size() < static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4) {
+        return;
+    }
+    const auto edge = [](float fraction, int size) {
+        return static_cast<int>(std::lround(std::clamp(fraction, 0.0f, 1.0f) * static_cast<float>(size)));
+    };
+    for (const SkinRecolor& area : recolor) {
+        const int left = edge(area.rect[0], width), right = edge(area.rect[2], width);
+        const int top = edge(area.rect[1], height), bottom = edge(area.rect[3], height);
+        for (int y = top; y < bottom; ++y) {
+            std::uint8_t* px = rgba.data() + (static_cast<std::size_t>(y) * width + left) * 4;
+            for (int x = left; x < right; ++x, px += 4) {
+                const float light = (0.299f * px[0] + 0.587f * px[1] + 0.114f * px[2]) / 255.0f * area.gain;
+                for (std::size_t c = 0; c < 3; ++c) {
+                    px[c] = static_cast<std::uint8_t>(std::clamp(light * area.color[c], 0.0f, 255.0f) + 0.5f);
+                }
+            }
+        }
+    }
+}
+
 bool reload_skin_texture(SkinTexture& tex) {
     if (tex.file.empty()) return false;
     const auto bytes = texture_bytes(tex.file);
@@ -741,6 +792,7 @@ bool reload_skin_texture(SkinTexture& tex) {
     tex.width = fresh.width;
     tex.height = fresh.height;
     tex.rgba = std::move(fresh.rgba);
+    recolor_rgba(tex.rgba, tex.width, tex.height, tex.recolor);
     return true;
 }
 

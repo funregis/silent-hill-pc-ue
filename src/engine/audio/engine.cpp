@@ -547,13 +547,20 @@ bool AudioEngine::fade_file(int tag, float level, float seconds, bool stop_at_en
                        static_cast<std::uint32_t>(frames), stop_at_end);
 }
 
+void AudioEngine::set_shared_gains(float music_and_lines, float effects) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    shared_music_ = std::clamp(music_and_lines, 0.0f, 1.0f);
+    shared_effects_ = std::clamp(effects, 0.0f, 1.0f);
+}
+
 void AudioEngine::mix_block(std::int16_t* out, std::uint32_t frames) {
     left_.assign(frames, 0);
     right_.assign(frames, 0);
     fx_scratch_.resize(static_cast<std::size_t>(frames) * 2);
     fx_side_.resize(static_cast<std::size_t>(frames) * 2);
     effects_synth_.render_buses(fx_scratch_.data(), fx_side_.data(), frames);
-    const auto fx = static_cast<std::int32_t>(effects_gain_ * 32768.0f);
+    const auto fx = static_cast<std::int32_t>(effects_gain_ * shared_effects_ * 32768.0f);
+    const float music_gain = music_gain_ * shared_music_;
     for (std::uint32_t i = 0; i < frames; ++i) {
         left_[i] = (fx_scratch_[2 * i] * fx) >> 15;
         right_[i] = (fx_scratch_[2 * i + 1] * fx) >> 15;
@@ -585,25 +592,25 @@ void AudioEngine::mix_block(std::int16_t* out, std::uint32_t frames) {
     if (world) {
         std::vector<std::int32_t> ml(frames, 0), mr(frames, 0);
         music_.render(ml.data(), mr.data(), frames);
-        const auto g = static_cast<std::int32_t>(std::min(music_gain_, 1.0f) * 32768.0f);
+        const auto g = static_cast<std::int32_t>(std::min(music_gain, 1.0f) * 32768.0f);
         for (std::uint32_t i = 0; i < frames; ++i) {
             const std::int32_t gi = (g * world_ramp_[i]) >> 15;
             left_[i] += (ml[i] * gi) >> 15;
             right_[i] += (mr[i] * gi) >> 15;
         }
-    } else if (music_gain_ >= 1.0f) {
+    } else if (music_gain >= 1.0f) {
         music_.render(left_.data(), right_.data(), frames);
     } else {
         std::vector<std::int32_t> ml(frames, 0), mr(frames, 0);
         music_.render(ml.data(), mr.data(), frames);
-        const auto g = static_cast<std::int32_t>(music_gain_ * 32768.0f);
+        const auto g = static_cast<std::int32_t>(music_gain * 32768.0f);
         for (std::uint32_t i = 0; i < frames; ++i) {
             left_[i] += (ml[i] * g) >> 15;
             right_[i] += (mr[i] * g) >> 15;
         }
     }
     // The CD input is consumed whether or not it is mixed: a muted line still ends on time.
-    const auto vg = voice_gain_;
+    const auto vg = voice_gain_ * shared_music_;
     const std::int32_t vl = cd_mix_ ? static_cast<std::int32_t>(cd_left_ * vg) : 0;
     const std::int32_t vr = cd_mix_ ? static_cast<std::int32_t>(cd_right_ * vg) : 0;
     voice_.mix(left_.data(), right_.data(), frames, vl, vr);

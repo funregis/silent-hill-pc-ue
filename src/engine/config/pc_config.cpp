@@ -446,7 +446,10 @@ bool copy_default_config(const char* path) {
     return ok;
 }
 
+bool s_keep_file = false;
+
 void write_lines(const std::vector<std::string>& lines, const std::string& tail = {}) {
+    if (s_keep_file) return;
     FILE* f = std::fopen(s_path.c_str(), "w");
     if (!f) return;
     for (const std::string& line : lines) std::fputs(line.c_str(), f);
@@ -455,6 +458,9 @@ void write_lines(const std::vector<std::string>& lines, const std::string& tail 
 }
 
 }  // namespace
+
+void sh::config::keep_file_unchanged() { s_keep_file = true; }
+bool sh::config::file_kept_unchanged() { return s_keep_file; }
 
 void ShFlashlight_ApplyMode(int mode, int persist) {
     if (mode < 0 || mode > 3) mode = 0;

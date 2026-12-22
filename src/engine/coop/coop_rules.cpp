@@ -169,7 +169,8 @@ Result<Rules> parse_rules(std::string_view text) {
     const Value& root = parsed.value();
     Reader r;
     r.keys(root,
-           {"format", "max_players", "characters", "host_character", "joiner_character", "starting_kit", "new_game",
+           {"format", "max_players", "characters", "host_character", "joiner_character", "split_screen_character", "starting_kit",
+            "new_game",
             "roles_by_group", "default_role", "hand_over_radius_m", "events", "revive", "network", "player_radius_m",
             "late_join", "friendly_fire_percent", "friendly_fire_steps", "monster_health_percent",
             "monster_health_steps", "own_flags", "monster_target", "push", "death_drops", "door_sound"},
@@ -198,6 +199,7 @@ Result<Rules> parse_rules(std::string_view text) {
     }
     rules.host_character = r.text(root, "host_character", rules.host_character);
     rules.joiner_character = r.text(root, "joiner_character", rules.joiner_character);
+    rules.split_screen_character = r.text(root, "split_screen_character", rules.joiner_character);
     if (const Value* kit = root.find("starting_kit")) {
         if (!kit->is_array()) r.fail(*kit, "\"starting_kit\" is not a list");
         for (const Value& k : kit->array()) {
@@ -371,6 +373,9 @@ Result<Rules> parse_rules(std::string_view text) {
     if (rules.playable(rules.host_character) == nullptr) r.fail(root, "\"host_character\" is not in \"characters\"");
     if (rules.playable(rules.joiner_character) == nullptr) {
         r.fail(root, "\"joiner_character\" is not in \"characters\"");
+    }
+    if (rules.playable(rules.split_screen_character) == nullptr) {
+        r.fail(root, "\"split_screen_character\" is not in \"characters\"");
     }
     if (!r.error.empty()) return Result<Rules>::fail(r.error);
     return Result<Rules>::ok(std::move(rules));

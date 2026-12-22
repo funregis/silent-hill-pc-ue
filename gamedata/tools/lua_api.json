@@ -4525,6 +4525,14 @@
       "signature": "sh.coop.host_room{name, public, password, max_players, relay, story, difficulty, save} -> ok, why",
       "description": "Hosts as the browser's Create does: the room's name (32 characters), public (listed, an optional password) or private (an invitation code), 2 to 16 players (up to coop.json's max_players), the relay (\"auto\", \"\" for none, or a relay id), the story, the difficulty, and save, a save's number to begin from."
     },
+    "sh.coop.split_start": {
+      "signature": "sh.coop.split_start{story, difficulty, save} -> ok, why",
+      "description": "Two players on this screen (docs/coop/split-screen.md): starts a second game for player 2 on the other half of the display and, once it joined, the story at the difficulty, or the save of that number."
+    },
+    "sh.coop.split_screen": {
+      "signature": "sh.coop.split_screen() -> string",
+      "description": "\"starting\" or \"on\" while two players share this screen (in both games), else empty."
+    },
     "sh.coop.join_room": {
       "signature": "sh.coop.join_room(target[, secret]) -> ok, why",
       "description": "Joins a room of the browser by its target: secret is a locked room's password, or a LAN host's invitation code."
@@ -4558,8 +4566,8 @@
       "description": "Measures the round trip to every relay of the master again (STUN, in the background)."
     },
     "sh.coop.pick_save": {
-      "signature": "sh.coop.pick_save() -> ok, why",
-      "description": "Opens the game's own load screen to pick the save a room begins from; the menu comes back to multiplayer.create."
+      "signature": "sh.coop.pick_save([menu]) -> ok, why",
+      "description": "Opens the game's own load screen to pick the save a room begins from; the screen comes back to the page `menu` of the Multiplayer screen (multiplayer.create when not given)."
     },
     "sh.coop.picked_save": {
       "signature": "sh.coop.picked_save() -> string",

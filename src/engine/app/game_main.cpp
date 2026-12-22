@@ -35,6 +35,7 @@
 #include "engine/app/quick_setup/hardware_probe.h"
 #include "engine/app/quick_setup/quick_setup.h"
 #include "engine/app/game_data_dir.h"
+#include "engine/app/partner_process.h"
 #include "engine/app/loader/game_files.h"
 #include "engine/app/map_info_tables.h"
 #include "engine/app/mod_import_picker.h"
@@ -56,11 +57,13 @@
 #include "engine/ids/game_numbers.h"
 #include "engine/loader/map_list.h"
 #include "engine/log/sh_log.h"
+#include "engine/script/mod_settings.h"
 #include "engine/manifest/map_manifest.h"
 #include "engine/memory/work_buffers.h"
 #include "engine/mods/data_merge.h"
 #include "engine/mods/mods_admin.h"
 #include "engine/mods/registry.h"
+#include "features/coop/coop_split.h"
 #include "formats/common/json.h"
 #include "engine/platform/disc.h"
 #include "engine/platform/host_api.h"
@@ -412,6 +415,7 @@ void start_scripts(const char* gamedata) {
         mod_config = "mods_config.cfg";
     }
     ShScript_SetModConfigPath(mod_config.c_str());
+    if (sh::config::file_kept_unchanged()) sh::script::mod_settings().keep_file_unchanged();
     ShScript_InstallGameApi();
     ShScript_Boot(gamedata, mods_dir());
     sh::hooks::game_boot();
@@ -665,7 +669,7 @@ void apply_input_settings() {
     // config.cfg, for a player who sets control_style by hand.
     sh::input::camera_styles().init();
     // On Windows the terminal the game may have opened took the focus before the window existed.
-    if (g_window != nullptr) {
+    if (g_window != nullptr && !sh::platform::window_never_focused()) {
         SDL_RaiseWindow(g_window);
     }
     // The d-pad's part in movement is decided every frame by the state of play, so it still drives the menus.
@@ -932,6 +936,11 @@ int main(int argc, char* argv[]) {
     phone_screen_before_config();
     sh::config::load(config.c_str());
     phone_settings_after_config();
+    if (args.split_partner && !sh::features::coop::split_start_second(*args.split_partner)) {
+        std::fprintf(stderr, "--split-partner %s: not what a split screen's first game passes\n",
+                     args.split_partner->c_str());
+        return 2;
+    }
     if (const std::optional<int> exit_code = quick_setup(args, config)) {
         return *exit_code;
     }
@@ -969,6 +978,7 @@ int main(int argc, char* argv[]) {
         return *exit_code;
     }
     sh::app::set_game_data_dir(gamedata_dir);
+    if (args.data_dir) sh::app::set_partner_data_dir(gamedata_dir);
     const char* const gamedata = ShGameData_Path();
     ShVfs_InitGame(gamedata, PcPaths_ExeDir(), config.c_str());
     if (args.list_mods) {

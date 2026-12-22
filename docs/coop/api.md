@@ -10,11 +10,13 @@ Available to the menu scripts (`gamedata/menus/`) and the game scripts. The lobb
 | `sh.coop.active()` | a session is open |
 | `sh.coop.host([listed])` | host from the title with the defaults; `listed` puts the lobby in the master's list |
 | `sh.coop.host_room{name, public, password, max_players, relay, story, difficulty, save}` | host as *Create* does: the room's name (32 characters), public (listed, an optional password of 1–64 bytes) or private (an invitation code), 2–16 players (up to `coop.json`'s `max_players`), the relay to prefer (`"auto"` the lowest ping, or a relay's id; every session gets the TURN of two relays whatever is chosen, `""` is taken as `"auto"`), and `save`, a save's number to begin from |
+| `sh.coop.split_start{story, difficulty, save}` | two players on this screen ([split-screen.md](split-screen.md)): starts the second game and, once it joined, the story or the save |
+| `sh.coop.split_screen()` | `"starting"` or `"on"` while two players share this screen (in both games), else `""` |
 | `sh.coop.join(target)` | `"address[:port] code"`, `"lan:<n> code"`, `"public:<n>"`, or a code alone through the master |
 | `sh.coop.join_room(target[, secret])`, `sh.coop.join_code(code)`, `sh.coop.join_address(address[, password])` | join a room of the browser by its `target` (with its password when it has one), a private room by its invitation code through the master, a host by its address directly, without a code (the password only when the room has one) |
 | `sh.coop.browse(source[, query])`, `sh.coop.browser()`, `sh.coop.stop_browsing()` | the room browser: `source` `internet` (the master's list, refreshed) or `lan`, `query` a part of the name; its state: `source`, `state` (`off`, `no_master`, `connecting`, `ready`, `failed`), `error` (why the master could not be reached; a refusal with a text of its own, the master's per-address limits, as `key\|detail`), `lan_ok` |
 | `sh.coop.relays()`, `sh.coop.measure_relays()` | the master's relays (`id`, `name`, `region`, `load`, `ping_ms`: the STUN round trip this game measured, -1 before, `measuring`) and a new measurement |
-| `sh.coop.pick_save()`, `sh.coop.picked_save()`, `sh.coop.clear_picked_save()` | open the game's own load screen to pick the save a room begins from (the menu comes back to `multiplayer.create`), the number picked (`""` none) |
+| `sh.coop.pick_save([menu])`, `sh.coop.picked_save()`, `sh.coop.clear_picked_save()` | open the game's own load screen to pick the save a room begins from (the screen comes back to the page `menu`, `multiplayer.create` when not given), the number picked (`""` none) |
 | `sh.coop.nickname()` | the name the others see now (the setting, else the character's name) |
 | `sh.coop.setting(key)`, `sh.coop.set_setting(key, value)` | the settings of Multiplayer > Settings: `nickname`, `master_url`, `relay_only`, `port` (and, read-only, `default_master_url`: the build's master server, and `room_name`: the name the host last gave a room, which *Create* offers); a value is checked and cleaned, then saved to `config.cfg` |
 | `sh.coop.clear_error()` | forgets why the last session ended or failed (`status().error`): the browser clears it when it opens and on Refresh, so only the action of this visit that failed shows in red |
@@ -84,6 +86,7 @@ While a session runs, the console's cheats, the debug menu and the editor work o
 | Key | Default | What |
 | --- | --- | --- |
 | `show_multiplayer` | 1 | the title's MULTIPLAYER entry (Options > Interface > Show Multiplayer) |
+| `split_screen` | 0 | the halves of a split screen: 0 side by side, 1 one above the other (Options > Graphics > Split Screen) |
 | `coop_player_name` | empty (the character's name) | the nickname the others see (Multiplayer > Settings and Options > Interface, 20 characters; changed in a session, the others see it at once); equal names get numbers: `Harry 1`, `Harry 2` |
 | `coop_master_url` | empty | the master server (`https://master.example.org`); empty means the build's default (`SH_COOP_MASTER_URL`, the project's `https://shpcmasterserver.trustcrypt.com`), `off` means none: no public games and no joining by code alone |
 | `coop_stun_server` | empty | the STUN server (`host:port`) of a session whose master names none (a master's relays all answer STUN and are used first) or that has no master; empty is `stun.cloudflare.com:3478`, `off` none |

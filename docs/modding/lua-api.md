@@ -6,7 +6,7 @@ Every function a script can call, by table. The same text is what the in-game Lu
 
 **Units.** Positions and lengths are Q12 integers (4096 = 1 m, Y grows downwards), angles Q12 (4096 = a full turn), times Q12 seconds, health Q12 (409600 = 100), unless a line says otherwise. A character is its slot number: 0 the player, 1 and up the others. Items, flags, characters, sounds and messages are given by name.
 
-**Coverage.** 1179 functions are listed, 1179 of them described. A description that ends with "Internal: ..." names a helper of one of the base game's own scripts (`gamedata/maps/*/events.lua`, `gamedata/chara/*/behavior.lua`): it assumes that script's state, and a mod should not rely on it.
+**Coverage.** 1181 functions are listed, 1181 of them described. A description that ends with "Internal: ..." names a helper of one of the base game's own scripts (`gamedata/maps/*/events.lua`, `gamedata/chara/*/behavior.lua`): it assumes that script's state, and a mod should not rely on it.
 
 ## Contents
 
@@ -21,7 +21,7 @@ Every function a script can call, by table. The same text is what the in-game Lu
 - [`sh.combat`](#shcombat) — 1 of 1 described
 - [`sh.config`](#shconfig) — 7 of 7 described
 - [`sh.console`](#shconsole) — 4 of 4 described
-- [`sh.coop`](#shcoop) — 66 of 66 described
+- [`sh.coop`](#shcoop) — 68 of 68 described
 - [`sh.credits`](#shcredits) — 4 of 4 described
 - [`sh.cutscene`](#shcutscene) — 14 of 14 described
 - [`sh.effects`](#sheffects) — 23 of 23 described
@@ -458,7 +458,7 @@ Multiplayer: hosting, joining, the lobby, handing items over ([../coop/api.md](.
 | `sh.coop.mic_level() -> {table}` | The microphone test of Multiplayer > Settings: state ("ok", "off", "waiting" while the permission is asked, "failed"), level_db (its loudness now), threshold_db (coop_voice_threshold) and open (voice activation would send now, with its 500 ms release). Reading it keeps the microphone open for a moment, in a session or not. |
 | `sh.coop.nickname() -> string` | The name the others see now: the nickname setting, else the character's name. |
 | `sh.coop.partners_long_gun_ammo() -> integer` | How many living partners on this map carry a gun with ammunition for it (the handgun counts, as Harry's own test does), by the inventories they last sent (0 alone and outside a shared game): the final boss's fight tires only while nobody can fight it with a gun. |
-| `sh.coop.pick_save() -> ok, why` | Opens the game's own load screen to pick the save a room begins from; the menu comes back to multiplayer.create. |
+| `sh.coop.pick_save([menu]) -> ok, why` | Opens the game's own load screen to pick the save a room begins from; the screen comes back to the page `menu` of the Multiplayer screen (multiplayer.create when not given). |
 | `sh.coop.picked_save() -> string` | The number of the save picked on the load screen, empty for none. |
 | `sh.coop.playing() -> bool` | Whether a shared game is being played (false alone, in a lobby and on the title): what a game script asks before it does anything only a shared game needs. |
 | `sh.coop.ready(on) -> true \| nil, error` | A joiner says ready or not in the lobby. |
@@ -480,6 +480,8 @@ Multiplayer: hosting, joining, the lobby, handing items over ([../coop/api.md](.
 | `sh.coop.set_voice(name, volume, muted) -> ok, why` | Sets a player's voice volume (percent, 0..200) and mute by his name, and keeps it in coop_voices.txt. |
 | `sh.coop.setting(key) -> string` | A setting of Multiplayer > Settings: nickname, master_url, relay_only ("0" or "1") or port. |
 | `sh.coop.skip_scene() -> ok, why` | Skips the scene every player watches, as the skip button does: the host's skip goes to every partner's game; a joiner's asks the host to skip it for everyone when the room lets anyone skip (refused otherwise). Refused outside such a scene. |
+| `sh.coop.split_screen() -> string` | "starting" or "on" while two players share this screen (in both games), else empty. |
+| `sh.coop.split_start{story, difficulty, save} -> ok, why` | Two players on this screen (docs/coop/split-screen.md): starts a second game for player 2 on the other half of the display and, once it joined, the story at the difficulty, or the save of that number. |
 | `sh.coop.start() -> true \| nil, error` | The host starts the game when every player is ready. |
 | `sh.coop.start_save(slot) -> true \| nil, error` | The host starts the game from one of saves() when every player is ready: he loads it, the joiners get its world with their own inventories (those the save keeps for them by name, else the starting kit). |
 | `sh.coop.status() -> table` | The session: state (off, connecting, lobby, mods, playing, failed), host, code, address, path, error, ping_ms, difficulty, story, max_players, public, cheats, relay, master, sent, received, players (index, name, character, ready, local, alive, ping_ms, map, path: how this game reaches him), closed (the host's room takes no new players), banned (the names of the players the host banned), skip_mode ("host" or "anyone": who skips a scene every player watches), friendly_fire, lost (the room came back to its lobby from a game everyone lost), checkpoint (the host's: the session's last save point a lost game continues from, "" none), and for a joiner whose mods differ from the host's (state mods) mods (the host's in load order: id, version, bytes, have, received: the bytes downloaded so far), mods_stage ("" until the list came, offer, download, restart, manual), mods_bytes and mods_received; session_mods is true when this start runs a session's mods from multiplayer/. |

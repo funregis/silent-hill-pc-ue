@@ -59,6 +59,8 @@ struct Link {
     // The trigger scan of a frame started map event `event` (its system state and parameter): false holds it, the
     // frame reports no event (a door out of the map while a partner is far, a scene the host plays for everyone).
     bool (*event_gate)(int event, int sys_state, int param) = nullptr;
+    // Whether event_gate's last refusal only waits for a partner to come near (a split screen's scenes and doors).
+    bool (*event_waits)() = nullptr;
     // After the player is drawn: the partners on the same map.
     void (*draw_partners)() = nullptr;
     // The player's death is about to start the game over: true when the session takes it (the player is out and

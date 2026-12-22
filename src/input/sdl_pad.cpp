@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 // Read by the screens and hosts that poll raw keys; kept in step with the SDL keyboard array.
 extern "C" {
@@ -285,12 +286,58 @@ void PadSystem::close(int slot)
     s = Slot{};
 }
 
+// The pads by their device path, the same order in both games of a split screen (instance ids are each process's own).
+bool PadSystem::mine(SDL_JoystickID instance) const
+{
+    if (player_ < 0 || !owner_)
+        return true;
+    int count = 0;
+    SDL_JoystickID* ids = SDL_GetGamepads(&count);
+    std::vector<std::pair<std::string, SDL_JoystickID>> pads;
+    for (int i = 0; ids && i < count; ++i)
+    {
+        const char* path = SDL_GetGamepadPathForID(ids[i]);
+        pads.emplace_back(path ? path : "", ids[i]);
+    }
+    SDL_free(ids);
+    std::sort(pads.begin(), pads.end());
+    for (std::size_t i = 0; i < pads.size(); ++i)
+        if (pads[i].second == instance)
+            return owner_(static_cast<int>(i), static_cast<int>(pads.size())) == player_;
+    return false;
+}
+
+// A pad that came or went may change whose the others are.
+void PadSystem::reshare()
+{
+    for (int i = 0; i < kPorts; ++i)
+        if (slots_[i].gamepad && (!live(i) || !mine(slots_[i].instance)))
+            close(i);
+    int count = 0;
+    SDL_JoystickID* ids = SDL_GetGamepads(&count);
+    for (int i = 0; ids && i < count; ++i)
+        adopt(ids[i]);
+    SDL_free(ids);
+}
+
+void PadSystem::share(int player, int (*owner)(int index, int count))
+{
+    player_ = player;
+    owner_ = owner;
+    // Only one of the two windows can have the focus, and both players hold a pad.
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, player < 0 ? "0" : "1");
+    if (keys_)
+        reshare();
+}
+
 // Config-pinned slots accept exactly their device index; unpinned slots take any newcomer.
 void PadSystem::adopt(SDL_JoystickID instance)
 {
     for (int i = 0; i < kPorts; ++i)
         if (slots_[i].gamepad && slots_[i].instance == instance)
             return;  // an ADDED event for a pad the startup scan already took
+    if (!mine(instance))
+        return;
 
     int count = 0, index = -1;
     SDL_JoystickID* ids = SDL_GetJoysticks(&count);
@@ -318,7 +365,10 @@ void PadSystem::onDeviceAdded(SDL_JoystickID instance)
     for (int i = 0; i < kPorts; ++i)  // free handles that went stale
         if (slots_[i].gamepad && !live(i))
             close(i);
-    adopt(instance);
+    if (player_ >= 0)
+        reshare();
+    else
+        adopt(instance);
 }
 
 // REMOVED events carry the joystick instance id, not a device index.
@@ -332,6 +382,8 @@ void PadSystem::onDeviceRemoved(SDL_JoystickID instance)
             close(i);
         }
     }
+    if (player_ >= 0)
+        reshare();
 }
 
 void PadSystem::attach(int port, PadPortBlock* block)
@@ -706,6 +758,7 @@ int PadSystem::axisValue(int sdlAxis) const
 bool init_pads() { return PadSystem::instance().init(); }
 void on_pad_added(std::uint32_t instance) { PadSystem::instance().onDeviceAdded(SDL_JoystickID(instance)); }
 void on_pad_removed(std::uint32_t instance) { PadSystem::instance().onDeviceRemoved(SDL_JoystickID(instance)); }
+void share_pads(int player, int (*owner)(int, int)) { PadSystem::instance().share(player, owner); }
 void update_pads() { PadSystem::instance().update(); }
 void set_keyboard_action_source(KeyboardActionSource source) { PadSystem::instance().setActionSource(source); }
 void set_touch_source(TouchSource source) { PadSystem::instance().setTouchSource(source); }

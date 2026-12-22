@@ -56,6 +56,7 @@
 #include "features/coop/coop_map_vars.h"
 #include "features/coop/coop_marks.h"
 #include "features/coop/coop_session.h"
+#include "features/coop/coop_split.h"
 #include "features/hud/overlay_text.h"
 #include "media/fmv/movie_player.h"
 #include "i18n/localization.h"
@@ -236,6 +237,7 @@ void Session::attach_world() {
     world_attached_ = true;
     sh::coop::Link& l = sh::coop::link();
     l.event_gate = &Session::gate_event;
+    l.event_waits = &Session::gate_waits;
     l.draw_partners = &Session::draw_partners;
     l.keep_world_running = [] { return true; };
     l.player_died = &Session::player_died;
@@ -325,6 +327,7 @@ void Session::detach_world() {
     hook_tokens_.clear();
     sh::coop::Link& l = sh::coop::link();
     l.event_gate = nullptr;
+    l.event_waits = nullptr;
     l.draw_partners = nullptr;
     l.keep_world_running = nullptr;
     l.player_died = nullptr;
@@ -1852,7 +1855,28 @@ bool Session::gate_event(int event, int sys_state, int param) {
     return !s.playing() || s.gate(event, sys_state, param);
 }
 
+bool Session::gate_waits() { return session().gate_waits_; }
+
 bool Session::gate(int event, int sys_state, int param) {
+    gate_waits_ = false;
+    if (split_role() == sh::coop::split::Role::None) return play_event(event, sys_state, param);
+    constexpr std::uint64_t kLongWaitMs = 120000;
+    static constexpr std::uint64_t kStillAskingMs = 5000;
+    const std::uint64_t now = now_ms();
+    std::erase_if(waiting_events_, [now](const auto& w) { return now - w.second.last_ms > kStillAskingMs; });
+    const std::pair<std::string, int> key{local_map(), event};
+    const auto waiting = waiting_events_.find(key);
+    gate_overdue_ = waiting != waiting_events_.end() && now - waiting->second.since_ms > kLongWaitMs;
+    if (gate_overdue_) {
+        SH_LOG_INFO(GAME, "[SPLIT] %s event %d waited long enough for the other player", key.first.c_str(), event);
+    }
+    const bool plays = play_event(event, sys_state, param);
+    gate_overdue_ = false;
+    if (gate_waits_) waiting_events_.try_emplace(key, WaitingEvent{now, now}).first->second.last_ms = now;
+    return plays;
+}
+
+bool Session::play_event(int event, int sys_state, int param) {
     // A player who is out (falling or watching) starts nothing: his body follows a partner. Only what the story's
     // flags start by themselves (an event without a trigger area) and that plays in each game alone runs in his game
     // too: the staff roll after the ending, which every game plays for itself.
@@ -1974,7 +1998,7 @@ bool Session::gate(int event, int sys_state, int param) {
         return true;
     }
     if (dead_) return false;
-    if (rule.radius > 0) {
+    if (rule.radius > 0 && !gate_overdue_) {
         std::vector<sh::coop::PlayerSpot> spots;
         const ent::Vec3 me = gs::chara_position(0);
         spots.push_back({me.x, me.z, !dead_, true});
@@ -1989,6 +2013,7 @@ bool Session::gate(int event, int sys_state, int param) {
             spots.push_back(spot);
         }
         if (!sh::coop::everyone_near(spots, me.x, me.z, rule.radius)) {
+            gate_waits_ = split_role() != sh::coop::split::Role::None;
             const std::uint64_t now = now_ms();
             if (now - wait_notice_ms_ > kNoticeEveryMs) {
                 wait_notice_ms_ = now;
@@ -4245,7 +4270,8 @@ int Session::partners_long_gun_ammo() const {
 }
 
 bool Session::gather(std::int32_t radius, const std::string& message) {
-    if (everyone_here(radius)) return true;
+    if (gate_overdue_ || everyone_here(radius)) return true;
+    gate_waits_ = split_role() != sh::coop::split::Role::None;
     const std::uint64_t now = now_ms();
     if (now - wait_notice_ms_ > kNoticeEveryMs) {
         wait_notice_ms_ = now;

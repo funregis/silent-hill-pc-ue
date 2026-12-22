@@ -125,6 +125,7 @@ struct Rules {
     std::vector<Playable> characters;
     std::string host_character = "Harry";
     std::string joiner_character = "Cybil";
+    std::string split_screen_character;  // player 2 of a split screen, empty: the joiner's
     std::vector<KitItem> starting_kit;
     // Where a shared new game of the base story starts: the map, the map point the players stand at, the flags of
     // the story before it (what the alley and the cafe left done). Every player stands on that one point.

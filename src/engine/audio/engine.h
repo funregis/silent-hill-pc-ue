@@ -111,6 +111,9 @@ public:
     void set_main_volume(int left, int right);    // 0..127
     void set_reverb_depth(int left, int right);   // 0..127
     void set_voice_gain(float gain);
+    // Another game plays beside this one into the same speakers (a split screen's second player): the level of the
+    // music and the voice lines, which the first game plays for both, and of the effects. 1, 1 alone.
+    void set_shared_gains(float music_and_lines, float effects);
 
     // --- Voice lines -----------------------------------------------------------------------------------------
     // The line that starts at `sector` of voice track `track` ("XA/05_02152") and lasts `sectors` sectors of its
@@ -184,6 +187,7 @@ private:
     std::int32_t cd_left_ = 0, cd_right_ = 0;
     bool cd_mix_ = false;
     float effects_gain_ = 1.0f, music_gain_ = 1.0f, voice_gain_ = 1.0f;
+    float shared_music_ = 1.0f, shared_effects_ = 1.0f;
     float world_gain_ = 1.0f, world_target_ = 1.0f, world_step_ = 0.0f;  // step: per output frame
     std::vector<std::int32_t> world_ramp_;
 

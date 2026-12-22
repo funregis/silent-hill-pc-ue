@@ -374,6 +374,7 @@ inline constexpr Setting kSettings[] = {
     keys::flag("script_raw_api", &keys::C::scriptRawApi, 0, "scripts also get the raw bridge"),
     keys::flag("modding_tools", &keys::C::moddingTools, 0, "F2 opens the modding tools"),
     keys::flag("check_updates", &keys::C::checkUpdates, 1, "ask GitHub for a newer release at start"),
+    keys::whole("split_screen", &keys::C::splitScreen, 0, 0, 1, "split screen: 0 side by side, 1 one above the other"),
     keys::flag("show_multiplayer", &keys::C::showMultiplayer, 1, "the title shows MULTIPLAYER"),
     keys::text("coop_player_name", &text_field<&keys::C::coopPlayerName>, "", "multiplayer name, empty = Player"),
     keys::text("coop_master_url", &text_field<&keys::C::coopMasterUrl>, "",

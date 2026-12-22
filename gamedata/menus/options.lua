@@ -299,6 +299,7 @@ sh.menu.define(offers_restart({
         setting("graphics_preset"),
         desktop(setting("resolution")),
         desktop(setting("fullscreen")),
+        desktop(setting("split_screen")),
         setting("render_scale"),
         setting("fps_cap"),
     }, "screen"),

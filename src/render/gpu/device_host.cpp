@@ -117,6 +117,8 @@ DeviceParams device_params(const InitParams& params) {
     p.pipeline_cache_dir = params.pipeline_cache_dir;
     p.game_version = params.game_version;
     p.shader_prewarm = params.shader_prewarm;
+    p.window_flags = params.window_flags;
+    p.raise = params.raise;
     if (params.window_name) p.window_name = params.window_name;
     // Nothing draws with GL outside the RHI: no hidden GL window beside a Vulkan swapchain.
     p.legacy_gl_window = false;
@@ -133,7 +135,7 @@ std::uint64_t window_flags(const DeviceParams& params) {
 #ifdef __ANDROID__
     flags |= SDL_WINDOW_FULLSCREEN;  // the whole screen, which also hides the system bars
 #endif
-    return flags | sh::desktop::hidden_window_flag();
+    return flags | params.window_flags | sh::desktop::hidden_window_flag();
 }
 
 std::unique_ptr<DeviceHost> DeviceHost::create(const InitParams& params) { return create(device_params(params)); }

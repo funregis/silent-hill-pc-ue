@@ -64,7 +64,7 @@ gf::EventTriggers& triggers() {
     return t;
 }
 
-const std::vector<gf::EventTrigger>& convert_events() {
+std::vector<gf::EventTrigger>& convert_events() {
     static std::vector<gf::EventTrigger> list;
     list.clear();
     const int count = link::map_event_count(gf::EventTriggers::kMaxEvents);
@@ -105,6 +105,37 @@ gf::TriggerFrame make_frame(bool disable_button_events, std::size_t count) {
     f.dark_without_light = dark_without_light();
     f.facing_reach = link::fps_camera() ? 11468 : 3276;  // Q12 2.8 m / 0.8 m
     return f;
+}
+
+// Where the player stood at the last scan.
+struct LastSpot {
+    std::int32_t x = 0, z = 0;
+};
+
+LastSpot& last_spot() {
+    static LastSpot spot;
+    return spot;
+}
+
+// The event `ev` waits for the players to come together: one who just walked into its area stays at the area's edge,
+// or he would leave it on the other side and be past the scene alone.
+void stay_at_edge(const gf::EventTrigger& ev, const GameEventHost& host, const gf::TriggerFrame& frame) {
+    constexpr std::int64_t kOneStep = 4096;  // farther than this he was placed, he did not walk
+    if (ev.activation != gf::Activation::Touch && ev.activation != gf::Activation::Exclusive) return;
+    const LastSpot last = last_spot();
+    const std::int64_t dx = std::int64_t{frame.player_x} - last.x, dz = std::int64_t{frame.player_z} - last.z;
+    if (dx * dx + dz * dz > kOneStep * kOneStep) return;
+    gf::TriggerFrame before = frame;
+    before.player_x = last.x;
+    before.player_z = last.z;
+    const gf::TriggerPoint p = host.point(ev.point);
+    const bool was_outside = (ev.shape == gf::TriggerShape::Box && !gf::EventTriggers::box(before, p)) ||
+                             (ev.shape == gf::TriggerShape::OrientedBox && !gf::EventTriggers::oriented_box(before, p));
+    if (!was_outside) return;
+    auto spot = sh::game_state::chara_position(0);
+    spot.x = last.x;
+    spot.z = last.z;
+    sh::game_state::set_chara_position(0, spot);
 }
 
 // What the scan writes (the state before it is the base: the item-used path reads the slot from there).
@@ -239,17 +270,33 @@ extern "C" void Event_Update(unsigned int disableButtonEvents) {
         sh::world::script_event_end();
     }
     const Outputs before = current_outputs();
-    const auto& list = convert_events();
+    auto& list = convert_events();
     const gf::TriggerFrame frame = make_frame(disableButtonEvents != 0, list.size());
     GameEventHost host;
-    const gf::TriggerResult r =
-        triggers().update(frame, std::span<const gf::EventTrigger>(list), link::map_events_present(), host);
-    if (const auto gate = sh::coop::link().event_gate;
-        gate != nullptr && r.has_event && r.event >= 0 && r.item_slot < 0 && r.has_state &&
-        !gate(r.event, r.state, r.has_param ? r.param : 0)) {
-        gf::map_event_state().sys_state = static_cast<std::int32_t>(gf::GameState::None);
-        return;
+    const auto scan = [&] {
+        return triggers().update(frame, std::span<const gf::EventTrigger>(list), link::map_events_present(), host);
+    };
+    gf::TriggerResult r = scan();
+    const auto keep_spot = [] {
+        const auto spot = sh::game_state::chara_position(0);
+        last_spot() = {spot.x, spot.z};
+    };
+    const sh::coop::Link& coop = sh::coop::link();
+    while (coop.event_gate != nullptr && r.has_event && r.event >= 0 && r.item_slot < 0 && r.has_state &&
+           !coop.event_gate(r.event, r.state, r.has_param ? r.param : 0)) {
+        // An event without a trigger area asks every frame: while it waits for the players to come together, the
+        // ones after it (the doors between them) must still answer.
+        gf::EventTrigger& refused = list[static_cast<std::size_t>(r.event)];
+        if (refused.shape != gf::TriggerShape::Always || coop.event_waits == nullptr || !coop.event_waits()) {
+            if (coop.event_waits != nullptr && coop.event_waits()) stay_at_edge(refused, host, frame);
+            keep_spot();
+            gf::map_event_state().sys_state = static_cast<std::int32_t>(gf::GameState::None);
+            return;
+        }
+        refused.held = true;
+        r = scan();
     }
+    keep_spot();
     store(apply(before, r));
     // Mods' runtime pickups answer the action button only when no map event took it, like one more button event at
     // the end of the map's list (a dark room without the flashlight hides them too).

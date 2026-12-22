@@ -504,15 +504,13 @@ const Tables::ModRow* mod_row(int packed) {
     return it != rows.end() ? &it->second : nullptr;
 }
 
-// A mod's character takes the first free number after the original's; no upper bound (character numbers are int).
+// A character the original does not have (a mod's, or a folder the base data adds) takes the first free number after
+// the original's; no upper bound (character numbers are int).
 int number_chara(std::string_view id) {
     std::lock_guard<std::mutex> guard(lock());
     Tables& t = tables();
     if (const auto it = t.charas.by_id.find(id); it != t.charas.by_id.end()) {
         return it->second;
-    }
-    if (is_base(id)) {
-        return -1;
     }
     for (int n = t.chara_count;; ++n) {
         if (t.charas.by_number.find(n) == t.charas.by_number.end()) {
@@ -631,8 +629,10 @@ int chara_number(const char* name) {
     if (const int known = lookup(&Tables::charas, name); known >= 0 || name == nullptr) {
         return known;
     }
-    // A mod's character by its full id gets its number on first use, as when the library loads it.
-    return std::string_view(name).find(':') != std::string_view::npos ? number_chara(name) : -1;
+    // A mod's character by its full id gets its number on first use, as when the library loads it. The base game's are
+    // all numbered by the library: one that is not there is a wrong name.
+    const std::string_view id(name);
+    return id.find(':') != std::string_view::npos && !is_base(id) ? number_chara(id) : -1;
 }
 int flag_number(const char* name) { return lookup(&Tables::flags, name); }
 const char* flag_name(int bit) { return reverse(&Tables::flags, bit); }

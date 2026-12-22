@@ -39,11 +39,21 @@ struct SkinVertex {
 
 enum class SkinAlphaMode : std::uint8_t { Opaque, Mask, Blend };
 
+// A part of a model's picture painted in another colour: every pixel of `rect` (left, top, right, bottom, as fractions
+// of the picture, so it holds for an HD picture of a mod too) becomes `color` scaled by the pixel's own brightness
+// times `gain`. The folds and shading stay, the hue is the new one.
+struct SkinRecolor {
+    std::array<float, 4> rect{0, 0, 1, 1};
+    std::array<float, 3> color{255, 255, 255};
+    float gain = 1.0f;
+};
+
 struct SkinTexture {
     std::filesystem::path file;  // empty for an image stored in the glb
     int width = 0;
     int height = 0;
     std::vector<std::uint8_t> rgba;
+    std::vector<SkinRecolor> recolor;  // applied to rgba each time the file is read
 };
 
 struct SkinMaterial {
@@ -130,6 +140,9 @@ std::filesystem::path below_convert(const std::filesystem::path& path);
 // Game bone of a joint name ("bone07" -> 7), or -1.
 int bone_of_joint_name(std::string_view name);
 
+// The pixels of an RGBA picture under the recolor list, in its order.
+void recolor_rgba(std::vector<std::uint8_t>& rgba, int width, int height, const std::vector<SkinRecolor>& recolor);
+
 // The picture of `tex` read again from its file (the file changed); false leaves it as it was.
 bool reload_skin_texture(SkinTexture& tex);
 
@@ -164,6 +177,9 @@ struct SkinDerive {
     std::vector<int> rigid_bones;
     std::vector<std::pair<std::string, std::vector<std::string>>> parts;
     std::vector<SkinEdit> edits;
+    // "recolor": [{"rect": [0.2, 0, 0.6, 0.25], "color": [150, 40, 40], "gain": 1.5}]: other clothes on the same
+    // model. Only this model's copy of the pictures changes, never the character it was read from.
+    std::vector<SkinRecolor> recolor;
 };
 
 // The .model.json of a model below convert/models/ ("cybil_story/CYBIL_PLAYER"), or empty when there is none.

@@ -176,6 +176,7 @@ struct Settings {
     int invertControllerY;
     int tpsCameraCollision;
     int moddingTools;
+    int splitScreen;  // the two halves of a split screen: 0 side by side, 1 one above the other
     int showMultiplayer;  // the title shows MULTIPLAYER (Options > Interface)
     int checkUpdates;  // ask GitHub for a newer release when the title first shows (engine/update)
     // Multiplayer (features/coop, docs/coop/): nothing of it runs until a session is hosted or joined.
@@ -348,6 +349,11 @@ void log_effective(const char* path);
 const Settings* defaults();
 /* 1 when config.cfg names graphics_preset or a render-quality key differs from the default preset. */
 int graphics_chosen();
+
+// From here on this process writes nothing into config.cfg: a second game started beside the first (the split screen's)
+// shares the file and must not put its own window and sound settings there.
+void keep_file_unchanged();
+bool file_kept_unchanged();
 
 // The writers change the file `load` read and keep every other line as it is. A key with no line gets one
 // at the end; every copy of a key given twice is rewritten, since the last one is the one read.

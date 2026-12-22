@@ -111,6 +111,11 @@ bool EventTriggers::facing_segment(const TriggerFrame& frame, const TriggerPoint
     return wrap_sub(wrap_mul(wrap_sub(ray_x, ax), seg_z), wrap_mul(seg_x, wrap_sub(ray_z, az))) < 1;
 }
 
+bool EventTriggers::box(const TriggerFrame& frame, const TriggerPoint& p) {
+    return abs32(frame.player_x - p.x) <= p.param0 * kQuarterMetre &&
+           abs32(frame.player_z - p.z) <= p.param1 * kQuarterMetre;
+}
+
 bool EventTriggers::oriented_box(const TriggerFrame& frame, const TriggerPoint& p) {
     const std::int32_t half_width = static_cast<std::int32_t>(p.param1) << 8;
 
@@ -177,6 +182,9 @@ TriggerResult EventTriggers::update(const TriggerFrame& frame, std::span<const E
         const EventTrigger& ev = events[i];
         const int index = static_cast<int>(i);
 
+        if (ev.held) {
+            continue;
+        }
         if (ev.required_flag != 0 && !host.flag(ev.required_flag)) {
             continue;
         }
@@ -203,12 +211,9 @@ TriggerResult EventTriggers::update(const TriggerFrame& frame, std::span<const E
 
         bool inside = true;
         switch (ev.shape) {
-            case TriggerShape::Box: {
-                const TriggerPoint p = host.point(ev.point);
-                inside = abs32(frame.player_x - p.x) <= p.param0 * kQuarterMetre &&
-                         abs32(frame.player_z - p.z) <= p.param1 * kQuarterMetre;
+            case TriggerShape::Box:
+                inside = box(frame, host.point(ev.point));
                 break;
-            }
             case TriggerShape::FacingPoint:
                 inside = facing_point(frame, host.point(ev.point));
                 break;
@@ -298,12 +303,9 @@ int EventTriggers::button_event_in_reach(const TriggerFrame& frame, std::span<co
         }
         bool inside = false;
         switch (ev.shape) {
-            case TriggerShape::Box: {
-                const TriggerPoint p = host.point(ev.point);
-                inside = abs32(frame.player_x - p.x) <= p.param0 * kQuarterMetre &&
-                         abs32(frame.player_z - p.z) <= p.param1 * kQuarterMetre;
+            case TriggerShape::Box:
+                inside = box(frame, host.point(ev.point));
                 break;
-            }
             case TriggerShape::FacingPoint:
                 inside = probe.facing_point(frame, host.point(ev.point));
                 break;

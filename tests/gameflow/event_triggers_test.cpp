@@ -80,6 +80,20 @@ SH_TEST(event_triggers_box_edges_are_inside) {
     SH_CHECK(r.has_event && r.event == -1 && r.state == kNone && r.param == 0);
 }
 
+SH_TEST(event_triggers_held_event_lets_the_next_answer) {
+    auto t = make();
+    auto h = host_with_box();
+    std::vector<gf::EventTrigger> ev{box_event(kReadMessage, 3), box_event(kReadMessage, 4)};
+    ev[0].shape = gf::TriggerShape::Always;
+    const gf::TriggerFrame inside = at(10 * kMetre, 5 * kMetre);
+    SH_CHECK(t.update(inside, ev, true, h).event == 0);
+    ev[0].held = true;
+    const auto r = t.update(inside, ev, true, h);
+    SH_CHECK(r.event == 1 && r.param == 4);
+    ev[1].held = true;
+    SH_CHECK(t.update(inside, ev, true, h).event == -1);
+}
+
 SH_TEST(event_triggers_no_list_keeps_selection) {
     auto t = make();
     auto h = host_with_box();

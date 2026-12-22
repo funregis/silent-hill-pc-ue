@@ -72,6 +72,8 @@ Defaults; everything can be rebound in *Options > Controls*. A controller uses t
 | Console | `` ` `` |
 | Modding tools (when enabled) | F2 |
 
+Two players can share one screen: *Multiplayer > Split Screen* ([coop/split-screen.md](coop/split-screen.md)).
+
 The controller mapping and the control styles are in *Options > Controls*. The multiplayer nickname is also in *Options > Interface* and the voice chat (on or off, voice activation or push to talk, the microphone, its level and threshold) in *Options > Audio*, the same settings as *Multiplayer > Settings*, also from the pause menu of a session, where they apply at once; a phone in push to talk has a talk button on screen. In play Esc opens the pause menu (Continue, Save, Load, Options, Exit); *Options > Gameplay* has rows for it (*Pause Menu on Back*, and *Pause Menu*, a gameplay change that gives the Pause button the same menu and stops the clock). The last row of *Options* is *Return to Title* (in play).
 
 ### Touch controls

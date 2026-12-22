@@ -74,6 +74,7 @@ struct EventTrigger {
     std::uint8_t item = 0;           // item id an Item event waits for
     std::uint8_t state = 0;          // GameState value the event runs in (5-bit field)
     std::uint8_t param = 0;          // state parameter (message, sound, callback index, ...)
+    bool held = false;               // the host keeps it back this frame: the scan passes over it
 };
 
 // Per-game rules of the trigger scan (data of the game, supplied by the host).
@@ -156,6 +157,7 @@ public:
     // Shape tests, exposed for tests.
     bool facing_point(const TriggerFrame& frame, const TriggerPoint& p);
     static bool facing_segment(const TriggerFrame& frame, const TriggerPoint& p);
+    static bool box(const TriggerFrame& frame, const TriggerPoint& p);
     static bool oriented_box(const TriggerFrame& frame, const TriggerPoint& p);
 
 private:
