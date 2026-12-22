@@ -96,6 +96,7 @@ void set_flashlight_toggle(bool on) {
 }  // namespace
 
 void MapLighting::assign_for_map() {
+    flashlight_power() = kOne;
     const sh::app::MapTypeRecord* info = sh::app::map_type_record(sh::maps::map_runtime().map_type());
     const std::uint8_t flags = info != nullptr ? info->flags : 0;
     bool active_chunk = false;
@@ -170,7 +171,7 @@ void MapLighting::update() {
         if (weight >= kOne) mix_.progress_type = static_cast<std::int32_t>(WatchedValue::None);
     }
 
-    sw::blend_state(params, mix_.current, mix_.transition[0], mix_.transition[1], mix_.flashlight_intensity);
+    sw::blend_state(params, mix_.current, mix_.transition[0], mix_.transition[1], flashlight_output(mix_));
 
     sg::EnvironmentState& cur = mix_.current;
     if (mix_.flash_effect != 0) {

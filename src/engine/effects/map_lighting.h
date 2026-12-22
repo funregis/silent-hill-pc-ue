@@ -9,6 +9,7 @@
 // gamedata/effects/map_lighting.json. Implemented in src/engine/effects/game/map_lighting.cpp (it drives the screen
 // tint and the light state set-up of the drawers).
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 
@@ -57,6 +58,17 @@ private:
 
 // The session's machine.
 inline MapLighting map_lighting() { return MapLighting(game::session().system.environment); }
+
+// What the flashlight gives of its full light, Q12 (sh.light.set_power): a script that lets it weaken writes it while it
+// plays, and every map starts at full light. The place blends that much less towards its lit half, and the beam fades.
+inline std::int32_t& flashlight_power() {
+    static std::int32_t power = 4096;
+    return power;
+}
+// The light the flashlight gives now, Q12: its fade as it is switched on or off, times its power.
+inline std::int32_t flashlight_output(const game::EnvironmentMix& mix) {
+    return mix.flashlight_intensity * std::clamp(flashlight_power(), 0, 4096) / 4096;
+}
 
 struct LightRig;
 // Where the flashlight sits on the player (effects/map_lighting.json "light_rigs").

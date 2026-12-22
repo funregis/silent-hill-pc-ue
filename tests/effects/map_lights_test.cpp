@@ -1,6 +1,7 @@
 // The map lights of the modern lighting (src/engine/effects/map_lights.h): every shipped
 // gamedata/maps/*/lights.json parses, the keys take their units, and bad lights are rejected.
 
+#include "engine/effects/map_lighting.h"
 #include "engine/effects/map_lights.h"
 
 #include "framework/sh_test.h"
@@ -171,4 +172,15 @@ SH_TEST(map_lights_base_game_adds_only_its_own_lights) {
         if (!sun_ok || !lights_ok) std::fprintf(stderr, "%s: a light the original does not have\n", name.c_str());
         SH_CHECK(sun_ok && lights_ok);
     }
+}
+
+SH_TEST(flashlight_output_follows_its_power) {
+    sh::game::EnvironmentMix mix{};
+    mix.flashlight_intensity = 2048;
+    SH_CHECK(sh::effects::flashlight_output(mix) == 2048);
+    sh::effects::flashlight_power() = 1024;
+    SH_CHECK(sh::effects::flashlight_output(mix) == 512);
+    sh::effects::flashlight_power() = 9000;
+    SH_CHECK(sh::effects::flashlight_output(mix) == 2048);
+    sh::effects::flashlight_power() = 4096;
 }

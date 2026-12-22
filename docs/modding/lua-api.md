@@ -6,7 +6,7 @@ Every function a script can call, by table. The same text is what the in-game Lu
 
 **Units.** Positions and lengths are Q12 integers (4096 = 1 m, Y grows downwards), angles Q12 (4096 = a full turn), times Q12 seconds, health Q12 (409600 = 100), unless a line says otherwise. A character is its slot number: 0 the player, 1 and up the others. Items, flags, characters, sounds and messages are given by name.
 
-**Coverage.** 1181 functions are listed, 1181 of them described. A description that ends with "Internal: ..." names a helper of one of the base game's own scripts (`gamedata/maps/*/events.lua`, `gamedata/chara/*/behavior.lua`): it assumes that script's state, and a mod should not rely on it.
+**Coverage.** 1183 functions are listed, 1183 of them described. A description that ends with "Internal: ..." names a helper of one of the base game's own scripts (`gamedata/maps/*/events.lua`, `gamedata/chara/*/behavior.lua`): it assumes that script's state, and a mod should not rely on it.
 
 ## Contents
 
@@ -34,7 +34,7 @@ Every function a script can call, by table. The same text is what the in-game Lu
 - [`sh.input`](#shinput) — 15 of 15 described
 - [`sh.item`](#shitem) — 4 of 4 described
 - [`sh.item_view`](#shitem_view) — 13 of 13 described
-- [`sh.light`](#shlight) — 24 of 24 described
+- [`sh.light`](#shlight) — 26 of 26 described
 - [`sh.load`](#shload) — 13 of 13 described
 - [`sh.map`](#shmap) — 47 of 47 described
 - [`sh.map6_s02`](#shmap6_s02) — 1 of 1 described
@@ -985,6 +985,7 @@ The flashlight and its light.
 | `sh.light.pos_x() -> value` | The flashlight light's position along X. |
 | `sh.light.pos_y() -> value` | The flashlight light's height. |
 | `sh.light.pos_z() -> value` | The flashlight light's position along Z. |
+| `sh.light.power() -> power` | How much of its full light the flashlight gives, Q12 (4096 = all of it). |
 | `sh.light.rot_x() -> value` | The flashlight light's rotation about X. |
 | `sh.light.rot_y() -> value` | The flashlight light's rotation about Y. |
 | `sh.light.rot_z() -> value` | The flashlight light's rotation about Z. |
@@ -992,6 +993,7 @@ The flashlight and its light.
 | `sh.light.set_pos_x(value)` | Sets: the flashlight light's position along X. |
 | `sh.light.set_pos_y(value)` | Sets: the flashlight light's height. |
 | `sh.light.set_pos_z(value)` | Sets: the flashlight light's position along Z. |
+| `sh.light.set_power(power)` | Sets how much of its full light the flashlight gives, Q12 (0..4096): the beam and the lit room fade with it. Every map starts at 4096, so a script that weakens the flashlight sets it each tick. |
 | `sh.light.set_rot_x(value)` | Sets: the flashlight light's rotation about X. |
 | `sh.light.set_rot_y(value)` | Sets: the flashlight light's rotation about Y. |
 | `sh.light.set_rot_z(value)` | Sets: the flashlight light's rotation about Z. |

@@ -2333,6 +2333,10 @@
       "signature": "sh.light.pos_z() -> value",
       "description": "The flashlight light's position along Z."
     },
+    "sh.light.power": {
+      "signature": "sh.light.power() -> power",
+      "description": "How much of its full light the flashlight gives, Q12 (4096 = all of it)."
+    },
     "sh.light.rot_x": {
       "signature": "sh.light.rot_x() -> value",
       "description": "The flashlight light's rotation about X."
@@ -2360,6 +2364,10 @@
     "sh.light.set_pos_z": {
       "signature": "sh.light.set_pos_z(value)",
       "description": "Sets: the flashlight light's position along Z."
+    },
+    "sh.light.set_power": {
+      "signature": "sh.light.set_power(power)",
+      "description": "Sets how much of its full light the flashlight gives, Q12 (0..4096): the beam and the lit room fade with it. Every map starts at 4096, so a script that weakens the flashlight sets it each tick."
     },
     "sh.light.set_rot_x": {
       "signature": "sh.light.set_rot_x(value)",

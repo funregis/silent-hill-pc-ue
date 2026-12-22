@@ -7,6 +7,7 @@
 #include "engine/camera/game_camera.h"
 #include "engine/chara/runtime/chara_models.h"
 #include "engine/config/pc_config.h"
+#include "engine/effects/map_lighting.h"
 #include "engine/game_state/game_state.h"
 #include "engine/game_state/session.h"
 #include "engine/loop/frame_view.h"
@@ -806,6 +807,7 @@ const Field kStateFields[] = {
          }
      }},
     FIELD("light.intensity", true, sys().light_intensity),
+    FIELD("light.power", true, effects::flashlight_power()),
     FIELD("light.pos_x", true, sys().light_position.x),
     FIELD("light.pos_y", true, sys().light_position.y),
     FIELD("light.pos_z", true, sys().light_position.z),
