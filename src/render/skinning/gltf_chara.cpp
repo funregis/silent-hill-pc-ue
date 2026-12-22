@@ -14,26 +14,34 @@
 
 #include "render/skinning/gltf_chara.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <iterator>
+#include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "engine/assets/skin_model.h"
+#include "engine/chara/runtime/chara_models.h"
 #include "engine/world/bone_light.h"
 #include "engine/vfs/vfs_c.h"
 #include "engine/world/world_atmosphere.h"
 #include "render/frame/frame.h"
 #include "engine/camera/view_system.h"
 #include "engine/math/precise_capture.h"
+#include "formats/common/background_read.h"
 #include "formats/common/parallel.h"
 #include "render/game_view.h"
+#include "render/gpu/render_state.h"
 #include "render/precision/pc_smooth_xform.h"
+#include "render/scene/area_cells.h"
 #include "render/scene/model_upscale.h"
 #include "render/scene/scene.h"
 #include "render/scene/scene_c.h"
@@ -81,7 +89,29 @@ struct Model {
     bool from_mod = false;
     const void* parts_of = nullptr;  // the model the groups' parts were matched against
     bool has_solid_material = false;  // a material the file does not mark semi-transparent
+    // By texture: the picture as the scene takes it, mip chain included (its pixels moved out of `skin`). Null for one
+    // read again since (refresh_textures).
+    std::vector<std::shared_ptr<const sh::scene::SceneTexture>> pictures;
+    int upload_waits = 0;  // draws that still wait for the pictures to be uploaded (find_model)
 };
+
+// What the worker makes of a model's files.
+struct LoadedModel {
+    std::unique_ptr<Model> model;  // null with `error`
+    std::vector<std::string> warnings;
+    std::string error;
+    bool unknown_picture = false;  // a picture the game's thread had not looked up: the load is made there again
+};
+
+// A model on its way in: read on a worker, taken by find_model when it is done.
+struct Loading {
+    std::string key, host;
+    bool from_mod = false;
+    std::shared_ptr<sh::BackgroundTask<LoadedModel>> task;
+};
+
+// Draws a model whose pictures are not all uploaded is held back for, at most: about a second.
+constexpr int kUploadWaits = 90;
 
 struct Instance {
     Model* model = nullptr;
@@ -146,11 +176,20 @@ fs::path resolve_converted(const fs::path& resolved) {
     return ShVfs_FindConverted(rel.generic_string().c_str(), host, sizeof host) ? fs::path(host) : resolved;
 }
 
-std::unique_ptr<sh::assets::SkinModel> load(const std::string& key, std::string& host_path, bool& from_mod) {
+// Where the model `key` is: its glb, or the one the manifest that stands for it derives from. False (with the reason
+// said once) when there is none.
+struct ModelFiles {
+    std::string host;
+    bool from_mod = false;
+    bool derived = false;
+    sh::assets::SkinDerive derive;
+};
+
+bool locate(const std::string& key, ModelFiles& out) {
     const std::string rel = "models/" + key;
     char host[1024];
-    sh::assets::SkinDerive derive;
-    bool derived = false;
+    sh::assets::SkinDerive& derive = out.derive;
+    bool& from_mod = out.from_mod;
     if (!ShVfs_FindConverted(rel.c_str(), host, sizeof host)) {
         // No glb: a manifest that dresses the character in another model of the import (skin_model.h SkinDerive).
         const std::size_t dot = rel.rfind('.');
@@ -158,7 +197,7 @@ std::unique_ptr<sh::assets::SkinModel> load(const std::string& key, std::string&
         // The base data's own manifests (gamedata/models/, e.g. the multiplayer characters) sit beside the import's.
         if (dot == std::string::npos || (!ShVfs_FindConverted(manifest.c_str(), host, sizeof host) &&
                                          !ShVfs_FindDataFile(manifest.c_str(), host, sizeof host))) {
-            return nullptr;
+            return false;
         }
         std::string error;
         // A manifest may extend another one of the same namespace (mods first, as every converted file).
@@ -169,24 +208,36 @@ std::unique_ptr<sh::assets::SkinModel> load(const std::string& key, std::string&
         };
         if (!sh::assets::read_skin_derive(host, derive, error, manifest_of, key)) {
             warn_once(host, std::string(host) + ": " + error + "; the character is drawn from its disc model");
-            return nullptr;
+            return false;
         }
         // The mesh is the import's own, so model upscaling treats it like the game's.
         from_mod = false;
         const std::string from = "models/" + derive.from;
         if (!ShVfs_FindConverted(from.c_str(), host, sizeof host)) {
             warn_once(manifest, manifest + ": the model it derives from, " + from + ", is not there");
-            return nullptr;
+            return false;
         }
-        derived = true;
+        out.derived = true;
     }
-    host_path = host;
-    if (!derived) {
-        from_mod = ShVfs_FindModConverted(rel.c_str(), host, sizeof host) != 0;
-        std::memcpy(host, host_path.c_str(), host_path.size() + 1);
-    }
+    out.host = host;
+    if (!out.derived) from_mod = ShVfs_FindModConverted(rel.c_str(), host, sizeof host) != 0;
+    return true;
+}
+
+void say_loaded(const std::string& host, const sh::assets::SkinModel& skin) {
+    std::fprintf(stderr, "[MODEL] %s: %zu vertices, %zu groups, %zu materials, %zu textures, %d bones\n", host.c_str(),
+                 skin.vertices.size(), skin.groups.size(), skin.materials.size(), skin.textures.size(),
+                 skin.bone_count);
+}
+
+std::unique_ptr<sh::assets::SkinModel> load(const std::string& key, std::string& host_path, bool& from_mod) {
+    ModelFiles files;
+    if (!locate(key, files)) return nullptr;
+    host_path = files.host;
+    from_mod = files.from_mod;
     std::vector<std::string> warnings;
-    auto loaded = sh::assets::load_skin_model(host, resolve_converted, warnings, derived ? &derive : nullptr);
+    auto loaded = sh::assets::load_skin_model(files.host, resolve_converted, warnings,
+                                              files.derived ? &files.derive : nullptr);
     for (const std::string& w : warnings) {
         warn_once(host_path + w, host_path + ": " + w);
     }
@@ -195,9 +246,7 @@ std::unique_ptr<sh::assets::SkinModel> load(const std::string& key, std::string&
         return nullptr;
     }
     auto skin = std::make_unique<sh::assets::SkinModel>(std::move(loaded.value()));
-    std::fprintf(stderr, "[MODEL] %s: %zu vertices, %zu groups, %zu materials, %zu textures, %d bones\n", host,
-                 skin->vertices.size(), skin->groups.size(), skin->materials.size(), skin->textures.size(),
-                 skin->bone_count);
+    say_loaded(host_path, *skin);
     return skin;
 }
 
@@ -277,7 +326,123 @@ void match_parts(Model& m, const SkeletonModel& sm) {
     }
 }
 
-Model* find_model(const std::string& key) {
+// The pictures of a prepared model as the scene takes them, their mip chains made here.
+void make_pictures(Model& m) {
+    for (sh::assets::SkinTexture& tex : m.skin->textures) {
+        auto t = std::make_shared<sh::scene::SceneTexture>();
+        t->width = tex.width;
+        t->height = tex.height;
+        t->rgba = std::move(tex.rgba);
+        tex.rgba.clear();
+        // As add_prelit_texture decides: larger than a page of the disc is a replacement picture.
+        t->mipmapped = t->width > 256 || t->height > 256;
+        if (t->mipmapped) t->levels = sh::scene::mip_levels(*t);
+        m.pictures.push_back(std::move(t));
+    }
+}
+
+std::vector<Loading>& loading() {
+    static std::vector<Loading> list;
+    return list;
+}
+
+// Starts reading the model on a worker. The files are looked up here, on the game's thread; the worker only reads
+// them. False for a model without a usable file.
+bool start_load(const std::string& key) {
+    ModelFiles files;
+    if (!locate(key, files)) return false;
+    std::map<std::string, fs::path> found;
+    for (const fs::path& picture : sh::assets::skin_picture_files(files.host))
+        found.emplace(picture.generic_string(), resolve_converted(picture));
+    Loading l;
+    l.key = key;
+    l.host = files.host;
+    l.from_mod = files.from_mod;
+    l.task = sh::BackgroundTask<LoadedModel>::start(
+        [key, files, found]() -> std::optional<LoadedModel> {
+            LoadedModel out;
+            const auto resolve = [&](const fs::path& picture) {
+                if (const auto it = found.find(picture.generic_string()); it != found.end()) return it->second;
+                out.unknown_picture = true;
+                return picture;
+            };
+            auto skin = sh::assets::load_skin_model(files.host, resolve, out.warnings,
+                                                    files.derived ? &files.derive : nullptr);
+            if (!skin) {
+                out.error = skin.error();
+                return out;
+            }
+            out.model = std::make_unique<Model>();
+            out.model->key = key;
+            out.model->from_mod = files.from_mod;
+            out.model->skin = std::make_unique<sh::assets::SkinModel>(std::move(skin.value()));
+            prepare(*out.model);
+            make_pictures(*out.model);
+            return out;
+        },
+        {}, true);
+    loading().push_back(std::move(l));
+    return true;
+}
+
+// A model read on a worker enters the list (without `skin` when it is not usable), its pictures the scene, which
+// uploads them ahead of the first draw.
+Model& finish_load(Loading l) {
+    std::optional<LoadedModel> done = l.task->take();
+    std::unique_ptr<Model> m = done && done->model ? std::move(done->model) : std::make_unique<Model>();
+    m->key = l.key;
+    if (done && done->unknown_picture) {
+        m = std::make_unique<Model>();
+        m->key = l.key;
+        std::string host;
+        m->skin = load(l.key, host, m->from_mod);
+        if (m->skin) {
+            prepare(*m);
+            make_pictures(*m);
+        }
+    } else if (done) {
+        for (const std::string& w : done->warnings) warn_once(l.host + w, l.host + ": " + w);
+        if (m->skin)
+            say_loaded(l.host, *m->skin);
+        else
+            warn_once(l.host, l.host + ": " + done->error + "; the character is not drawn");
+    }
+    if (m->skin && m->skin->bone_count > kMaxBones) {
+        std::fprintf(stderr, "warning: [MODEL] %s: more than %d bones; the character is not drawn\n", l.host.c_str(),
+                     kMaxBones);
+        m->skin.reset();
+    }
+    models().push_back(std::move(m));
+    Model& in = *models().back();
+    if (!in.skin) return in;
+    PoseScratch& s = scratch();
+    if (in.skin->vertices.size() > s.ok.size()) {
+        s.xyz.resize(in.skin->vertices.size() * 3);
+        s.ok.resize(in.skin->vertices.size());
+        s.rgb.resize(in.skin->vertices.size() * 3);
+    }
+    for (std::size_t i = 0; i < in.pictures.size(); ++i)
+        sh::scene::add_prelit_texture(texture_key(in, static_cast<int>(i)), in.pictures[i]);
+    in.upload_waits = kUploadWaits;
+    return in;
+}
+
+// Whether the scene still has pictures of `m` to upload: drawn now they would all go up in this frame.
+bool uploading(Model& m) {
+    if (m.upload_waits == 0) return false;
+    --m.upload_waits;
+    for (const std::uint64_t key : sh::scene::prelit_textures_ahead())
+        for (std::size_t i = 0; i < m.pictures.size(); ++i)
+            if (key == texture_key(m, static_cast<int>(i))) return true;
+    m.upload_waits = 0;
+    return false;
+}
+
+// The model `key`, null when it has no usable file or, with `on_its_way` set, while it is still being read: then the
+// character is left out for a few frames instead of the game standing still. With `wait` it is waited for (a
+// cutscene, the player: they may not be missing).
+Model* find_model(const std::string& key, bool wait, bool& on_its_way) {
+    on_its_way = false;
     auto& list = models();
     // `mods reload` made the scene forget its files: the characters' files are read again too.
     static std::uint32_t generation = sh::scene::asset_generation();
@@ -285,37 +450,41 @@ Model* find_model(const std::string& key) {
         generation = sh::scene::asset_generation();
         instance().model = nullptr;
         list.clear();
+        loading().clear();
     }
     for (auto& m : list) {
         if (m->key == key) {
-            return m->skin ? m.get() : nullptr;
+            if (!m->skin) return nullptr;
+            on_its_way = !wait && uploading(*m);
+            return on_its_way ? nullptr : m.get();
         }
     }
-    if (static_cast<int>(list.size()) >= kMaxModels) {
+    auto& coming = loading();
+    auto it = std::find_if(coming.begin(), coming.end(), [&key](const Loading& l) { return l.key == key; });
+    if (it == coming.end()) {
+        if (static_cast<int>(list.size() + coming.size()) >= kMaxModels) return nullptr;
+        if (!start_load(key)) {
+            list.push_back(std::make_unique<Model>());
+            list.back()->key = key;
+            return nullptr;
+        }
+        it = std::prev(coming.end());
+    }
+    if (!wait && !it->task->ready()) {
+        on_its_way = true;
         return nullptr;
     }
-    list.push_back(std::make_unique<Model>());
-    Model& m = *list.back();
-    m.key = key;
-    std::string host;
-    m.skin = load(key, host, m.from_mod);
-    if (!m.skin) {
-        return nullptr;
-    }
-    if (m.skin->bone_count > kMaxBones) {
-        std::fprintf(stderr, "warning: [MODEL] %s: more than %d bones or out of memory; drawn from the disc model\n",
-                     host.c_str(), kMaxBones);
-        m.skin.reset();
-        return nullptr;
-    }
-    prepare(m);
-    PoseScratch& s = scratch();
-    if (m.skin->vertices.size() > s.ok.size()) {
-        s.xyz.resize(m.skin->vertices.size() * 3);
-        s.ok.resize(m.skin->vertices.size());
-        s.rgb.resize(m.skin->vertices.size() * 3);
-    }
-    return &m;
+    Loading done = std::move(*it);
+    coming.erase(it);
+    Model& m = finish_load(std::move(done));
+    if (!m.skin) return nullptr;
+    on_its_way = !wait;
+    return wait ? &m : nullptr;
+}
+
+// Whether the character drawn from `glb` may not be missing for a moment.
+bool may_not_be_missing(const char* glb) {
+    return frame_state().cutscene != 0 || sh::chara::CharaModels::model_glb(sh::chara::kPlayerChara) == glb;
 }
 
 // The view transform of a bone: the frame's camera applied to the bone's world transform. The camera is the
@@ -524,7 +693,13 @@ void submit(const Instance& in, Model& m, bool hide_head, bool whole, sh::frame:
             const sh::assets::SkinMaterial& mat = m.skin->materials[static_cast<std::size_t>(mi)];
             if (mat.texture >= 0 && mat.texture < static_cast<int>(m.skin->textures.size())) {
                 const sh::assets::SkinTexture& tex = m.skin->textures[static_cast<std::size_t>(mat.texture)];
-                if (!tex.rgba.empty()) {
+                const auto picture = static_cast<std::size_t>(mat.texture);
+                if (picture < m.pictures.size() && m.pictures[picture]) {
+                    mesh.texture_key = texture_key(m, mat.texture);
+                    // Known to the scene since the load, unless it forgot its files since.
+                    if (!sh::scene::prelit_texture(mesh.texture_key))
+                        sh::scene::add_prelit_texture(mesh.texture_key, m.pictures[picture]);
+                } else if (!tex.rgba.empty()) {
                     mesh.texture_key = texture_key(m, mat.texture);
                     sh::scene::add_prelit_texture(mesh.texture_key, tex.width, tex.height, tex.rgba.data());
                 }
@@ -587,11 +762,13 @@ bool begin(Instance& in, const void* skeleton, void* frames) {
     if (!skeleton_model(skeleton, sm)) {
         return false;
     }
-    Model* m = find_model(sm.glb);
+    const bool wait = may_not_be_missing(sm.glb);
+    bool on_its_way = false;
+    Model* m = find_model(sm.glb, wait, on_its_way);
     // A chosen model this game cannot read (a partner's character from a mod whose model it lacks): the
     // character's own model instead of nothing.
-    if (m == nullptr && sm.fallback_glb[0] != '\0') {
-        m = find_model(sm.fallback_glb);
+    if (m == nullptr && !on_its_way && sm.fallback_glb[0] != '\0') {
+        m = find_model(sm.fallback_glb, wait, on_its_way);
     }
     if (m == nullptr) {
         return false;
@@ -739,9 +916,11 @@ extern "C" int Pc_GltfChara_BoneShift(const void* skeleton, void* boneFrames, in
     if (skeleton == nullptr || boneFrames == nullptr || bone < 0 || !skeleton_model(skeleton, sm)) {
         return 0;
     }
-    const Model* m = find_model(sm.glb);
-    if (m == nullptr && sm.fallback_glb[0] != '\0') {
-        m = find_model(sm.fallback_glb);
+    const bool wait = may_not_be_missing(sm.glb);
+    bool on_its_way = false;
+    const Model* m = find_model(sm.glb, wait, on_its_way);
+    if (m == nullptr && !on_its_way && sm.fallback_glb[0] != '\0') {
+        m = find_model(sm.fallback_glb, wait, on_its_way);
     }
     if (m == nullptr || !m->skin->own_proportions || bone >= sm.bone_count || bone >= kMaxBones) {
         return 0;
@@ -775,6 +954,34 @@ extern "C" void Pc_GltfChara_Draw(const void* skeleton, void* boneFrames, void* 
 
 namespace sh::gltf_chara {
 
+void prefetch_models() {
+    static std::vector<std::string> wanted;
+    wanted.clear();
+    sh::chara::CharaModels::coming_model_glbs(wanted);
+    for (const std::string& key : wanted) {
+        const auto same = [&key](const auto& m) { return m.key == key; };
+        if (std::any_of(loading().begin(), loading().end(), same) ||
+            std::any_of(models().begin(), models().end(), [&](const auto& m) { return same(*m); }) ||
+            static_cast<int>(models().size() + loading().size()) >= kMaxModels)
+            continue;
+        if (!start_load(key)) {
+            models().push_back(std::make_unique<Model>());  // no usable file: not looked for again
+            models().back()->key = key;
+        }
+    }
+    // What is read enters the scene, whose renderer uploads its pictures before the first draw.
+    auto& coming = loading();
+    for (std::size_t i = 0; i < coming.size();) {
+        if (!coming[i].task->ready()) {
+            ++i;
+            continue;
+        }
+        Loading done = std::move(coming[i]);
+        coming.erase(coming.begin() + static_cast<std::ptrdiff_t>(i));
+        finish_load(std::move(done));
+    }
+}
+
 std::unique_ptr<sh::assets::SkinModel> read_model(const std::string& key) {
     std::string host;
     bool from_mod = false;
@@ -788,6 +995,7 @@ void refresh_textures(const std::function<bool(const std::string& path)>& match)
             sh::assets::SkinTexture& tex = m->skin->textures[i];
             if (tex.file.empty() || !match(tex.file.generic_string()) || !sh::assets::reload_skin_texture(tex))
                 continue;
+            if (i < m->pictures.size()) m->pictures[i] = nullptr;
             sh::scene::refresh_prelit_texture(texture_key(*m, static_cast<int>(i)));
         }
     }

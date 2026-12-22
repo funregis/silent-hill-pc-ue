@@ -4365,6 +4365,10 @@
       "signature": "sh.chara.model_override(type[, glb])",
       "description": "Draws every character of a type (a name or a number) from another glb below convert/models/ (\"mymod/LOOK.glb\": a glb, or a manifest LOOK.model.json with \"derive\") bound to the type's skeleton; nil or no glb gives the type its own again. Not saved: set it again after a load."
     },
+    "sh.chara.preload_model": {
+      "signature": "sh.chara.preload_model(type)",
+      "description": "Reads the model of a character type (a name or a number) and its pictures in the background, before a script spawns one, so that its first appearance costs no frame. The types a map loads are read ahead anyway."
+    },
     "sh.player.set_character": {
       "signature": "sh.player.set_character([name])",
       "description": "The player wears another character: the model, the inventory portrait and the clips of the key \"as_player\" in chara/<name>/character.json; nil gives back the player's own. Harry's controls and sounds stay, and his animations except the base clips that \"as_player.animations\" replaces (docs/modding/data.md). Not saved: set it again after a load."

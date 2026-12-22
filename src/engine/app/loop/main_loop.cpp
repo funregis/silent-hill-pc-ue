@@ -74,6 +74,7 @@
 #include "render/scene/frame_blend.h"
 #include "render/scene/scene.h"
 #include "render/scene/scene_c.h"
+#include "render/skinning/gltf_chara.h"
 #include "engine/math/precise_capture.h"
 #include "engine/devtools/perf_monitor.h"
 #include "input/alt_camera_view.h"
@@ -570,6 +571,7 @@ public:
         sh::loop::frame_timing().render_only = 0;
         update_step_ = sh::loop::frame_delta();
         sh::input::alt_view_update_begin();
+        sh::gltf_chara::prefetch_models();
         // The update starts from what the last update left, not from what the frames in between showed.
         sh::gpu::display::set_presenting_again(false);
         if (beam_shown_) set_flashlight_beam(beam_updated_);

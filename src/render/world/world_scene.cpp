@@ -13,6 +13,7 @@
 #include "engine/maps/map_runtime.h"
 #include "engine/vfs/vfs_c.h"
 #include "engine/world/world_atmosphere.h"
+#include "formats/common/background_read.h"
 #include "formats/png/palette_variant.h"
 #include "render/frame/frame.h"
 #include "render/scene/area_cells.h"
@@ -34,14 +35,7 @@ constexpr int kTextureLookahead = 2;
 std::optional<std::vector<std::uint8_t>> read_gamedata_file(const std::string& relative) {
     char path[1024];
     if (!ShVfs_FindDataFile(relative.c_str(), path, sizeof(path))) return std::nullopt;
-    std::FILE* f = std::fopen(path, "rb");
-    if (f == nullptr) return std::nullopt;
-    std::vector<std::uint8_t> bytes;
-    std::uint8_t chunk[65536];
-    std::size_t n;
-    while ((n = std::fread(chunk, 1, sizeof(chunk), f)) > 0) bytes.insert(bytes.end(), chunk, chunk + n);
-    std::fclose(f);
-    return bytes;
+    return read_whole_file(path);
 }
 
 void ensure_reader() {
@@ -51,6 +45,11 @@ void ensure_reader() {
         // A palette variant ("X.p03.png") is built from X.png and X.tim.json when no file has that name.
         scene::set_file_reader([](std::string_view relative) {
             return png::read_texture_or_variant(std::string(relative), read_gamedata_file);
+        });
+        scene::set_file_path_query([](std::string_view relative) {
+            char path[1024];
+            return ShVfs_FindDataFile(std::string(relative).c_str(), path, sizeof(path)) ? std::string(path)
+                                                                                         : std::string();
         });
         scene::set_mod_file_query([](std::string_view relative) {
             char path[1024];
@@ -185,6 +184,22 @@ void prefetch_map_files(std::string_view cell_area, std::string_view library_ste
     scene::prefetch_area_files(files);
 }
 
+bool pictures_near_ready() {
+    ensure_reader();
+    std::vector<std::string> near;
+    source::cells_near_player(1, near);
+    std::vector<std::pair<std::string, int>> wanted;
+    for (const std::string& stem : near) {
+        const std::shared_ptr<const scene::CellMesh> cell = scene::find_cell(stem);
+        if (!cell) continue;
+        for (const scene::CellMaterial& m : cell->materials)
+            if (!m.texture.empty()) wanted.emplace_back(m.texture, m.palette);
+    }
+    scene::start_texture_decodes(wanted);
+    return std::all_of(wanted.begin(), wanted.end(),
+                       [](const auto& key) { return scene::texture_ready(key.first, key.second); });
+}
+
 void prefetch_object_models(std::span<const std::string> files) {
     ensure_reader();
     std::vector<scene::AreaPrefetch> list;
@@ -229,6 +244,7 @@ bool draw_world(int shift) {
     near.clear();
     source::cells_near_player(kTextureLookahead, near);
     scene::prefetch_cell_textures(near);
+    scene::warm_map_textures();
     frame::submit_keyed(frame::Kind::Scene, 0, {frame::Layer::World, kWorldSlots - 1});
     // The water surface goes where the console's far-model drawer sorts it (scene::kWaterItem), and lies at that
     // slot's depth: a surface nearer than it covers the water, as the later ordering-table entries did.

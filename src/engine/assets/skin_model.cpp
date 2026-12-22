@@ -6,6 +6,7 @@
 #include "formats/png/stb_png.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
@@ -15,6 +16,7 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <thread>
 
 namespace sh::assets {
 namespace {
@@ -531,7 +533,31 @@ Result<SkinModel> load_skin_model(const fs::path& file, const TextureResolver& r
             model.has_rest[b] = 1;
         }
     }
-    // Textures: one per distinct image, decoded once.
+    // Textures: one per distinct image, decoded once, side by side: a character's five large pictures one after another
+    // took close to two seconds.
+    std::map<std::string, SkinTexture> decoded;
+    for (const sh::gltf::SkinMaterialData& m : g.materials) {
+        if (m.image_uri.empty()) continue;
+        const fs::path resolved = (file.parent_path() / fs::path(m.image_uri)).lexically_normal();
+        const fs::path chosen = resolve ? resolve(resolved) : resolved;
+        decoded[chosen.generic_string()].file = chosen;
+    }
+    {
+        std::vector<SkinTexture*> jobs;
+        for (auto& [key, tex] : decoded) jobs.push_back(&tex);
+        std::atomic<std::size_t> next{0};
+        const auto work = [&] {
+            for (std::size_t i; (i = next.fetch_add(1)) < jobs.size();) {
+                const auto bytes = texture_bytes(jobs[i]->file);
+                if (!bytes || !decode_rgba(*bytes, *jobs[i])) jobs[i]->rgba.clear();
+            }
+        };
+        const std::size_t threads = std::min<std::size_t>({jobs.size(), std::max(1u, std::thread::hardware_concurrency()), 6});
+        std::vector<std::thread> pool;
+        for (std::size_t t = 1; t < threads; ++t) pool.emplace_back(work);
+        work();
+        for (std::thread& t : pool) t.join();
+    }
     std::map<std::string, int> texture_of;
     for (const sh::gltf::SkinMaterialData& m : g.materials) {
         SkinMaterial out;
@@ -553,10 +579,8 @@ Result<SkinModel> load_skin_model(const fs::path& file, const TextureResolver& r
             if (auto it = texture_of.find(key); it != texture_of.end()) {
                 out.texture = it->second;
             } else {
-                SkinTexture tex;
-                tex.file = chosen;
-                const auto bytes = texture_bytes(chosen);
-                if (bytes && decode_rgba(*bytes, tex)) {
+                SkinTexture tex = std::move(decoded[key]);
+                if (!tex.rgba.empty()) {
                     out.texture = static_cast<int>(model.textures.size());
                     model.textures.push_back(std::move(tex));
                 } else {
@@ -681,6 +705,32 @@ Result<SkinModel> load_skin_model(const fs::path& file, const TextureResolver& r
         model.groups = std::move(groups);
     }
     return Out::ok(std::move(model));
+}
+
+std::vector<fs::path> skin_picture_files(const fs::path& file) {
+    // The glb's header and its first chunk, the JSON (glTF 2.0, "Binary glTF layout").
+    std::ifstream in(file, std::ios::binary);
+    std::uint8_t head[20];
+    if (!in.read(reinterpret_cast<char*>(head), sizeof head)) return {};
+    const auto le32 = [&head](int at) {
+        return static_cast<std::uint32_t>(head[at]) | static_cast<std::uint32_t>(head[at + 1]) << 8 |
+               static_cast<std::uint32_t>(head[at + 2]) << 16 | static_cast<std::uint32_t>(head[at + 3]) << 24;
+    };
+    constexpr std::uint32_t kGlb = 0x46546C67, kJson = 0x4E4F534A, kMostJson = 64u << 20;
+    if (le32(0) != kGlb || le32(16) != kJson || le32(12) > kMostJson) return {};
+    std::string text(le32(12), '\0');
+    if (!in.read(text.data(), static_cast<std::streamsize>(text.size()))) return {};
+    const auto doc = sh::json::parse(text);
+    if (!doc || !doc.value().is_object()) return {};
+    const sh::json::Value* images = doc.value().find("images");
+    std::vector<fs::path> out;
+    if (images == nullptr || !images->is_array()) return out;
+    for (const sh::json::Value& image : images->array()) {
+        const sh::json::Value* uri = image.is_object() ? image.find("uri") : nullptr;
+        if (uri != nullptr && uri->is_string())
+            out.push_back((file.parent_path() / fs::path(uri->string())).lexically_normal());
+    }
+    return out;
 }
 
 bool reload_skin_texture(SkinTexture& tex) {

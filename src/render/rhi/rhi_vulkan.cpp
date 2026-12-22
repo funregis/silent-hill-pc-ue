@@ -26,6 +26,7 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdarg>
 #include <cmath>
@@ -507,6 +508,20 @@ public:
     Backend backend() const override { return Backend::Vulkan; }
     const Caps& caps() const override { return caps_; }
     const VulkanCaps& vulkanCaps() const { return vkCaps_; }
+    MemoryUse memoryUse() const override {
+        MemoryUse out;
+        if (!memoryBudget_) return out;
+        const VkPhysicalDeviceMemoryProperties* mem = nullptr;
+        vmaGetMemoryProperties(allocator_, &mem);
+        std::array<VmaBudget, VK_MAX_MEMORY_HEAPS> budgets{};
+        vmaGetHeapBudgets(allocator_, budgets.data());
+        for (std::uint32_t i = 0; i < mem->memoryHeapCount; ++i) {
+            if (!(mem->memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT)) continue;
+            out.used += budgets[i].usage;
+            out.budget += budgets[i].budget;
+        }
+        return out;
+    }
     Result<TextureH> createTexture(const TextureDesc& desc) override;
     Result<BufferH> createBuffer(const BufferDesc& desc) override;
     Result<SamplerH> createSampler(const SamplerDesc& desc) override;

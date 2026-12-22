@@ -32,6 +32,9 @@ bool draw_world(int shift);
 // ("THR_GLB"; empty: none): their area files are read and parsed on workers while the map loads (scene.h
 // prefetch_area_files), so the first frame that draws them does not.
 void prefetch_map_files(std::string_view cell_area, std::string_view library_stem);
+// While a map loads, once its cells are in: starts the decodes of the pictures of the player's cell and those around
+// it; true when they are all done. Reads the cells' area file if no worker brought it yet.
+bool pictures_near_ready();
 // The model files of the map's added world objects ("convert/models/X/Y.glb", "maps/areas/HU.glb"), read and parsed
 // on workers (scene.h prefetch_model_files); a file that is not there is left to the draw's own report.
 void prefetch_object_models(std::span<const std::string> files);

@@ -21,8 +21,11 @@
 
 namespace sh {
 
-// Runs `work` on one of a few worker threads that wait for work for the rest of the process, in the order given.
-void run_in_background(std::function<void()> work);
+// Runs `work` on one of a few worker threads that wait for work for the rest of the process, in the order given;
+// `urgent` work (something on the screen waits for it) goes before all that is not.
+void run_in_background(std::function<void()> work, bool urgent = false);
+// How many threads that is on this machine.
+unsigned background_threads();
 
 // The whole file at `path` (a full path); nullopt when it cannot be opened.
 std::optional<std::vector<std::uint8_t>> read_whole_file(const std::string& path);
@@ -33,9 +36,9 @@ public:
     using Work = std::function<std::optional<T>()>;
 
     // Runs `work` on a worker. `key` tells what it was made from (a file's full path), for the caller to compare.
-    static std::shared_ptr<BackgroundTask> start(Work work, std::string key = {}) {
+    static std::shared_ptr<BackgroundTask> start(Work work, std::string key = {}, bool urgent = false) {
         auto task = std::shared_ptr<BackgroundTask>(new BackgroundTask(std::move(work), std::move(key)));
-        run_in_background([task] { task->run(); });
+        run_in_background([task] { task->run(); }, urgent);
         return task;
     }
 

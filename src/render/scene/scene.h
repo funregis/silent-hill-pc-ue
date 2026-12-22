@@ -369,6 +369,11 @@ Frame& current_frame();
 const std::vector<CellRef>& placed_cells();
 const std::vector<ObjectRef>& placed_objects();
 void set_file_reader(FileReader reader);
+// Where the file `relative` is on this machine as the reader would take it (mods first), empty when there is none or
+// when the reader builds it: a worker then reads the file itself. Without a query every file is read on the game's
+// thread.
+using FilePathQuery = std::function<std::string(std::string_view relative)>;
+void set_file_path_query(FilePathQuery query);
 // True when the picture the reader returned last for `relative` needs a mip chain beyond what its size asks for.
 // Without a query no texture has one for that reason.
 using MipmapQuery = std::function<bool(std::string_view relative)>;
@@ -418,18 +423,34 @@ std::shared_ptr<const SceneTexture> find_texture(const std::string& path, int pa
 // frame would otherwise decode its large pictures one after another, seconds of a frozen frame. find_texture then
 // finds them.
 void prefetch_textures(std::span<const std::pair<std::string, int>> wanted);
-// The textures of `wanted` that are neither loaded nor being decoded: their pictures are read here and decoded on
-// workers, and nothing waits for them. texture_ready tells when find_texture would no longer wait: a mesh is drawn
+// The textures of `wanted` that are neither loaded nor being decoded: their pictures are read and decoded on
+// workers, and nothing waits for them. texture_ready tells when find_texture would no longer wait (false for a
+// picture whose decode did not start yet, true for one that cannot be read): a mesh is drawn
 // once all of its pictures are, a frame or a few later, instead of the game standing still while a large picture
 // decodes (a 4096x4096 one took most of a second, mip chain included).
 void start_texture_decodes(std::span<const std::pair<std::string, int>> wanted);
 bool texture_ready(const std::string& path, int palette);
 // Every frame, the cells around the player (stems, any case): the textures of those cells whose area is read and
-// that are not loaded yet are read a few per frame and decoded on workers, so a cell that comes into the drawn window
+// that are not loaded yet are found a few per frame and decoded on workers, so a cell that comes into the drawn window
 // finds them ready (prefetch_textures and find_texture take a decode under way, waiting for it if it is not done).
 void prefetch_cell_textures(std::span<const std::string> stems);
+// Every frame: the other textures of the map's cells and model files, a few at a time while nothing nearer waits,
+// until the textures held take `bytes` of set_texture_warmup (0, the start: none ahead) or the texture cache's size.
+// So a walk through a map whose pictures fit in memory reads none of them.
+void set_texture_warmup(std::size_t bytes);
+void warm_map_textures();
+// Whether the video memory has room for them (the renderer tells; none are read before it did).
+void allow_texture_warmup(bool room);
+// A texture decoded ahead that no mesh took yet, for the renderer to upload with what the frame has left; none
+// without a texture cache.
+std::optional<std::pair<std::string, int>> next_decoded_texture();
 // Texture of posed meshes, registered with the first mesh that used the key.
 void add_prelit_texture(std::uint64_t key, int width, int height, const std::uint8_t* rgba);
+// The same with the picture already made (its mip chain too): the renderer uploads it before a mesh draws with it,
+// within the frame's budget. prelit_textures_ahead: those it has not uploaded yet.
+void add_prelit_texture(std::uint64_t key, std::shared_ptr<const SceneTexture> texture);
+std::span<const std::uint64_t> prelit_textures_ahead();
+void prelit_texture_uploaded(std::uint64_t key);
 std::shared_ptr<const SceneTexture> prelit_texture(std::uint64_t key);
 // A loaded texture's file changed: the map textures whose path `match` accepts are read
 // again at their next use and the posed-mesh texture `key` is registered again by its next mesh, texture by texture,

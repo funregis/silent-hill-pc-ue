@@ -552,6 +552,10 @@ void apply_settings_before_window() {
     graphics.extra_lights = sh::config::settings().extraLights;
     sh::scene::set_texture_cache(static_cast<std::size_t>(std::max(0, sh::config::settings().textureCacheMb)) << 20,
                                  static_cast<std::uint32_t>(std::max(2, sh::config::settings().textureCacheMaps)));
+    // The rest of a map's textures ahead of their use: within that cache and a quarter of the machine's memory, since
+    // the decoded pictures stay in it too.
+    if (sh::config::settings().textureWarmup != 0)
+        sh::scene::set_texture_warmup(static_cast<std::size_t>(std::max(0, SDL_GetSystemRAM())) / 4 << 20);
     SH_LOG_INFO(RENDER, "renderer: %s", sh::config::settings().renderer);
     // The props left in the world pass test against the scene's own depth.
     sh::render::precise().world_far_bias = 0;

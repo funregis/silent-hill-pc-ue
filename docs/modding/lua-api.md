@@ -6,7 +6,7 @@ Every function a script can call, by table. The same text is what the in-game Lu
 
 **Units.** Positions and lengths are Q12 integers (4096 = 1 m, Y grows downwards), angles Q12 (4096 = a full turn), times Q12 seconds, health Q12 (409600 = 100), unless a line says otherwise. A character is its slot number: 0 the player, 1 and up the others. Items, flags, characters, sounds and messages are given by name.
 
-**Coverage.** 1178 functions are listed, 1178 of them described. A description that ends with "Internal: ..." names a helper of one of the base game's own scripts (`gamedata/maps/*/events.lua`, `gamedata/chara/*/behavior.lua`): it assumes that script's state, and a mod should not rely on it.
+**Coverage.** 1179 functions are listed, 1179 of them described. A description that ends with "Internal: ..." names a helper of one of the base game's own scripts (`gamedata/maps/*/events.lua`, `gamedata/chara/*/behavior.lua`): it assumes that script's state, and a mod should not rely on it.
 
 ## Contents
 
@@ -16,7 +16,7 @@ Every function a script can call, by table. The same text is what the in-game Lu
 - [`sh.assets`](#shassets) — 2 of 2 described
 - [`sh.audio`](#shaudio) — 3 of 3 described
 - [`sh.camera`](#shcamera) — 27 of 27 described
-- [`sh.chara`](#shchara) — 10 of 10 described
+- [`sh.chara`](#shchara) — 11 of 11 described
 - [`sh.collision`](#shcollision) — 2 of 2 described
 - [`sh.combat`](#shcombat) — 1 of 1 described
 - [`sh.config`](#shconfig) — 7 of 7 described
@@ -371,6 +371,7 @@ Character types of the loaded map: spawning, their loads and behaviours.
 | `sh.chara.model_load(type, model_slot, buffer, page, u, v, palette_x, palette_y)` | Loads the type's model from a file buffer, its texture at the place given. |
 | `sh.chara.model_loads_process()` | Finishes the queued model loads. |
 | `sh.chara.model_override(type[, glb])` | Draws every character of a type (a name or a number) from another glb below convert/models/ ("mymod/LOOK.glb": a glb, or a manifest LOOK.model.json with "derive") bound to the type's skeleton; nil or no glb gives the type its own again. Not saved: set it again after a load. |
+| `sh.chara.preload_model(type)` | Reads the model of a character type (a name or a number) and its pictures in the background, before a script spawns one, so that its first appearance costs no frame. The types a map loads are read ahead anyway. |
 | `sh.chara.spawn(chara, spawn_flags, x, z[, rot[, step]]) -> slot` | Spawns a character at x, z; -1 when it cannot be placed. |
 | `sh.chara.spawn_entry_set(entry, on)` | Marks an entry of the map's spawn table as in play, so the map's spawner leaves it alone. |
 | `sh.chara.spawn_flags_set(chara, idx, flags)` | Sets the flags of a placed spawn. |

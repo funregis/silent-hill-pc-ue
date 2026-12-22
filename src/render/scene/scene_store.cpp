@@ -8,6 +8,7 @@
 #include "formats/common/background_read.h"
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cctype>
 #include <chrono>
@@ -61,6 +62,7 @@ struct Store {
     std::set<std::string> missing_logged;
     std::map<std::pair<std::string, int>, TextureEntry> textures;
     std::map<std::uint64_t, std::shared_ptr<const SceneTexture>> prelit_textures;
+    std::vector<std::uint64_t> prelit_ahead;  // those the renderer has not uploaded yet (prelit_textures_ahead)
     WaterSurface water;
     WaterPicture water_picture;
     // Library models by file, then by name (both "<ROOT>/<MODEL>" and "<ROOT>/#<index>"); a file read once.
@@ -84,6 +86,15 @@ struct Store {
     // The decodes the renderer started for the meshes it is about to draw (start_texture_decodes): kept when the
     // cells around the player change, since the meshes wait for them.
     std::set<std::pair<std::string, int>> early_for_draw;
+    // Pictures no worker can bring (start_texture_decode found no file): find_texture reports them at once.
+    std::set<std::pair<std::string, int>> unreadable;
+    FilePathQuery path_query;
+    // The map's remaining textures (warm_map_textures): those still to decode, and what they were listed from.
+    std::deque<std::pair<std::string, int>> warm_queue;
+    std::set<std::pair<std::string, int>> warming;
+    std::array<std::size_t, 3> warm_listed{};
+    std::size_t warm_limit = 0;  // set_texture_warmup
+    bool warm_room = false;      // allow_texture_warmup
 };
 
 // The early read of `path` in `early`, taken out of it: true with the parse in `parsed` (left empty when the file
@@ -103,6 +114,10 @@ void drop_early_textures(Store& s) {
     s.early_texture_queue.clear();
     s.early_texture_cells.clear();
     s.early_for_draw.clear();
+    s.unreadable.clear();
+    s.warm_queue.clear();
+    s.warming.clear();
+    s.warm_listed = {};
 }
 
 Store& store() {
@@ -167,6 +182,8 @@ const std::vector<CellRef>& placed_cells() { return store().placed_cells; }
 const std::vector<ObjectRef>& placed_objects() { return store().placed_objects; }
 
 void set_file_reader(FileReader reader) { store().reader = std::move(reader); }
+
+void set_file_path_query(FilePathQuery query) { store().path_query = std::move(query); }
 
 void set_mipmap_query(MipmapQuery query) { store().mipmap_query = std::move(query); }
 
@@ -303,6 +320,7 @@ bool take_early_texture(Store& s, const std::pair<std::string, int>& key) {
     auto it = s.early_textures.find(key);
     if (it == s.early_textures.end()) return false;
     s.early_for_draw.erase(key);
+    s.warming.erase(key);
     std::shared_ptr<BackgroundTask<Result<SceneTexture>>> task = std::move(it->second);
     s.early_textures.erase(it);
     std::optional<Result<SceneTexture>> decoded = task->take();
@@ -315,30 +333,62 @@ bool take_early_texture(Store& s, const std::pair<std::string, int>& key) {
     return true;
 }
 
-// Reading the pictures stays on the game's thread (the reader keeps state of its own): this much of a frame.
+// Finding the pictures' files stays on the game's thread, and so does the reading of those that are not a plain file
+// (the reader keeps state of its own): this much of a frame.
 constexpr auto kEarlyReadBudget = std::chrono::microseconds(1000);
 // The same for the pictures of meshes about to be drawn: more, since something waits for them.
 constexpr auto kDrawReadBudget = std::chrono::microseconds(4000);
 
-// Reads the picture of `key` here and starts its decode, mip chain included, on a worker (early_textures); false
-// when the picture cannot be read. The same reads, in the same order, as prefetch_textures makes for it.
-bool start_texture_decode(Store& s, const std::pair<std::string, int>& key) {
-    std::optional<std::vector<std::uint8_t>> png = texture_bytes(key.first);
-    if (!png) return false;
+// The picture decoded with its mip chain, as find_texture and the renderer would make it.
+Result<SceneTexture> decode_whole(const std::vector<std::uint8_t>& png,
+                                  const std::optional<std::vector<std::uint8_t>>& tim, int palette, bool mipmapped) {
+    Result<SceneTexture> decoded = decode_scene_texture(
+        png, tim ? std::span<const std::uint8_t>(*tim) : std::span<const std::uint8_t>(), palette);
+    if (decoded) {
+        decoded.value().mipmapped = mipmapped || hi_res(decoded.value());
+        if (decoded.value().mipmapped) decoded.value().levels = mip_levels(decoded.value());
+    }
+    return decoded;
+}
+
+// Starts the decode of `key`, mip chain included, on a worker (early_textures); false when there is no such picture
+// (kept in `unreadable`). A picture that is a file of its own (or embedded in one) is read by the worker too: a
+// large one takes longer to read than a frame lasts. What the reader builds (a palette variant) is read here.
+bool start_texture_decode(Store& s, const std::pair<std::string, int>& key, bool urgent = false) {
     const bool mipmapped = embedded(key.first) || (s.mipmap_query && s.mipmap_query(key.first));
-    std::optional<std::vector<std::uint8_t>> tim;
-    if (const std::string tim_path = tim_json_path(key.first); !tim_path.empty()) tim = s.reader(tim_path);
+    const std::string tim_path = tim_json_path(key.first);
     const int palette = key.second;
+    const std::size_t hash = embedded(key.first) ? key.first.rfind(".glb#") : std::string::npos;
+    if (const std::string file =
+            s.path_query ? s.path_query(std::string_view(key.first).substr(0, hash == std::string::npos ? hash : hash + 4))
+                         : std::string();
+        !file.empty()) {
+        const int image = hash == std::string::npos ? -1 : std::atoi(key.first.c_str() + hash + 5);
+        const std::string tim_file = tim_path.empty() ? std::string() : s.path_query(tim_path);
+        s.early_textures[key] = BackgroundTask<Result<SceneTexture>>::start(
+            [file, tim_file, image, palette, mipmapped]() -> std::optional<Result<SceneTexture>> {
+                std::optional<std::vector<std::uint8_t>> png = read_whole_file(file);
+                if (png && image >= 0) png = glb_embedded_image(*png, image);
+                if (!png) return std::nullopt;
+                std::optional<std::vector<std::uint8_t>> tim;
+                if (!tim_file.empty()) tim = read_whole_file(tim_file);
+                return decode_whole(*png, tim, palette, mipmapped);
+            },
+            {}, urgent);
+        return true;
+    }
+    std::optional<std::vector<std::uint8_t>> png = texture_bytes(key.first);
+    if (!png) {
+        s.unreadable.insert(key);
+        return false;
+    }
+    std::optional<std::vector<std::uint8_t>> tim;
+    if (!tim_path.empty()) tim = s.reader(tim_path);
     s.early_textures[key] = BackgroundTask<Result<SceneTexture>>::start(
         [png = std::move(*png), tim = std::move(tim), palette, mipmapped]() -> std::optional<Result<SceneTexture>> {
-            Result<SceneTexture> decoded = decode_scene_texture(
-                png, tim ? std::span<const std::uint8_t>(*tim) : std::span<const std::uint8_t>(), palette);
-            if (decoded) {
-                decoded.value().mipmapped = mipmapped || hi_res(decoded.value());
-                if (decoded.value().mipmapped) decoded.value().levels = mip_levels(decoded.value());
-            }
-            return decoded;
-        });
+            return decode_whole(png, tim, palette, mipmapped);
+        },
+        {}, urgent);
     return true;
 }
 
@@ -362,16 +412,79 @@ void prefetch_cell_textures(std::span<const std::string> stems) {
         }
         // Decodes for cells that went out of reach are dropped; their textures decode at their first use as before.
         std::erase_if(s.early_textures,
-                      [&](const auto& e) { return !seen.count(e.first) && !s.early_for_draw.count(e.first); });
+                      [&](const auto& e) {
+                          return !seen.count(e.first) && !s.early_for_draw.count(e.first) && !s.warming.count(e.first);
+                      });
         s.early_texture_queue.assign(wanted.begin(), wanted.end());
     }
     const auto until = std::chrono::steady_clock::now() + kEarlyReadBudget;
     while (!s.early_texture_queue.empty() && std::chrono::steady_clock::now() < until) {
         const std::pair<std::string, int> key = std::move(s.early_texture_queue.front());
         s.early_texture_queue.pop_front();
-        if (s.textures.count(key) || s.early_textures.count(key)) continue;
+        if (s.textures.count(key) || s.early_textures.count(key) || s.unreadable.count(key)) continue;
         start_texture_decode(s, key);
     }
+}
+
+void set_texture_warmup(std::size_t bytes) { store().warm_limit = bytes; }
+
+void allow_texture_warmup(bool room) { store().warm_room = room; }
+
+void warm_map_textures() {
+    Store& s = store();
+    const std::size_t limit = std::min(s.warm_limit, s.cache_bytes);
+    // Only while nothing nearer waits: the cells around the player and what is about to be drawn come first.
+    if (!s.reader || limit == 0 || !s.warm_room || !s.early_texture_queue.empty() || !s.early_for_draw.empty()) return;
+    // The map's areas and model files come one by one: the list is made again whenever there are more of them.
+    if (const std::array<std::size_t, 3> now{s.map, s.cells.size(), s.models.size()}; now != s.warm_listed) {
+        s.warm_listed = now;
+        s.warm_queue.clear();
+        std::set<std::pair<std::string, int>> seen;
+        auto add = [&](const CellMesh& mesh) {
+            for (const CellMaterial& m : mesh.materials) {
+                const auto key = std::make_pair(m.texture, m.palette);
+                if (!m.texture.empty() && !s.textures.count(key) && !s.early_textures.count(key) &&
+                    !s.unreadable.count(key) && seen.insert(key).second)
+                    s.warm_queue.push_back(key);
+            }
+        };
+        for (const auto& [area, entry] : s.areas) {
+            if (entry.used != s.map) continue;
+            for (const std::string& stem : entry.stems)
+                if (auto it = s.cells.find(stem); it != s.cells.end() && it->second) add(*it->second);
+        }
+        for (const auto& [file, entry] : s.models) {
+            if (entry.used != s.map) continue;
+            for (const auto& [name, model] : entry.models)
+                if (model) add(model->mesh);
+        }
+    }
+    // Few at a time, so that a worker is soon free for a picture something waits for.
+    const std::size_t at_once = std::max(1u, background_threads() / 2);
+    if (s.warm_queue.empty() || s.warming.size() >= at_once) return;
+    std::size_t held = 0;
+    for (const auto& [key, entry] : s.textures) held += memory_of(entry);
+    const auto until = std::chrono::steady_clock::now() + kEarlyReadBudget;
+    while (!s.warm_queue.empty() && s.warming.size() < at_once && std::chrono::steady_clock::now() < until) {
+        if (held >= limit) {
+            log(0, "[SCENE] textures ahead: " + std::to_string(held >> 20) + " MB held, " +
+                       std::to_string(s.warm_queue.size()) + " textures of the map left to their first use");
+            s.warm_queue.clear();
+            return;
+        }
+        const std::pair<std::string, int> key = std::move(s.warm_queue.front());
+        s.warm_queue.pop_front();
+        if (s.textures.count(key) || s.early_textures.count(key) || s.unreadable.count(key)) continue;
+        if (start_texture_decode(s, key)) s.warming.insert(key);
+    }
+}
+
+std::optional<std::pair<std::string, int>> next_decoded_texture() {
+    Store& s = store();
+    if (s.cache_bytes == 0) return std::nullopt;
+    for (const auto& [key, task] : s.early_textures)
+        if (task->ready()) return key;
+    return std::nullopt;
 }
 
 void start_texture_decodes(std::span<const std::pair<std::string, int>> wanted) {
@@ -381,10 +494,10 @@ void start_texture_decodes(std::span<const std::pair<std::string, int>> wanted) 
     // (their meshes still wait).
     const auto until = std::chrono::steady_clock::now() + kDrawReadBudget;
     for (const auto& key : wanted) {
-        if (s.textures.count(key)) continue;
+        if (s.textures.count(key) || s.unreadable.count(key)) continue;
         if (!s.early_textures.count(key)) {
             if (std::chrono::steady_clock::now() >= until) break;
-            if (!start_texture_decode(s, key)) continue;
+            if (!start_texture_decode(s, key, true)) continue;
         }
         s.early_for_draw.insert(key);
     }
@@ -393,8 +506,10 @@ void start_texture_decodes(std::span<const std::pair<std::string, int>> wanted) 
 bool texture_ready(const std::string& path, int palette) {
     Store& s = store();
     const auto key = std::make_pair(path, palette);
-    const auto it = s.early_textures.find(key);
-    return it == s.early_textures.end() || it->second->ready();
+    if (const auto it = s.early_textures.find(key); it != s.early_textures.end()) return it->second->ready();
+    // Not started yet (the reads of a frame are bounded): not ready. Taken for ready, all the pictures of a map
+    // entered decoded one after another on the drawing thread.
+    return !s.reader || s.textures.count(key) != 0 || s.unreadable.count(key) != 0;
 }
 
 void prefetch_textures(std::span<const std::pair<std::string, int>> wanted) {
@@ -483,6 +598,16 @@ std::shared_ptr<const SceneTexture> find_texture(const std::string& path, int pa
     return tex;
 }
 
+void add_prelit_texture(std::uint64_t key, std::shared_ptr<const SceneTexture> texture) {
+    Store& s = store();
+    if (key == 0 || !texture || texture->rgba.empty()) return;
+    if (s.prelit_textures.emplace(key, std::move(texture)).second) s.prelit_ahead.push_back(key);
+}
+
+std::span<const std::uint64_t> prelit_textures_ahead() { return store().prelit_ahead; }
+
+void prelit_texture_uploaded(std::uint64_t key) { std::erase(store().prelit_ahead, key); }
+
 void add_prelit_texture(std::uint64_t key, int width, int height, const std::uint8_t* rgba) {
     Store& s = store();
     if (key == 0 || rgba == nullptr || width <= 0 || height <= 0 || s.prelit_textures.count(key)) return;
@@ -512,6 +637,9 @@ void refresh_textures(const std::function<bool(const std::string& path)>& match)
     }
     // A decode ahead of a picture that changed is of the old picture.
     std::erase_if(s.early_textures, [&](const auto& e) { return match(e.first.first); });
+    std::erase_if(s.warming, [&](const auto& key) { return match(key.first); });
+    s.unreadable.clear();
+    s.warm_listed = {};
 }
 
 void refresh_prelit_texture(std::uint64_t key) {
@@ -545,6 +673,7 @@ void forget_assets() {
     s.missing_logged.clear();
     s.textures.clear();
     s.prelit_textures.clear();
+    s.prelit_ahead.clear();
     s.models.clear();
     s.areas.clear();
     s.placed_cells.clear();

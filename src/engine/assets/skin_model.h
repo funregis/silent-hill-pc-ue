@@ -182,7 +182,12 @@ Result<sh::json::Value> read_model_manifest(const std::filesystem::path& file, c
 bool read_skin_derive(const std::filesystem::path& manifest, SkinDerive& out, std::string& error,
                       const ManifestResolver& resolve = nullptr, std::string_view self = {});
 
-// A texture that does not decode is dropped (the material draws untextured) and named in `warnings`. With `derive`,
+// The picture files the materials of the glb `file` name, resolved against its folder as load_skin_model asks its
+// resolver for them, found from the file's JSON alone: so a caller looks them up on its own thread and leaves the
+// load to another. Empty for a file that is no glb.
+std::vector<std::filesystem::path> skin_picture_files(const std::filesystem::path& file);
+
+// Its pictures decode side by side on threads of their own. A texture that does not decode is dropped (the material draws untextured) and named in `warnings`. With `derive`,
 // the file is read as that description says.
 Result<SkinModel> load_skin_model(const std::filesystem::path& file, const TextureResolver& resolve,
                                   std::vector<std::string>& warnings, const SkinDerive* derive = nullptr);

@@ -25,6 +25,7 @@
 //       buffer ("lm:2": the second model buffer), its texture at the place given.
 //   chara.model_loads_process(): the queued model loads finished.
 //   chara.model_override(type, glb): the type is drawn from another glb below convert/models/ (nil or "": its own).
+//   chara.preload_model(type): the type's glb is read ahead, before a character of it is spawned.
 //   player.set_character(name): the player wears that type's "as_player" model, portrait and clips (nil: his own).
 //   assets.replace(path, file) / assets.restore([path]): while set, a game data path ("convert/textures/ITEM/X.png")
 //       is read from another file of the active mods; restore clears one or all.
@@ -342,6 +343,20 @@ int model_override(Call& c) {
     return 0;
 }
 
+int preload_model(Call& c) {
+    int type = -1;
+    if (c.is_int(0)) {
+        type = static_cast<int>(c.integer(0));
+    } else if (c.is_text(0)) {
+        type = Pc_CharaIdFind(c.text(0));
+    }
+    if (c.argc() != 1 || !chara_type(type)) {
+        return c.fail("%s takes a character type", c.name());
+    }
+    sh::chara::CharaModels::preload_model(type);
+    return 0;
+}
+
 int set_character(Call& c) {
     const int player = sh::chara::kPlayerChara;
     const sh::chara::CharacterDef* own = sh::chara::type_def(player);
@@ -412,6 +427,7 @@ const named::Bind kBinds[] = {
     {"chara.model_load", model_load},
     {"chara.model_loads_process", model_loads_process},
     {"chara.model_override", model_override},
+    {"chara.preload_model", preload_model},
     {"player.set_character", set_character},
     {"assets.replace", assets_replace},
     {"assets.restore", assets_restore},

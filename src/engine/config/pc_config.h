@@ -105,6 +105,7 @@ struct Settings {
     int extraLights;       // lights.json lamps marked "extra", every renderer (RENDER.md 7.16)
     int textureCacheMb;    // map textures kept in memory past the last 2 maps, 0 = none (RENDER.md 6.6)
     int textureCacheMaps;  // a cached texture not drawn in this many maps goes
+    int textureWarmup;     // the map's textures decode ahead of their use while the cache has room
     int postProcess;
     int fxaa;
     int wideEdgeFix;

@@ -302,8 +302,9 @@ SH_TEST(scene_prefetch_textures_decodes_once_with_mip_chain) {
     sc::set_file_reader(nullptr);
 }
 
-// The renderer's decodes: nothing waits for them; a picture is ready once its decode is done (or when none was
-// started: find_texture reads it then), and find_texture takes the decode without reading the file again.
+// The renderer's decodes: nothing waits for them; a picture is ready once its decode is done, not before one was
+// started (a map's pictures, taken for ready, all decoded on the drawing thread), one that is not there at once;
+// find_texture takes the decode without reading the file again.
 SH_TEST(scene_start_texture_decodes_never_waits) {
     sh::png::Image im;
     im.width = 2;
@@ -319,7 +320,7 @@ SH_TEST(scene_start_texture_decodes_never_waits) {
         ++reads;
         return png.value();
     });
-    SH_CHECK(sc::texture_ready("tex/c.png", 0));
+    SH_CHECK(!sc::texture_ready("tex/c.png", 0));
     const std::vector<std::pair<std::string, int>> wanted = {{"tex/c.png", 0}, {"tex/c.png", 0}, {"none/d.png", 0}};
     sc::start_texture_decodes(wanted);
     SH_CHECK(reads == 1);
@@ -329,9 +330,43 @@ SH_TEST(scene_start_texture_decodes_never_waits) {
     SH_CHECK(sc::texture_ready("none/d.png", 0));
     const auto c = sc::find_texture("tex/c.png", 0);
     SH_CHECK(c && c->width == 2 && c->height == 2);
+    SH_CHECK(sc::texture_ready("tex/c.png", 0));
     SH_CHECK(reads == 1);
     sc::forget_assets();
     sc::set_file_reader(nullptr);
+}
+
+// A picture that is a file is read by the worker, not through the game's reader.
+SH_TEST(scene_texture_files_are_read_by_the_worker) {
+    sh::png::Image im;
+    im.width = 2;
+    im.height = 2;
+    im.color_type = sh::png::ColorType::Rgba;
+    for (int i = 0; i < 4; ++i) im.pixels.insert(im.pixels.end(), {10, 20, 30, 255});
+    const auto png = sh::png::encode(im);
+    SH_CHECK(png);
+    if (!png) return;
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "sh_scene_worker_read.png";
+    std::ofstream(file, std::ios::binary)
+        .write(reinterpret_cast<const char*>(png.value().data()), static_cast<std::streamsize>(png.value().size()));
+    int reads = 0;
+    sc::set_file_reader([&](std::string_view) -> std::optional<std::vector<std::uint8_t>> {
+        ++reads;
+        return std::nullopt;
+    });
+    sc::set_file_path_query(
+        [&](std::string_view path) { return path == "tex/f.png" ? file.string() : std::string(); });
+    const std::vector<std::pair<std::string, int>> wanted = {{"tex/f.png", 0}};
+    sc::start_texture_decodes(wanted);
+    for (int i = 0; i < 2000 && !sc::texture_ready("tex/f.png", 0); ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    const auto f = sc::find_texture("tex/f.png", 0);
+    SH_CHECK(f && f->width == 2 && f->height == 2);
+    SH_CHECK(reads == 0);
+    sc::forget_assets();
+    sc::set_file_path_query(nullptr);
+    sc::set_file_reader(nullptr);
+    std::filesystem::remove(file);
 }
 
 // begin_map() keeps the textures of the last two maps; the cache keeps older ones while they fit its size and were

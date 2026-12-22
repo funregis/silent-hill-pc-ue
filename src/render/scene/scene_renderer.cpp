@@ -362,6 +362,10 @@ struct UploadRetry {
     std::uint64_t at = 0;  // first frame of the next attempt
     int tries = 0;
 };
+// The textures a frame uploads: the copies into the staging memory are the drawing thread's, and hundreds of megabytes
+// of them in one frame held it for up to 75 ms.
+constexpr std::int64_t kFrameUploadBytes = std::int64_t{32} << 20;
+constexpr std::uint64_t kWarmupBudgetPercent = 75;
 constexpr std::uint64_t kRetryMaxWait = 120;  // frames between attempts, at most
 
 struct PrelitDraw {
@@ -451,6 +455,8 @@ struct SceneRenderer::Impl {
     std::map<std::pair<std::string, int>, UploadRetry> texture_retry;
     std::map<std::uint64_t, UploadRetry> prelit_retry;
     std::uint64_t frame_no = 0;
+    // What the frame may still upload in textures (kFrameUploadBytes): one is always allowed, however large.
+    std::int64_t upload_left = 0;
     std::uint32_t asset_generation = 0;  // sh::scene::asset_generation() the copies below were made in
     std::uint32_t release_generation = 0;  // sh::scene::release_generation() last pruned against
     BufferH prelit_vertices, prelit_indices;
@@ -686,6 +692,8 @@ struct SceneRenderer::Impl {
             desc.mipLevels = static_cast<std::uint32_t>(mips.size() + 1);
             auto tex = device.createTexture(desc);
             if (tex) {
+                upload_left -= static_cast<std::int64_t>(t.rgba.size());
+                for (const SceneTexture& mip : mips) upload_left -= static_cast<std::int64_t>(mip.rgba.size());
                 if (scaled)
                     log(1, "[SCENE] " + std::string(name) + " " + std::to_string(source.width) + "x" +
                                std::to_string(source.height) + " drawn at " + std::to_string(t.width) + "x" +
@@ -737,7 +745,7 @@ struct SceneRenderer::Impl {
             return {};
         }
         waits = true;
-        if (!retry_due(texture_retry, key)) return {};
+        if (!retry_due(texture_retry, key) || upload_left <= 0) return {};
         auto up = upload_texture(cmd, *t, "scene texture");
         if (!up) {
             upload_failed(texture_retry, key, m.texture, up.error());
@@ -747,6 +755,40 @@ struct SceneRenderer::Impl {
         texture_retry.erase(key);
         textures.emplace(key, up.value());
         return up.value();
+    }
+
+    // Uploads the pictures of a mesh that is not drawn yet, as many as the frame allows; true when the mesh waits for
+    // none any more. One that failed to upload is not waited for: the mesh draws without it and asks again.
+    bool upload_ahead(CommandList& cmd, const CellMesh& mesh) {
+        bool all = true;
+        for (const CellMaterial& m : mesh.materials) {
+            bool waits = false;
+            texture_for(cmd, m, waits);
+            if (waits && !texture_retry.count({m.texture, m.palette})) all = false;
+        }
+        return all;
+    }
+
+    // What the frame has left goes to pictures nothing draws with yet: those of characters on their way in, then
+    // those of the map decoded ahead.
+    void upload_spare(CommandList& cmd) {
+        while (upload_left > 0) {
+            const std::span<const std::uint64_t> ahead = prelit_textures_ahead();
+            if (ahead.empty()) break;
+            const std::uint64_t key = ahead.front();
+            if (const auto t = prelit_texture(key); t && !prelit_textures.count(key))
+                if (auto up = upload_texture(cmd, *t, "scene prelit texture")) prelit_textures.emplace(key, up.value());
+            prelit_texture_uploaded(key);
+        }
+        while (upload_left > 0) {
+            const auto key = next_decoded_texture();
+            if (!key) break;
+            const auto t = find_texture(key->first, key->second);
+            if (!t || textures.count(*key)) continue;
+            auto up = upload_texture(cmd, *t, "scene texture");
+            if (!up) break;  // its first mesh tries again
+            textures.emplace(*key, up.value());
+        }
     }
 
     void resolve_textures(CommandList& cmd, GpuCell& g) {
@@ -1468,6 +1510,12 @@ Result<void> SceneRenderer::prepare(CommandList& cmd, const Frame& frame) {
         cmd.uploadTexture(im.highlight, {0, 0, 1, 1}, std::as_bytes(std::span(px)));
     }
     ++im.frame_no;
+    im.upload_left = kFrameUploadBytes;
+    // Textures ahead of their use only while the video memory has room to spare, and only where the driver tells.
+    if (im.frame_no % 32 == 1) {
+        const Device::MemoryUse memory = im.device.memoryUse();
+        allow_texture_warmup(memory.used < memory.budget / 100 * kWarmupBudgetPercent);
+    }
     if (im.asset_generation != asset_generation()) {
         im.drop_assets();
         im.asset_generation = asset_generation();
@@ -1498,13 +1546,8 @@ Result<void> SceneRenderer::prepare(CommandList& cmd, const Frame& frame) {
         if (it == im.models.end() || (it->second.ok && it->second.textures_pending)) want(*o.mesh);
     }
     start_texture_decodes(wanted);
-    // A mesh new to the renderer waits, undrawn, until every picture it draws with is decoded: drawn at once, its
-    // pictures would decode on this thread (the game stood still for up to two seconds) or show white.
-    auto pictures_ready = [](const CellMesh& mesh) {
-        return std::all_of(mesh.materials.begin(), mesh.materials.end(), [](const CellMaterial& m) {
-            return m.texture.empty() || texture_ready(m.texture, m.palette);
-        });
-    };
+    // A mesh new to the renderer waits, undrawn, until every picture it draws with is decoded and uploaded: drawn at
+    // once, its pictures would decode on this thread (the game stood still for up to two seconds) or show white.
     for (const CellRef& ref : frame.cells) {
         if (auto it = im.cells.find(ref.stem); it != im.cells.end()) {
             if (it->second.ok && it->second.textures_pending) im.resolve_textures(cmd, it->second);
@@ -1516,7 +1559,7 @@ Result<void> SceneRenderer::prepare(CommandList& cmd, const Frame& frame) {
             im.cells.try_emplace(ref.stem);
             continue;
         }
-        if (!pictures_ready(*mesh)) continue;
+        if (!im.upload_ahead(cmd, *mesh)) continue;
         auto it = im.cells.try_emplace(ref.stem).first;
         it->second.mesh = std::move(mesh);
         if (auto r = im.make_cell(cmd, it->second); !r) log(1, "[SCENE] cell " + ref.stem + ": " + r.error());
@@ -1573,7 +1616,7 @@ Result<void> SceneRenderer::prepare(CommandList& cmd, const Frame& frame) {
     }
     for (const ObjectRef& o : frame.objects) {
         if (!o.mesh) continue;
-        if (!im.models.count(o.mesh.get()) && !pictures_ready(*o.mesh)) continue;
+        if (!im.models.count(o.mesh.get()) && !im.upload_ahead(cmd, *o.mesh)) continue;
         auto [it, added] = im.models.try_emplace(o.mesh.get());
         if (added) {
             it->second.mesh = o.mesh;
@@ -1584,6 +1627,8 @@ Result<void> SceneRenderer::prepare(CommandList& cmd, const Frame& frame) {
         if (upscale != UpscaleMode::Off && it->second.ok && !it->second.patch_tried)
             im.make_patch_normals(cmd, it->second);
     }
+
+    im.upload_spare(cmd);
 
     // Posed meshes: one stream for the frame.
     im.prelit_draws.clear();

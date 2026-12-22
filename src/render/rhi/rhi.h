@@ -394,6 +394,14 @@ public:
     virtual Result<void> readback(TextureH texture, const Rect& rect, std::span<std::byte> rgba8) = 0;
     virtual void waitIdle() = 0;
 
+    // Video memory in use and what the process should stay below, in bytes; used 0 and budget 0 when the driver does
+    // not tell.
+    struct MemoryUse {
+        std::uint64_t used = 0;
+        std::uint64_t budget = 0;
+    };
+    virtual MemoryUse memoryUse() const { return {}; }
+
     // GPU timing costs a query per command list, so it runs only while profiling is on.
     virtual void setProfiling(bool /*on*/) {}
     // Per-pass times (ProfileStats::passes) while profiling: off leaves one GPU total per command list, without the
