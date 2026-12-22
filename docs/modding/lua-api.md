@@ -6,7 +6,7 @@ Every function a script can call, by table. The same text is what the in-game Lu
 
 **Units.** Positions and lengths are Q12 integers (4096 = 1 m, Y grows downwards), angles Q12 (4096 = a full turn), times Q12 seconds, health Q12 (409600 = 100), unless a line says otherwise. A character is its slot number: 0 the player, 1 and up the others. Items, flags, characters, sounds and messages are given by name.
 
-**Coverage.** 1183 functions are listed, 1183 of them described. A description that ends with "Internal: ..." names a helper of one of the base game's own scripts (`gamedata/maps/*/events.lua`, `gamedata/chara/*/behavior.lua`): it assumes that script's state, and a mod should not rely on it.
+**Coverage.** 1193 functions are listed, 1193 of them described. A description that ends with "Internal: ..." names a helper of one of the base game's own scripts (`gamedata/maps/*/events.lua`, `gamedata/chara/*/behavior.lua`): it assumes that script's state, and a mod should not rely on it.
 
 ## Contents
 
@@ -29,12 +29,12 @@ Every function a script can call, by table. The same text is what the in-game Lu
 - [`sh.entity`](#shentity) — 244 of 244 described
 - [`sh.event`](#shevent) — 34 of 34 described
 - [`sh.flag`](#shflag) — 4 of 4 described
-- [`sh.game`](#shgame) — 31 of 31 described
+- [`sh.game`](#shgame) — 33 of 33 described
 - [`sh.hooks`](#shhooks) — 5 of 5 described
 - [`sh.input`](#shinput) — 15 of 15 described
 - [`sh.item`](#shitem) — 4 of 4 described
 - [`sh.item_view`](#shitem_view) — 13 of 13 described
-- [`sh.light`](#shlight) — 26 of 26 described
+- [`sh.light`](#shlight) — 34 of 34 described
 - [`sh.load`](#shload) — 13 of 13 described
 - [`sh.map`](#shmap) — 47 of 47 described
 - [`sh.map6_s02`](#shmap6_s02) — 1 of 1 described
@@ -880,6 +880,7 @@ The state of the game: screens, difficulty, timing.
 | `sh.game.fix_second_newspaper() -> value` | Always 1: the second newspaper's flag is always set now. Kept for mods written for 1.1. |
 | `sh.game.frame_end() -> value` | 1 when this update ends a frame of the original game (30 a second in play; every update at fps_cap 30, in scenes and menus), else 0 (read only). What the original did once a frame runs on the updates where this is 1, or starts on the update after one. |
 | `sh.game.gravity_speed() -> q12` | The fall speed gravity adds per tick. |
+| `sh.game.monster_health() -> percent` | The health every monster and boss is set up with, in percent of its own. |
 | `sh.game.npc_flags() -> value` | The scene's character flag word. |
 | `sh.game.screen() -> name` | The top-level screen by name ("InGame", "MainMenu"). |
 | `sh.game.screen_prev() -> name` | The top-level screen before the current one, by name. |
@@ -888,6 +889,7 @@ The state of the game: screens, difficulty, timing.
 | `sh.game.set_delta_time(dt)` | Sets the frame's time step, Q12 seconds. |
 | `sh.game.set_extra_options_enabled(value)` | Sets: the extra options setting. |
 | `sh.game.set_gravity_speed(q12)` | Sets the fall speed gravity adds per tick. |
+| `sh.game.set_monster_health(percent)` | Sets the health every monster and boss is set up with from now on, in percent of its own (10..1000, 100 = as in the game); those already there keep theirs. Not saved: a script sets it as a map loads. A shared game scales the result by the room's own monster health. |
 | `sh.game.set_npc_flags(value)` | Sets: the scene's character flag word. |
 | `sh.game.set_npc_flags_id(v)` | Sets the 1-based character id the scene's character flags refer to. |
 | `sh.game.set_sys_flags(value)` | Sets: the system flag word of the game process. |
@@ -979,6 +981,7 @@ The flashlight and its light.
 | `sh.light.flashlight_lit() -> bool` | Whether the flashlight is on (switched by the player or by a script). |
 | `sh.light.flashlight_off()` | Turns the flashlight off. |
 | `sh.light.flashlight_on()` | Turns the flashlight on. |
+| `sh.light.fog_reach() -> reach` | How far the fog lets one see, Q12 (4096 = as the map has it). |
 | `sh.light.intensity() -> intensity` | The intensity of the flashlight's light. |
 | `sh.light.lens_flare_attached() -> bool` | Whether the lens flare follows a bone. |
 | `sh.light.lens_flare_detach()` | The lens flare no longer follows a bone. |
@@ -989,6 +992,7 @@ The flashlight and its light.
 | `sh.light.rot_x() -> value` | The flashlight light's rotation about X. |
 | `sh.light.rot_y() -> value` | The flashlight light's rotation about Y. |
 | `sh.light.rot_z() -> value` | The flashlight light's rotation about Z. |
+| `sh.light.set_fog_reach(reach)` | Sets how far the fog lets one see on this map, Q12 (4096 = as the map has it, 2048 half as far; taken between 1024 and 16384). Every map starts at 4096, so a script that thickens or lifts the fog sets it each tick. |
 | `sh.light.set_intensity(intensity)` | Sets the intensity of the flashlight's light. |
 | `sh.light.set_pos_x(value)` | Sets: the flashlight light's position along X. |
 | `sh.light.set_pos_y(value)` | Sets: the flashlight light's height. |
@@ -997,6 +1001,12 @@ The flashlight and its light.
 | `sh.light.set_rot_x(value)` | Sets: the flashlight light's rotation about X. |
 | `sh.light.set_rot_y(value)` | Sets: the flashlight light's rotation about Y. |
 | `sh.light.set_rot_z(value)` | Sets: the flashlight light's rotation about Z. |
+| `sh.light.set_world_blue(light)` | Sets how much of its blue light the world has on this map, Q12 (0..8192, 4096 = as the map has it). Every map starts at 4096, so a script that darkens or tints the world sets it each tick. |
+| `sh.light.set_world_green(light)` | Sets how much of its green light the world has on this map, Q12 (0..8192, 4096 = as the map has it). Every map starts at 4096, so a script that darkens or tints the world sets it each tick. |
+| `sh.light.set_world_red(light)` | Sets how much of its red light the world has on this map, Q12 (0..8192, 4096 = as the map has it). Every map starts at 4096, so a script that darkens or tints the world sets it each tick. |
+| `sh.light.world_blue() -> light` | How much of its blue light the world has, Q12 (4096 = as the map has it). |
+| `sh.light.world_green() -> light` | How much of its green light the world has, Q12 (4096 = as the map has it). |
+| `sh.light.world_red() -> light` | How much of its red light the world has, Q12 (4096 = as the map has it). |
 
 ## sh.load
 

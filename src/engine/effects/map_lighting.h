@@ -70,6 +70,27 @@ inline std::int32_t flashlight_output(const game::EnvironmentMix& mix) {
     return mix.flashlight_intensity * std::clamp(flashlight_power(), 0, 4096) / 4096;
 }
 
+// What a script makes of the map's air, over its light presets: how far the fog lets one see (Q12, 4096 = as the map
+// has it) and the light of the world per channel (Q12). Every map starts with its own air.
+struct WorldMood {
+    std::int32_t fog_reach = 4096;
+    std::array<std::int32_t, 3> light{4096, 4096, 4096};
+};
+inline WorldMood& world_mood() {
+    static WorldMood mood;
+    return mood;
+}
+// The preset's fog distance and tint in that air.
+inline std::int32_t mood_fog_distance(std::int32_t distance) {
+    return static_cast<std::int32_t>(std::int64_t{distance} * std::clamp(world_mood().fog_reach, 1024, 16384) / 4096);
+}
+inline std::array<std::int32_t, 3> mood_tint(std::array<std::int32_t, 3> tint) {
+    for (std::size_t c = 0; c < tint.size(); ++c) {
+        tint[c] = static_cast<std::int32_t>(std::int64_t{tint[c]} * std::clamp(world_mood().light[c], 0, 8192) / 4096);
+    }
+    return tint;
+}
+
 struct LightRig;
 // Where the flashlight sits on the player (effects/map_lighting.json "light_rigs").
 const LightRig& flashlight_rig();

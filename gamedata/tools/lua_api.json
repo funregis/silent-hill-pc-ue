@@ -1993,6 +1993,10 @@
       "signature": "sh.game.gravity_speed() -> q12",
       "description": "The fall speed gravity adds per tick."
     },
+    "sh.game.monster_health": {
+      "signature": "sh.game.monster_health() -> percent",
+      "description": "The health every monster and boss is set up with, in percent of its own."
+    },
     "sh.game.npc_flags": {
       "signature": "sh.game.npc_flags() -> value",
       "description": "The scene's character flag word."
@@ -2024,6 +2028,10 @@
     "sh.game.set_gravity_speed": {
       "signature": "sh.game.set_gravity_speed(q12)",
       "description": "Sets the fall speed gravity adds per tick."
+    },
+    "sh.game.set_monster_health": {
+      "signature": "sh.game.set_monster_health(percent)",
+      "description": "Sets the health every monster and boss is set up with from now on, in percent of its own (10..1000, 100 = as in the game); those already there keep theirs. Not saved: a script sets it as a map loads. A shared game scales the result by the room's own monster health."
     },
     "sh.game.set_npc_flags": {
       "signature": "sh.game.set_npc_flags(value)",
@@ -2309,6 +2317,10 @@
       "signature": "sh.light.flashlight_on()",
       "description": "Turns the flashlight on."
     },
+    "sh.light.fog_reach": {
+      "signature": "sh.light.fog_reach() -> reach",
+      "description": "How far the fog lets one see, Q12 (4096 = as the map has it)."
+    },
     "sh.light.intensity": {
       "signature": "sh.light.intensity() -> intensity",
       "description": "The intensity of the flashlight's light."
@@ -2349,6 +2361,10 @@
       "signature": "sh.light.rot_z() -> value",
       "description": "The flashlight light's rotation about Z."
     },
+    "sh.light.set_fog_reach": {
+      "signature": "sh.light.set_fog_reach(reach)",
+      "description": "Sets how far the fog lets one see on this map, Q12 (4096 = as the map has it, 2048 half as far; taken between 1024 and 16384). Every map starts at 4096, so a script that thickens or lifts the fog sets it each tick."
+    },
     "sh.light.set_intensity": {
       "signature": "sh.light.set_intensity(intensity)",
       "description": "Sets the intensity of the flashlight's light."
@@ -2380,6 +2396,30 @@
     "sh.light.set_rot_z": {
       "signature": "sh.light.set_rot_z(value)",
       "description": "Sets: the flashlight light's rotation about Z."
+    },
+    "sh.light.set_world_blue": {
+      "signature": "sh.light.set_world_blue(light)",
+      "description": "Sets how much of its blue light the world has on this map, Q12 (0..8192, 4096 = as the map has it). Every map starts at 4096, so a script that darkens or tints the world sets it each tick."
+    },
+    "sh.light.set_world_green": {
+      "signature": "sh.light.set_world_green(light)",
+      "description": "Sets how much of its green light the world has on this map, Q12 (0..8192, 4096 = as the map has it). Every map starts at 4096, so a script that darkens or tints the world sets it each tick."
+    },
+    "sh.light.set_world_red": {
+      "signature": "sh.light.set_world_red(light)",
+      "description": "Sets how much of its red light the world has on this map, Q12 (0..8192, 4096 = as the map has it). Every map starts at 4096, so a script that darkens or tints the world sets it each tick."
+    },
+    "sh.light.world_blue": {
+      "signature": "sh.light.world_blue() -> light",
+      "description": "How much of its blue light the world has, Q12 (4096 = as the map has it)."
+    },
+    "sh.light.world_green": {
+      "signature": "sh.light.world_green() -> light",
+      "description": "How much of its green light the world has, Q12 (4096 = as the map has it)."
+    },
+    "sh.light.world_red": {
+      "signature": "sh.light.world_red() -> light",
+      "description": "How much of its red light the world has, Q12 (4096 = as the map has it)."
     },
     "sh.light_bones_clear": {
       "signature": "sh.light_bones_clear()",

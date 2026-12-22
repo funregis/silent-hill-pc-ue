@@ -184,3 +184,15 @@ SH_TEST(flashlight_output_follows_its_power) {
     SH_CHECK(sh::effects::flashlight_output(mix) == 2048);
     sh::effects::flashlight_power() = 4096;
 }
+
+SH_TEST(world_mood_scales_the_fog_and_the_light) {
+    namespace fx = sh::effects;
+    SH_CHECK(fx::mood_fog_distance(40000) == 40000);
+    fx::world_mood().fog_reach = 2048;
+    fx::world_mood().light = {4096, 2048, -5};
+    SH_CHECK(fx::mood_fog_distance(40000) == 20000);
+    SH_CHECK((fx::mood_tint({1000, 1000, 1000}) == std::array<std::int32_t, 3>{1000, 500, 0}));
+    fx::world_mood().fog_reach = 0;  // never nearer than a quarter
+    SH_CHECK(fx::mood_fog_distance(40000) == 10000);
+    fx::world_mood() = {};
+}

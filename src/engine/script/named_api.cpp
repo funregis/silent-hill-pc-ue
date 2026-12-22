@@ -6,6 +6,7 @@
 
 #include "engine/camera/game_camera.h"
 #include "engine/chara/runtime/chara_models.h"
+#include "engine/chara/runtime/chara_spawn.h"
 #include "engine/config/pc_config.h"
 #include "engine/effects/map_lighting.h"
 #include "engine/game_state/game_state.h"
@@ -808,6 +809,10 @@ const Field kStateFields[] = {
      }},
     FIELD("light.intensity", true, sys().light_intensity),
     FIELD("light.power", true, effects::flashlight_power()),
+    FIELD("light.fog_reach", true, effects::world_mood().fog_reach),
+    FIELD("light.world_red", true, effects::world_mood().light[0]),
+    FIELD("light.world_green", true, effects::world_mood().light[1]),
+    FIELD("light.world_blue", true, effects::world_mood().light[2]),
     FIELD("light.pos_x", true, sys().light_position.x),
     FIELD("light.pos_y", true, sys().light_position.y),
     FIELD("light.pos_z", true, sys().light_position.z),
@@ -823,6 +828,7 @@ const Field kStateFields[] = {
     FIELD("camera.user_max_speed_y", true, camera::game_camera().user_camera.max_speed_y),
     FIELD("player.weapon_attack", true, sys().combat.weapon_attack),
     FIELD("game.sys_flags", true, sys().process.sys_flags),
+    FIELD("game.monster_health", true, chara::monster_health_percent()),
     FIELD("game.npc_flags", true, sys().scene.npc_flags),
     GAME_FIELD("game.delta_time", true, st::GameField::DeltaTime),
     GAME_FIELD("game.delta_time_raw", false, st::GameField::DeltaTimeRaw),

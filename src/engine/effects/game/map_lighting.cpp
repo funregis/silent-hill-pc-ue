@@ -97,6 +97,7 @@ void set_flashlight_toggle(bool on) {
 
 void MapLighting::assign_for_map() {
     flashlight_power() = kOne;
+    world_mood() = {};
     const sh::app::MapTypeRecord* info = sh::app::map_type_record(sh::maps::map_runtime().map_type());
     const std::uint8_t flags = info != nullptr ? info->flags : 0;
     bool active_chunk = false;
@@ -186,8 +187,8 @@ void MapLighting::update() {
     }
 
     const sw::AtmosphereState& atm = sw::atmosphere().state();
-    mix_.visibility_distance =
-        sw::fog_distance(params, sw::env_info_of(cur.preset), atm.fog_enabled != 0, atm.light_mode == 1);
+    mix_.visibility_distance = mood_fog_distance(
+        sw::fog_distance(params, sw::env_info_of(cur.preset), atm.fog_enabled != 0, atm.light_mode == 1));
     apply_to_atmosphere(cur);
 
     const sw::LensFlare flare =
@@ -212,9 +213,10 @@ void MapLighting::apply_to_atmosphere(const sg::EnvironmentState& state) {
     const sw::ColorScale world{g_worldLightTintOn != 0, g_worldLightTintR, g_worldLightTintG, g_worldLightTintB};
     sw::WorldAtmosphere& atm = sw::atmosphere();
     atm.set_lighting(p.light_mode, p.world_light_intensity, p.light_level_max,
-                     {p.world_tint[0], p.world_tint[1], p.world_tint[2]}, brightness, light, world);
+                     mood_tint({p.world_tint[0], p.world_tint[1], p.world_tint[2]}), brightness, light, world);
     atm.set_fog(p.fog_mode != 0, p.fog_color.r, p.fog_color.g, p.fog_color.b);
-    atm.set_fog_distance(p.fog_distance, p.fog_distance + kOne);
+    const std::int32_t fog_distance = mood_fog_distance(p.fog_distance);
+    atm.set_fog_distance(fog_distance, fog_distance + kOne);
     atm.state().tint_light_overlap = p.tint_light_overlap;
     if (p.tint_light_overlap != 0) {
         sw::screen_glow_overlay().set_tint(p.point_light_tint.r, p.point_light_tint.g, p.point_light_tint.b,
