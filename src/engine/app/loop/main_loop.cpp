@@ -149,6 +149,7 @@ void Pc_DevKeys_Update(void);
 void Pc_DebugMenu_Init(void);
 void ShScript_OnUpdate(void);
 void ShActions_UpdateExtra(void);
+bool ShActions_TakeDpad(void);
 void ShRearLook_Update(void);
 void Sh_LogPeriodicFlush(void);
 void ShFogFloor_FrameEnd(void);
@@ -371,7 +372,7 @@ void hook_frame_cheats()
 void hook_dpad_movement_gate()
 {
     sh::input::bindings().dpadMovementDisabled =
-        gf::dpad_movement_disabled(sh::config::settings().disableDpadMovement != 0, state_is(gs::GameState::InGame),
+        gf::dpad_movement_disabled(sh::config::settings().disableDpadMovement != 0 || ShActions_TakeDpad(), state_is(gs::GameState::InGame),
                                    sys_is(gs::SysState::Gameplay), g_PcDebugMenuActive != 0);
 }
 

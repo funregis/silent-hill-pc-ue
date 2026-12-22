@@ -170,5 +170,7 @@ Player& player();
 // A push from outside the game's own rules (a partner running into the player in a shared game), Q12 metres added to
 // his next move: it goes through the wall pass with his own step, so it never takes him into a wall.
 void add_outside_push(std::int32_t dx, std::int32_t dz);
+// A lean of his whole body for his next tick's pose (game angles): to his side and forward.
+void set_outside_lean(int side, int forward);
 
 }  // namespace sh::game

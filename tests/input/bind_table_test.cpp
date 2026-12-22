@@ -177,6 +177,8 @@ SH_TEST(bind_table_rows_are_the_actions_in_order) {
         {"Chat", "action_coop_chat", "", "pad_coop_chat", "", "..G.."},
         {"Push to Talk", "action_coop_talk", "", "pad_coop_talk", "", "..GM."},
         {"Microphone On/Off", "action_coop_mute", "", "pad_coop_mute", "", "..G.."},
+        {"Dodge", "action_dodge", "", "pad_dodge", "", "....."},
+        {"Weapon Wheel", "action_weapon_wheel", "", "pad_weapon_wheel", "", "....."},
     };
     SH_CHECK(BindTable::row_count() == static_cast<int>(std::size(want)));
     for (int i = 0; i < BindTable::row_count() && i < static_cast<int>(std::size(want)); ++i) {
@@ -346,7 +348,7 @@ SH_TEST(bind_table_reset_of_the_classic_scheme_uses_plain_keys) {
     // An unbound default is written as NONE.
     bool found = false;
     for (const BindLine& l : store.written) {
-        if (l.key == "action_quick_turn") {
+        if (l.key == "action_rear_look") {
             found = true;
             SH_CHECK(l.value == "NONE");
         }
@@ -377,7 +379,8 @@ SH_TEST(bind_table_toast_and_display_names) {
 
 SH_TEST(bind_table_chords_in_the_quick_action_rows) {
     // The quick actions read their controller binds through the chord resolver; the PS1 button rows do not.
-    for (const char* label : {"Flashlight", "Reload", "Quick Turn", "Rear Look", "Cycle Weapons", "Quick Heal"}) {
+    for (const char* label : {"Flashlight", "Reload", "Quick Turn", "Rear Look", "Cycle Weapons", "Quick Heal", "Dodge",
+                              "Weapon Wheel"}) {
         SH_CHECK(BindTable::row(row_of(label))->chord);
     }
     for (const char* label : {"Sidestep Left", "Run", "Change Camera", "Quick Save"}) {

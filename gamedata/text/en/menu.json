@@ -314,6 +314,8 @@
     "menu.inventory": "Inventory",
     "menu.cycle_weapons": "Cycle Weapons",
     "menu.quick_heal": "Quick Heal",
+    "menu.dodge": "Dodge",
+    "menu.weapon_wheel": "Weapon Wheel",
     "menu.quick_turn": "Quick Turn",
     "menu.rear_look": "Rear Look",
     "menu.change_camera": "Change Camera",

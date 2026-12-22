@@ -30,6 +30,7 @@
 #include "engine/config/pc_config.h"
 #include "engine/coop/coop_link.h"
 #include "engine/entities/entity_script.h"
+#include "engine/entities/game/modern_play_host.h"
 #include "engine/game_state/game_ids.h"
 #include "engine/ids/game_numbers.h"
 #include "engine/items/powered_weapon.h"
@@ -119,6 +120,12 @@ ent::BoneCoord* bones_of(int slot, int* count) {
     return sk.bones;
 }
 
+sh::play::Blow blow_of(const sh::items::WeaponAttack& row) {
+    using sh::play::Blow;
+    if (row.hit_type == sh::items::WeaponAttack::kHitRay) return row.pellets() > 1 ? Blow::Blast : Blow::Gun;
+    return row.hit_type == sh::items::WeaponAttack::kHitHeavySweep ? Blow::Heavy : Blow::Light;
+}
+
 class GameCombatView final : public cb::SessionCombatView, public ent::EnemyHost {
 public:
     // CombatView + MoveView
@@ -151,6 +158,10 @@ public:
         return copy != nullptr && copy(slot);
     }
     bool partner_stands_in() const override { return stand_in_; }
+    bool player_evades() const override { return sh::play::dodging(); }
+    int extra_push_percent(const sh::items::WeaponAttack& row) const override {
+        return sh::play::push_percent(blow_of(row));
+    }
     bool alternate_camera() const override { return g_thirdPersonCameraOn != 0; }
     bool bullet_fat_hitbox() const override { return sh::config::settings().bulletFatHitbox != 0; }
     bool melee_once_per_swing() const override { return sh::config::settings().meleeOncePerSwing != 0; }
@@ -257,6 +268,7 @@ public:
     }
     void player_hit(int target, int attack, const cb::Vec3& point, std::int32_t damage, const cb::Vec3& push) override {
         set_partner_strike(target, nullptr);
+        sh::play::blow_landed(blow_of(attack_row(attack)));
         if (const auto hit = sh::coop::link().player_hit; hit != nullptr) {
             const std::int32_t p[3] = {point.x, point.y, point.z};
             const std::int32_t s[3] = {push.x, push.y, push.z};
@@ -264,6 +276,7 @@ public:
         }
     }
     void player_struck(int attack, const cb::Vec3& point) override {
+        sh::play::blow_landed(sh::play::Blow::Struck);
         if (const auto struck = sh::coop::link().player_struck; struck != nullptr) {
             const std::int32_t p[3] = {point.x, point.y, point.z};
             struck(attack, p);
@@ -297,7 +310,8 @@ public:
 
     // EnemyHost
     bool player_visible(int slot, std::int32_t mode, std::int32_t distance, std::int32_t angle) override {
-        bool seen = wg::sees_player(*chara(slot), mode, distance, angle);
+        const int reach = sh::play::sight_percent();
+        bool seen = wg::sees_player(*chara(slot), mode, distance * reach / 100, angle * reach / 100);
         if (sh::config::settings().smartEnemies != 0) {
             const ent::CharacterRecord& c = *chara(slot);
             seen = pack_.aware(slot, seen, sh::game::session().system.flow.frame_counters[0], c.position.x,
@@ -307,7 +321,8 @@ public:
         return senses != nullptr ? senses(slot, seen) : seen;
     }
     std::int32_t player_noise(int slot, std::int32_t distance, std::int32_t angle) override {
-        const std::int32_t loudness = wg::player_loudness(*chara(slot), distance, static_cast<std::int16_t>(angle));
+        const std::int32_t heard = angle * sh::play::noise_percent() / 100;
+        const std::int32_t loudness = wg::player_loudness(*chara(slot), distance, static_cast<std::int16_t>(heard));
         if (sh::config::settings().smartEnemies != 0 && loudness != 0) {
             const ent::CharacterRecord& c = *chara(slot);
             (void)pack_.aware(slot, true, sh::game::session().system.flow.frame_counters[0], c.position.x,

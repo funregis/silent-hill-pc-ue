@@ -16,7 +16,8 @@ namespace sh::config {
 //   9: fps_cap 30 -> 60                  10: texture_upscale 8 and 16 -> 4
 //   11: msg_voice_tail_ms 1000 -> 500    12: pad_quick_turn leftshoulder -> leftshoulder+rightshoulder (classic)
 //   13: control_style ots -> tps; crosshair, crosshair_fps_aim_only, crosshair_hide_melee 0 -> 1
-inline constexpr int kConfigVersion = 13;
+//   14: pad_cycle_weapons and pad_quick_heal NONE -> d-pad binds
+inline constexpr int kConfigVersion = 14;
 
 // Bytes of one bind slot: a name, or two joined by '+' ("leftshoulder+rightshoulder").
 inline constexpr int kBindSlotLength = 32;
@@ -50,6 +51,8 @@ struct ControlScheme {
     sh::config::BindSlot keyQuickTurn, padQuickTurn;
     sh::config::BindSlot keyRearLook, padRearLook;
     sh::config::BindSlot keyFlashlight, padFlashlight;
+    sh::config::BindSlot keyDodge, padDodge;
+    sh::config::BindSlot keyWeaponWheel, padWeaponWheel;
 };
 
 // Each field is described by its key in config_keys.h. The order of the fields is the layout other code and the
@@ -310,6 +313,11 @@ struct Settings {
     int padOuterDeadzone;
     float touchLookSensitivity;  // degrees the alternate cameras turn for a drag across the screen's width
     char touchLayout[240];  // input/touch/touch_layout.h; empty = the default places; a 256-byte config line
+    // GAMEPLAY CHANGES (engine/player/modern_play.h, config/modern_play.json).
+    int dodge;
+    int hitFeel;
+    int weaponWheel;
+    int stealth;
 };
 
 // The values in force; constinit from the built-in defaults, then config.cfg (load).

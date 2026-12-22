@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <optional>
 #include <string>
+#include <utility>
 #include <string_view>
 #include <vector>
 
@@ -194,6 +195,14 @@ float current_value(std::string_view key)
 }
 
 // Saved as config.cfg spells it: a number, or the name of a value for keys that take names.
+// The modern play options by key (engine/player/modern_play.h).
+constexpr std::pair<const char*, int sh::config::Settings::*> kModernPlay[] = {
+    {"dodge", &sh::config::Settings::dodge},
+    {"hit_feel", &sh::config::Settings::hitFeel},
+    {"weapon_wheel", &sh::config::Settings::weaponWheel},
+    {"stealth", &sh::config::Settings::stealth},
+};
+
 void save_int(std::string_view key, int v)
 {
     char buf[24];
@@ -900,6 +909,18 @@ void register_interface(sh::menu::Registry& reg)
     pack.text = []() { return on_off(sh::config::settings().smartEnemies != 0); };
     pack.texts = on_off_labels();
     reg.native_setting("setting.smart_enemies", std::move(pack));
+    // GAMEPLAY CHANGES, on by default (engine/player/modern_play.h). Read where they act, so the rows act at once.
+    for (const auto& [key, field] : kModernPlay) {
+        sh::menu::NativeSetting row;
+        row.step = [key, field](int) {
+            int& value = sh::config::settings().*field;
+            value = value != 0 ? 0 : 1;
+            save_int(key, value);
+        };
+        row.text = [field]() { return on_off(sh::config::settings().*field != 0); };
+        row.texts = on_off_labels();
+        reg.native_setting(std::string("setting.") + key, std::move(row));
+    }
 
     // GAMEPLAY CHANGE, off by default: the pause button opens the pause menu and the clock stops. Read at every
     // pause (pause_menu.cpp), so the next pause follows the row.
@@ -1100,6 +1121,10 @@ extern "C" void Pc_OptionsBinds_Register(void)
         save_int("drawn_map", sh::config::settings().drawnMap);
         sh::config::settings().smartEnemies = sh::config::defaults()->smartEnemies;
         save_int("smart_enemies", sh::config::settings().smartEnemies);
+        for (const auto& [key, field] : kModernPlay) {
+            sh::config::settings().*field = sh::config::defaults()->*field;
+            save_int(key, sh::config::settings().*field);
+        }
         sh::config::settings().pauseMenu = sh::config::defaults()->pauseMenu;
         save_int("pause_menu", sh::config::settings().pauseMenu);
         sh::config::settings().pauseMenuOnBack = sh::config::defaults()->pauseMenuOnBack;

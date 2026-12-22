@@ -42,13 +42,13 @@ constexpr std::array<ActionInfo, kActionCount> kActions = {{
     {"reload", "Reload", kFlagPcOnly | kFlagPadChord, "key_reload", "key_reload_2", "pad_reload", "",
      {{{"R", "NONE"}, {"R", "NONE"}}}},
     {"quick_turn", "Quick Turn", kPcChord, "key_quick_turn", "", "pad_quick_turn", "",
-     {{{"NONE", "NONE"}, {"NONE", "NONE"}}}},
+     {{{"C", "NONE"}, {"C", "NONE"}}}},
     {"rear_look", "Rear Look", kPcChord | kFlagAltcamOnly, "key_rear_look", "", "pad_rear_look", "",
      {{{"NONE", "NONE"}, {"NONE", "NONE"}}}},
     {"cycle_weapons", "Cycle Weapons", kPcChord, "key_cycle_weapons", "", "pad_cycle_weapons", "",
-     {{{"NONE", "NONE"}, {"NONE", "NONE"}}}},
+     {{{"X", "NONE"}, {"X", "NONE"}}}},
     {"quick_heal", "Quick Heal", kPcChord, "key_quick_heal", "", "pad_quick_heal", "",
-     {{{"NONE", "NONE"}, {"NONE", "NONE"}}}},
+     {{{"H", "NONE"}, {"H", "NONE"}}}},
     {"change_camera", "Change Camera", kPc, "key_change_cam", "", "pad_change_cam", "", {{{"F9", "NONE"}, {"F9", "NONE"}}}},
     {"swap_shoulder", "Swap Shoulder", kPc | kFlagGlobal | kFlagMouse, "key_swap_shoulder", "", "pad_swap_shoulder", "",
      {{{"Mouse3", "NONE"}, {"Mouse3", "NONE"}}}},
@@ -63,6 +63,9 @@ constexpr std::array<ActionInfo, kActionCount> kActions = {{
      {{{"B", "NONE"}, {"B", "NONE"}}}},
     {"coop_mute", "Microphone On/Off", kPc | kFlagGlobal, "key_coop_mute", "", "pad_coop_mute", "",
      {{{"NONE", "NONE"}, {"NONE", "NONE"}}}},
+    {"dodge", "Dodge", kPcChord, "key_dodge", "", "pad_dodge", "", {{{"Left Alt", "NONE"}, {"Left Alt", "NONE"}}}},
+    {"weapon_wheel", "Weapon Wheel", kPcChord, "key_weapon_wheel", "", "pad_weapon_wheel", "",
+     {{{"G", "NONE"}, {"G", "NONE"}}}},
 }};
 
 bool iequals(std::string_view a, std::string_view b) {

@@ -138,6 +138,10 @@ public:
     // While a copy's behaviour runs, the partner it goes for stands in the player's place (sh::coop::StandIn): its
     // blows find him for its own script, and the player's record is given back after its tick.
     virtual bool partner_stands_in() const { return false; }
+    // The player is in the safe part of a dodge: nothing strikes or grabs him.
+    virtual bool player_evades() const { return false; }
+    // Knock-back added to the player's blow with `row`, percent of the row's own.
+    virtual int extra_push_percent(const sh::items::WeaponAttack& /*row*/) const { return 0; }
     virtual bool alternate_camera() const = 0;       // a third/first person camera (shots are capped)
     virtual bool bullet_fat_hitbox() const = 0;      // options
     virtual bool melee_once_per_swing() const = 0;   // GAMEPLAY CHANGE option

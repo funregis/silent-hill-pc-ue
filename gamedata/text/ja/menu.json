@@ -312,6 +312,8 @@
     "menu.inventory": "アイテム",
     "menu.cycle_weapons": "武器切替",
     "menu.quick_heal": "クイック回復",
+    "menu.dodge": "回避",
+    "menu.weapon_wheel": "武器ホイール",
     "menu.quick_turn": "クイックターン",
     "menu.rear_look": "後方確認",
     "menu.change_camera": "カメラ切替",

@@ -8,6 +8,7 @@ add_library(sh_input STATIC
     input_primitives.cpp
     frame_edge.cpp
     controls_ref.cpp
+    wheel_pointer.cpp
     skip_watch.cpp
     touch_prompts.cpp
     dev_actions.cpp)

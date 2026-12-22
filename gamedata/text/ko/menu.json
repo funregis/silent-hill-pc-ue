@@ -312,6 +312,8 @@
     "menu.inventory": "인벤토리",
     "menu.cycle_weapons": "무기 순환",
     "menu.quick_heal": "빠른 회복",
+    "menu.dodge": "회피",
+    "menu.weapon_wheel": "무기 휠",
     "menu.quick_turn": "빠른 뒤돌기",
     "menu.rear_look": "뒤 보기",
     "menu.change_camera": "카메라 전환",

@@ -424,6 +424,11 @@ sh.menu.define{
         setting("drawn_map"),
         -- The monsters hunt as a pack (a GAMEPLAY CHANGE, engine/combat/enemy_pack.h).
         setting("smart_enemies"),
+        -- The modern play options (GAMEPLAY CHANGES, engine/player/modern_play.h).
+        setting("dodge"),
+        setting("hit_feel"),
+        setting("weapon_wheel"),
+        setting("stealth"),
         game("weapon_control"),
         game("blood_color"),
         game("view_control"),

@@ -12,6 +12,7 @@
 #include "engine/hooks/hook_bus.h"
 #include "input/pad.h"
 #include "input/pointer_math.h"
+#include "ui/hud/weapon_wheel.h"
 
 #include <SDL3/SDL.h>
 
@@ -332,7 +333,8 @@ unsigned short PcActions_PadWord(void) {
         // closes stays held, not a new press.
         const bool console_kb = kb && (g_consoleTyping != 0 || g_consoleHoldsInput != 0);
         if (console_kb) kb = false;
-        if (s_suspended & 2) mouse = false;
+        // The mouse turns the weapon wheel while it is open.
+        if ((s_suspended & 2) || sh::ui::weapon_wheel_open()) mouse = false;
         const bool touch = (s_touchActions >> i) & 1u;
         if (touch && !s_touchHeld[i]) {
             if (!queried) {

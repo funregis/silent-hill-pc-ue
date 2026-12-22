@@ -478,6 +478,10 @@ inline constexpr Setting kSettings[] = {
     keys::flag("bullet_fat_hitbox", &keys::C::bulletFatHitbox, 0, "GAMEPLAY CHANGE: bullets hit the whole body"),
     keys::flag("force_enemy_spawn", &keys::C::forceEnemySpawn, 0, "GAMEPLAY CHANGE: enemies regardless of the story"),
     keys::flag("smart_enemies", &keys::C::smartEnemies, 1, "GAMEPLAY CHANGE: enemies hunt as a pack, up to 5"),
+    keys::flag("dodge", &keys::C::dodge, 1, "GAMEPLAY CHANGE: the dodge key plunges Harry aside"),
+    keys::flag("hit_feel", &keys::C::hitFeel, 1, "GAMEPLAY CHANGE: blows hold the clock, shake and push back"),
+    keys::flag("weapon_wheel", &keys::C::weaponWheel, 1, "GAMEPLAY CHANGE: the wheel key slows time and offers the arms"),
+    keys::flag("stealth", &keys::C::stealth, 1, "GAMEPLAY CHANGE: walking dark and silent hides Harry"),
     keys::flag("fix_nurse_grab_drain", &keys::C::fixNurseGrabDrain, 0, "GAMEPLAY CHANGE: a nurse's hold drains health"),
     keys::flag("melee_once_per_swing", &keys::C::meleeOncePerSwing, 0, "GAMEPLAY CHANGE: one hit per swing"),
     keys::flag("slope_fix", &keys::C::slopeFix, 0, "GAMEPLAY CHANGE: steep slopes do not slow the move"),
@@ -583,12 +587,16 @@ inline constexpr SchemeBind kSchemeBinds[] = {
     {"pad_change_cam", &ControlScheme::padChangeCam, "rightstick", "rightstick"},
     {"key_reload", &ControlScheme::keyReload, "R", "R"},
     {"pad_reload", &ControlScheme::padReload, "rightshoulder", "rightshoulder"},
-    {"key_cycle_weapons", &ControlScheme::keyCycleWeapons, "NONE", "NONE"},
-    {"pad_cycle_weapons", &ControlScheme::padCycleWeapons, "NONE", "NONE"},
-    {"key_quick_heal", &ControlScheme::keyQuickHeal, "NONE", "NONE"},
-    {"pad_quick_heal", &ControlScheme::padQuickHeal, "NONE", "NONE"},
+    {"key_cycle_weapons", &ControlScheme::keyCycleWeapons, "X", "X"},
+    {"pad_cycle_weapons", &ControlScheme::padCycleWeapons, "lefttrigger+dpright", "dpright"},
+    {"key_quick_heal", &ControlScheme::keyQuickHeal, "H", "H"},
+    {"pad_quick_heal", &ControlScheme::padQuickHeal, "lefttrigger+dpdown", "dpdown"},
+    {"key_dodge", &ControlScheme::keyDodge, "Left Alt", "Left Alt"},
+    {"pad_dodge", &ControlScheme::padDodge, "leftstick", "x"},
+    {"key_weapon_wheel", &ControlScheme::keyWeaponWheel, "G", "G"},
+    {"pad_weapon_wheel", &ControlScheme::padWeaponWheel, "lefttrigger+dpup", "dpup"},
     {"key_reload_2", &ControlScheme::keyReload2, "NONE", "NONE"},
-    {"key_quick_turn", &ControlScheme::keyQuickTurn, "NONE", "NONE"},
+    {"key_quick_turn", &ControlScheme::keyQuickTurn, "C", "C"},
     {"pad_quick_turn", &ControlScheme::padQuickTurn, "leftshoulder+rightshoulder", "leftshoulder"},
     {"key_rear_look", &ControlScheme::keyRearLook, "NONE", "NONE"},
     {"pad_rear_look", &ControlScheme::padRearLook, "NONE", "NONE"},
@@ -612,6 +620,11 @@ inline constexpr BindMigration kBindMigrations[] = {
     // The original turns Harry round on both side step buttons together, and L1 is its side step left: the quick
     // turn on L1 alone stepped and turned at once. The alternate cameras have no side step on L1 and keep theirs.
     {12, "pad_quick_turn", &ControlScheme::padQuickTurn, false, "leftshoulder", "leftshoulder+rightshoulder"},
+    // The weapon and the healing without the inventory have buttons of their own.
+    {14, "pad_cycle_weapons", &ControlScheme::padCycleWeapons, false, "NONE", "lefttrigger+dpright"},
+    {14, "pad_cycle_weapons", &ControlScheme::padCycleWeapons, true, "NONE", "dpright"},
+    {14, "pad_quick_heal", &ControlScheme::padQuickHeal, false, "NONE", "lefttrigger+dpdown"},
+    {14, "pad_quick_heal", &ControlScheme::padQuickHeal, true, "NONE", "dpdown"},
 };
 
 // Whether a slot holding `value` in a file of version `from` takes the migration's new value.

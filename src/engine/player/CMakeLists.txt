@@ -9,11 +9,12 @@ add_library(sh_player STATIC
     player_math.cpp
     player_state.cpp
     player_tick.cpp
-    player_vars.cpp)
+    player_vars.cpp
+    modern_play.cpp)
 
 target_compile_features(sh_player PUBLIC cxx_std_20)
 target_include_directories(sh_player PUBLIC ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(sh_player PUBLIC sh_world)
+target_link_libraries(sh_player PUBLIC sh_world PRIVATE sh_common)
 target_compile_options(sh_player PRIVATE
     $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>:-Wall -Wextra -Wpedantic>)
 

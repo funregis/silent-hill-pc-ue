@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "engine/coop/coop_link.h"
+#include "engine/entities/game/modern_play_host.h"
 #include "engine/app/pc_paths.h"
 #include "engine/game_state/game_state.h"
 #include "engine/game_state/game_state_world.h"
@@ -506,7 +507,10 @@ public:
         // map4_s03's TV bank projects its screen quads here, after the alternate cameras.
         link::overlay_frame_hook();
     }
-    void update_player() override { sh::game::player().tick(); }
+    void update_player() override {
+        sh::play::before_player_tick();
+        sh::game::player().tick();
+    }
     void update_flashlight() override { link::flashlight_update(); }
     std::string map_name() override {
         const char* name = gs::map_name(link::saved_map());
