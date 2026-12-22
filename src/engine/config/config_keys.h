@@ -201,6 +201,15 @@ inline constexpr Word kUpscaling[] = {{"off", 0},          {"0", 0}, {"tessellat
 
 using C = sh::config::Settings;
 
+// On by default on a desktop. A phone has neither the GPU nor the memory to spare for them.
+#ifdef __ANDROID__
+inline constexpr int kReliefDefault = 0;
+inline constexpr int kTextureCacheMbDefault = 0;
+#else
+inline constexpr int kReliefDefault = 2;
+inline constexpr int kTextureCacheMbDefault = 2048;
+#endif
+
 }  // namespace keys
 
 // clang-format off
@@ -210,7 +219,7 @@ inline constexpr Setting kSettings[] = {
     keys::at_least("height", &keys::C::windowHeight, 768, 240, "window height in pixels, from 240"),
     keys::whole_or("fullscreen", &keys::C::fullscreen, 0, 0, 2, 0, "0 windowed, 1 exclusive, 2 borderless"),
     keys::flag("confine_cursor", &keys::C::confineCursor, 1, "keep the pointer in a fullscreen window"),
-    keys::whole("process_priority", &keys::C::processPriority, 0, 0, 2, "0 as started, 1 above normal, 2 high"),
+    keys::whole("process_priority", &keys::C::processPriority, 1, 0, 2, "0 as started, 1 above normal, 2 high"),
     keys::any_whole("vsync", &keys::C::vsync, 0, "0 off, 1 on, -1 adaptive"),
     keys::at_least("refresh_rate", &keys::C::refreshRate, 0, 0, "fullscreen refresh rate in Hz, 0 = the display's"),
     keys::any_whole("fps_cap", &keys::C::fpsCap, 60, "gameplay frame cap, 0 = none"),
@@ -251,9 +260,9 @@ inline constexpr Setting kSettings[] = {
     keys::flag("rt_reflections", &keys::C::rtReflections, 0, "ray_tracing: reflections on water, wet and polished surfaces"),
     keys::flag("rt_gi", &keys::C::rtGi, 0, "ray_tracing: one bounce of the flashlight"),
     keys::flag("rt_lights", &keys::C::rtLights, 0, "ray_tracing: map lights, sun and specular highlights"),
-    keys::whole("surface_relief", &keys::C::surfaceRelief, 0, 0, 2, "relief of the map's pictures under the lights"),
-    keys::whole("ground_relief", &keys::C::groundRelief, 0, 0, 2, "renderer = vulkan: floors tessellated by their pictures"),
-    keys::whole("texture_cache_mb", &keys::C::textureCacheMb, 0, 0, 65536, "map textures kept in memory, 0 = 2 maps"),
+    keys::whole("surface_relief", &keys::C::surfaceRelief, keys::kReliefDefault, 0, 2, "relief of the map's pictures under the lights"),
+    keys::whole("ground_relief", &keys::C::groundRelief, keys::kReliefDefault, 0, 2, "renderer = vulkan: floors tessellated by their pictures"),
+    keys::whole("texture_cache_mb", &keys::C::textureCacheMb, keys::kTextureCacheMbDefault, 0, 65536, "map textures kept in memory, 0 = 2 maps"),
     keys::whole("texture_cache_maps", &keys::C::textureCacheMaps, 30, 2, 1000, "how many maps a cached texture lasts"),
     keys::flag("extra_lights", &keys::C::extraLights, 0, "lamps placed by hand where the rooms show fixtures"),
     keys::whole("post_process", &keys::C::postProcess, 0, 0, INT_MAX, "post-process filter, 0 = off"),
@@ -464,7 +473,7 @@ inline constexpr Setting kSettings[] = {
     keys::flag("force_hold_aim", &keys::C::forceHoldAim, 0, "GAMEPLAY CHANGE: Weapon Control pinned to hold"),
     keys::flag("bullet_fat_hitbox", &keys::C::bulletFatHitbox, 0, "GAMEPLAY CHANGE: bullets hit the whole body"),
     keys::flag("force_enemy_spawn", &keys::C::forceEnemySpawn, 0, "GAMEPLAY CHANGE: enemies regardless of the story"),
-    keys::flag("smart_enemies", &keys::C::smartEnemies, 0, "GAMEPLAY CHANGE: enemies hunt as a pack, up to 5"),
+    keys::flag("smart_enemies", &keys::C::smartEnemies, 1, "GAMEPLAY CHANGE: enemies hunt as a pack, up to 5"),
     keys::flag("fix_nurse_grab_drain", &keys::C::fixNurseGrabDrain, 0, "GAMEPLAY CHANGE: a nurse's hold drains health"),
     keys::flag("melee_once_per_swing", &keys::C::meleeOncePerSwing, 0, "GAMEPLAY CHANGE: one hit per swing"),
     keys::flag("slope_fix", &keys::C::slopeFix, 0, "GAMEPLAY CHANGE: steep slopes do not slow the move"),

@@ -11,7 +11,7 @@ A from-scratch engine that plays **Silent Hill** (PlayStation, 1999) on Windows,
 
 - **No game files included.** The first start reads your disc image and converts its models, textures, sound, video and font into `gamedata/` beside the game. Only the English game text is in the repository ([COPYRIGHT.md](COPYRIGHT.md), section 3). Without a disc image there is nothing to play.
 - **Not an emulator, not a decompilation build.** The game's behaviour is written anew, with the community decompilation [silent-hill-decomp](https://github.com/shdecompilations/silent-hill-decomp) read as a description. Maps, events, characters, items and weapons are data and Lua in [`gamedata/`](gamedata/).
-- **Plays like the original**, about 1:1: controls, camera, story, enemies, items and puzzles. Anything that changes the rules is an option marked `GAMEPLAY CHANGE`, off by default.
+- **Plays like the original**, about 1:1: controls, camera, story, enemies, items and puzzles. Anything that changes the rules is an option marked `GAMEPLAY CHANGE`, off by default except the pack hunting monsters of the Ultimate Edition (*Options > Gameplay*).
 - **Not affiliated with Konami.** A personal, non-commercial project.
 
 Discord for players, modders and contributors: [discord.gg/RBnthNWfe](https://discord.gg/RBnthNWfe).
@@ -38,7 +38,7 @@ Vulkan renderer with ray tracing, 1920x1080, from the author's own disc.
 - **Keyboard, mouse, controllers and touch**, all rebindable.
 - **Mods** made of data and sandboxed Lua, switched on in *Options > Mods*, plus built-in modding tools (F2).
 - **14 languages**: Arabic, Chinese (Simplified and Traditional), English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Turkish.
-- **Optional gameplay changes** such as save anywhere and quick save, all off by default.
+- **Optional gameplay changes** such as save anywhere and quick save, off by default, and monsters that hunt as a pack, on by default.
 
 Status: in development. All 43 maps load and play; recorded routes are replayed tick for tick as regression tests. Linux is the main platform; the Windows build is cross-compiled and tested under Wine, so reports from real Windows machines are welcome. Bugs go to the [issues](https://github.com/keklick1337/silent-hill-pc/issues).
 

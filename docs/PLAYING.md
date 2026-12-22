@@ -136,7 +136,7 @@ The game follows the original "about 1:1". What differs by default:
 - **Loading is instant** (`cd_fast_load`); `cd_speed_ps1 = 1` restores the console's disc pace. All map cells are loaded at once; collision for logic still covers the original's window of cells.
 - **Widescreen, resolution, graphics presets, controls and camera styles** are options of the PC version; `original` and the classic control style give the console's picture and controls.
 
-Every change of rules, balance or story is an option marked `GAMEPLAY CHANGE` in `config.cfg`, off by default, with a note saying which value is the original: a pause menu, saving anywhere, instant quick save and load, enemies' bodies that remain, fixes of the original's bugs (the nurse's grab, slopes), stick and melee changes and others. One is on by default by the project's decision: `aim_resume_after_inventory` (Options > Gameplay). The Nowhere newspaper the US release lost through a bug is always restored, as in the PAL release.
+Every change of rules, balance or story is an option marked `GAMEPLAY CHANGE` in `config.cfg`, off by default, with a note saying which value is the original: a pause menu, saving anywhere, instant quick save and load, enemies' bodies that remain, fixes of the original's bugs (the nurse's grab, slopes), stick and melee changes and others. Two are on by default by the project's decision: `aim_resume_after_inventory` and `smart_enemies`, the monsters that hunt as a pack (both in Options > Gameplay). The Nowhere newspaper the US release lost through a bug is always restored, as in the PAL release.
 
 ## Troubleshooting
 

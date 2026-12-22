@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright 2026 Vladislav Tislenko (keklick1337)
 
-// smart_enemies (GAMEPLAY CHANGE, off by default): the monsters of a map hunt as a pack. One that sees or hears Harry
+// smart_enemies (GAMEPLAY CHANGE, on by default): the monsters of a map hunt as a pack. One that sees or hears Harry
 // keeps knowing where he is for a while after losing him, and calls the others within earshot to him.
 #pragma once
 
