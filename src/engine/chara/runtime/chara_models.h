@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "engine/game_state/game_ids.h"
 #include "engine/world/lm_materials.h"
@@ -90,6 +91,11 @@ public:
     // saved: a script sets it again after a load.
     static void set_model_override(int chara, std::string glb);
     static const std::string& model_override(int chara);
+    // The glb of `chara` is wanted soon (sh.chara.preload_model): the drawer reads it ahead (coming_model_glbs).
+    static void preload_model(int chara);
+    // The glbs (model_glb) of the types loaded now, of those a script dressed or asked for, added to `out`: what the
+    // character drawer reads ahead of the first draw.
+    static void coming_model_glbs(std::vector<std::string>& out);
 
 private:
     std::int32_t load_into(int chara, int slot, sh::world::LmHeader* lm, const sh::world::TextureImage& place);

@@ -287,6 +287,22 @@ SH_TEST(net_session_loopback_handshake_and_messages) {
     SH_CHECK(p.first(p.join_events, net::NetEvent::Kind::Left) != nullptr);
 }
 
+// Two games of one machine (a split screen): the room's port and the link both keep to 127.0.0.1.
+SH_TEST(net_session_on_this_machine_only) {
+    if (!net::transport_available()) SH_SKIP("no transport");
+    const std::string code = *net::room::normalize_code(net::room::new_code());
+    net::IceSettings ice;
+    ice.bind_address = "127.0.0.1";
+    Pair p;
+    std::uint16_t port = 0;
+    auto source = net::direct_route_source(0, &port, "127.0.0.1");
+    SH_CHECK(source != nullptr && port != 0);
+    SH_CHECK(p.host.host(std::move(source), net::room::room_key(code, "direct"), "direct", info("Host"), ice));
+    SH_CHECK(p.join.join(net::direct_route("127.0.0.1", port), net::room::room_key(code, "direct"), info("Joiner"), ice));
+    for (int i = 0; i < 100 && !p.joined(); ++i) p.pump(100);
+    SH_CHECK(p.joined());
+}
+
 SH_TEST(net_session_loopback_signaling_made_again_keeps_the_joiner) {
     if (!net::transport_available()) SH_SKIP("no transport");
     bool resume = false;

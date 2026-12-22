@@ -56,6 +56,7 @@
 #include "features/coop/coop_map_vars.h"
 #include "features/coop/coop_marks.h"
 #include "features/coop/coop_session.h"
+#include "features/coop/coop_split.h"
 #include "features/hud/overlay_text.h"
 #include "media/fmv/movie_player.h"
 #include "i18n/localization.h"
@@ -236,6 +237,7 @@ void Session::attach_world() {
     world_attached_ = true;
     sh::coop::Link& l = sh::coop::link();
     l.event_gate = &Session::gate_event;
+    l.event_waits = &Session::gate_waits;
     l.draw_partners = &Session::draw_partners;
     l.keep_world_running = [] { return true; };
     l.player_died = &Session::player_died;
@@ -325,6 +327,7 @@ void Session::detach_world() {
     hook_tokens_.clear();
     sh::coop::Link& l = sh::coop::link();
     l.event_gate = nullptr;
+    l.event_waits = nullptr;
     l.draw_partners = nullptr;
     l.keep_world_running = nullptr;
     l.player_died = nullptr;
@@ -435,6 +438,7 @@ void Session::world_frame(std::uint64_t now) {
     } else {
         camera_on_ = -1;
     }
+    revive_beside_frame(now);
     if (kit_given_) inventory_frame(now);
     // The pages of the paper map this player found go to everyone, as the flags do; so do the monsters killed for
     // good (each game decides that for its own kills, and one that was not there would bring the monster back).
@@ -1852,7 +1856,28 @@ bool Session::gate_event(int event, int sys_state, int param) {
     return !s.playing() || s.gate(event, sys_state, param);
 }
 
+bool Session::gate_waits() { return session().gate_waits_; }
+
 bool Session::gate(int event, int sys_state, int param) {
+    gate_waits_ = false;
+    if (split_role() == sh::coop::split::Role::None) return play_event(event, sys_state, param);
+    constexpr std::uint64_t kLongWaitMs = 120000;
+    static constexpr std::uint64_t kStillAskingMs = 5000;
+    const std::uint64_t now = now_ms();
+    std::erase_if(waiting_events_, [now](const auto& w) { return now - w.second.last_ms > kStillAskingMs; });
+    const std::pair<std::string, int> key{local_map(), event};
+    const auto waiting = waiting_events_.find(key);
+    gate_overdue_ = waiting != waiting_events_.end() && now - waiting->second.since_ms > kLongWaitMs;
+    if (gate_overdue_) {
+        SH_LOG_INFO(GAME, "[SPLIT] %s event %d waited long enough for the other player", key.first.c_str(), event);
+    }
+    const bool plays = play_event(event, sys_state, param);
+    gate_overdue_ = false;
+    if (gate_waits_) waiting_events_.try_emplace(key, WaitingEvent{now, now}).first->second.last_ms = now;
+    return plays;
+}
+
+bool Session::play_event(int event, int sys_state, int param) {
     // A player who is out (falling or watching) starts nothing: his body follows a partner. Only what the story's
     // flags start by themselves (an event without a trigger area) and that plays in each game alone runs in his game
     // too: the staff roll after the ending, which every game plays for itself.
@@ -1915,15 +1940,7 @@ bool Session::gate(int event, int sys_state, int param) {
         // A save point: it brings a fallen partner back first; only the host keeps the story's save.
         for (const auto& [i, p] : partners_) {
             if (p.alive) continue;
-            const ent::Vec3 me = gs::chara_position(0);
-            net::Revive r{static_cast<std::uint8_t>(i), me.x, me.z, static_cast<std::int16_t>(gs::chara_rotation(0).y)};
-            if (hosting_) {
-                net_->send(i, r, tick());
-            } else {
-                net_->send(0, r, tick());
-            }
-            notice("ui.coop.revived", p.name);
-            watch_overlap(now_ms(), i);
+            send_revive(i);
             return false;
         }
         if (!hosting_) {
@@ -1974,7 +1991,7 @@ bool Session::gate(int event, int sys_state, int param) {
         return true;
     }
     if (dead_) return false;
-    if (rule.radius > 0) {
+    if (rule.radius > 0 && !gate_overdue_) {
         std::vector<sh::coop::PlayerSpot> spots;
         const ent::Vec3 me = gs::chara_position(0);
         spots.push_back({me.x, me.z, !dead_, true});
@@ -1989,6 +2006,7 @@ bool Session::gate(int event, int sys_state, int param) {
             spots.push_back(spot);
         }
         if (!sh::coop::everyone_near(spots, me.x, me.z, rule.radius)) {
+            gate_waits_ = split_role() != sh::coop::split::Role::None;
             const std::uint64_t now = now_ms();
             if (now - wait_notice_ms_ > kNoticeEveryMs) {
                 wait_notice_ms_ = now;
@@ -3145,6 +3163,7 @@ void Session::take_down(int peer, const net::PlayerDown& d) {
     if (const auto it = partners_.find(who); it != partners_.end()) {
         it->second.alive = false;
         notice("ui.coop.partner_down", it->second.name);
+        help_hint_ms_ = now_ms();  // that notice says how
     }
     check_all_down();
 }
@@ -3193,9 +3212,62 @@ void Session::take_revive(int peer, const net::Revive& r) {
     has_last_spot_ = false;
     watch_overlap(now_ms());
     notice("ui.coop.back");
-    SH_LOG_INFO(GAME, "[COOP] revived at a save point, %s (%.2f, %.2f), health %.1f (%d%%)",
+    SH_LOG_INFO(GAME, "[COOP] revived, %s (%.2f, %.2f), health %.1f (%d%%)",
                 reviver_here ? "where the reviver stands" : "where he fell: the reviver is on another map",
                 r.x / 4096.0, r.z / 4096.0, gs::chara_health(0) / 4096.0, revive_health_percent_);
+}
+
+void Session::send_revive(int player) {
+    const ent::Vec3 me = gs::chara_position(0);
+    const net::Revive r{static_cast<std::uint8_t>(player), me.x, me.z,
+                        static_cast<std::int16_t>(gs::chara_rotation(0).y)};
+    net_->send(hosting_ ? player : 0, r, tick());
+    notice("ui.coop.revived", partners_.at(player).name);
+    watch_overlap(now_ms(), player);
+}
+
+// The nearest partner who lies within reach of this player, -1 when none does.
+int Session::fallen_beside() const {
+    if (dead_ || gs::game_state() != gs::GameState::InGame || gs::sys_state() != gs::SysState::Gameplay || in_scene()) {
+        return -1;
+    }
+    const std::string map = local_map();
+    const ent::Vec3 me = gs::chara_position(0);
+    std::int64_t nearest = static_cast<std::int64_t>(rules().revive_radius) * rules().revive_radius;
+    int found = -1;
+    for (const auto& [i, p] : partners_) {
+        if (p.alive || p.map != map || !p.body.known() || p.body.newest().map != map) continue;
+        const std::int64_t d = dist2(me.x, me.z, p.body.newest().x, p.body.newest().z);
+        if (d <= nearest) {
+            nearest = d;
+            found = i;
+        }
+    }
+    return found;
+}
+
+void Session::revive_beside_frame(std::uint64_t now) {
+    constexpr std::uint64_t kHintEveryMs = 20000;
+    const int who = rules().revive_hold_ms > 0 ? fallen_beside() : -1;
+    const sh::game::Session& s = sh::game::session();
+    if (who < 0 || (s.game.pads[0].held & s.game.settings.binds.action) == 0) {
+        helping_ = -1;
+        if (who >= 0 && now - help_hint_ms_ > kHintEveryMs) {
+            help_hint_ms_ = now;
+            notice("ui.coop.revive_hold", partners_.at(who).name);
+        }
+        return;
+    }
+    if (helping_ != who) {
+        helping_ = who;
+        helping_ms_ = now;
+        notice("ui.coop.reviving", partners_.at(who).name);
+        return;
+    }
+    if (now - helping_ms_ < static_cast<std::uint64_t>(rules().revive_hold_ms)) return;
+    helping_ = -1;
+    help_hint_ms_ = now;
+    send_revive(who);
 }
 
 // ---- watching while out ------------------------------------------------------------------------------------------
@@ -4245,7 +4317,8 @@ int Session::partners_long_gun_ammo() const {
 }
 
 bool Session::gather(std::int32_t radius, const std::string& message) {
-    if (everyone_here(radius)) return true;
+    if (gate_overdue_ || everyone_here(radius)) return true;
+    gate_waits_ = split_role() != sh::coop::split::Role::None;
     const std::uint64_t now = now_ms();
     if (now - wait_notice_ms_ > kNoticeEveryMs) {
         wait_notice_ms_ = now;

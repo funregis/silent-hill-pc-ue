@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The modern play options over the running game (engine/player/modern_play.h): the dodge in Harry's tick, the held
+// clock and the shaken picture of a blow, and what monsters make of him when he goes dark and silent. Every answer
+// is the original's when its option is off.
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+#include "engine/player/modern_play.h"
+
+namespace sh::play {
+
+const ModernPlayData& data();
+
+// The dodge key went down.
+void request_dodge();
+// Once before Harry's tick: moves and leans him while he dodges.
+void before_player_tick();
+// Nothing strikes him now.
+bool dodging();
+
+// A blow of Harry's landed, or he took one.
+void blow_landed(Blow blow);
+int push_percent(Blow blow);
+
+// Once a frame with its step (Q12 seconds) and its updates: the percent of the clock the game runs at.
+int step_clock(std::int32_t delta, int updates);
+std::array<int, 2> picture_shake();
+// The weapon wheel holds the clock while it is open.
+void slow_for_wheel(bool open);
+
+// The share of their distance monsters see and hear Harry from.
+int sight_percent();
+int noise_percent();
+
+}  // namespace sh::play

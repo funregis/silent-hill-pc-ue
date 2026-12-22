@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <iterator>
 #include <optional>
+#include <string>
+#include <unordered_map>
 
 namespace sh::mods {
 
@@ -251,6 +253,15 @@ private:
     }
 
     static std::ptrdiff_t index_of(const std::vector<Value>& items, const Fields& fields, const Value& wanted) {
+        if (fields.size() == 1) {
+            for (std::size_t i = 0; i < items.size(); ++i) {
+                const Value* v = items[i].find(fields.front());
+                if (v != nullptr && *v == wanted) {
+                    return static_cast<std::ptrdiff_t>(i);
+                }
+            }
+            return -1;
+        }
         for (std::size_t i = 0; i < items.size(); ++i) {
             const std::optional<Value> k = key_of(items[i], fields);
             if (k && *k == wanted) {
@@ -259,6 +270,39 @@ private:
         }
         return -1;
     }
+
+    // Where the entries named by a text are. A mod may add thousands of entries to one array: looking each one up
+    // through the whole list stood the game still for a second at a map's start.
+    class NameIndex {
+    public:
+        std::ptrdiff_t find(const std::vector<Value>& items, const Fields& fields, const Value& wanted) {
+            if (fields.size() != 1 || !wanted.is_string()) {
+                return index_of(items, fields, wanted);
+            }
+            if (!valid_) {
+                at_.clear();
+                for (std::size_t i = 0; i < items.size(); ++i) {
+                    added(items, fields, i);
+                }
+                valid_ = true;
+            }
+            const auto found = at_.find(wanted.string());
+            return found != at_.end() ? static_cast<std::ptrdiff_t>(found->second) : -1;
+        }
+
+        void added(const std::vector<Value>& items, const Fields& fields, std::size_t i) {
+            const Value* v = fields.size() == 1 ? items[i].find(fields.front()) : nullptr;
+            if (v != nullptr && v->is_string()) {
+                at_.try_emplace(v->string(), i);  // the first of two entries of one name, as index_of
+            }
+        }
+
+        void moved() { valid_ = false; }
+
+    private:
+        std::unordered_map<std::string, std::size_t> at_;
+        bool valid_ = false;
+    };
 
     static std::string fields_text(const Fields& fields) {
         std::string out;
@@ -299,9 +343,10 @@ private:
         std::vector<Value>& items = base.array_mut();
         const std::string entry_path = path + "[]";
         bool changed = false;
+        NameIndex names;
         for (const Value& entry : patch.array()) {
             const std::optional<Value> id = key_of(entry, *key);
-            const std::ptrdiff_t at = id ? index_of(items, *key, *id) : -1;
+            const std::ptrdiff_t at = id ? names.find(items, *key, *id) : -1;
             if (flag(entry, "$remove")) {
                 if (at < 0) {
                     warnings_.push_back(label(path) + ": \"$remove\": no entry " + fields_text(*key) + " = " +
@@ -309,6 +354,7 @@ private:
                     continue;
                 }
                 items.erase(items.begin() + at);
+                names.moved();
                 stats_.removed += counting ? 1 : 0;
                 changed = true;
                 continue;
@@ -316,6 +362,11 @@ private:
             if (at < 0) {
                 const std::size_t where = position(items, *key, entry, path);
                 items.insert(items.begin() + static_cast<std::ptrdiff_t>(where), strip_directives(entry));
+                if (where + 1 == items.size()) {
+                    names.added(items, *key, where);
+                } else {
+                    names.moved();
+                }
                 stats_.added += counting ? 1 : 0;
                 changed = true;
                 continue;
@@ -326,6 +377,7 @@ private:
                 items.erase(items.begin() + at);
                 const std::size_t where = position(items, *key, entry, path);
                 items.insert(items.begin() + static_cast<std::ptrdiff_t>(where), std::move(moved));
+                names.moved();
                 entry_changed |= where != static_cast<std::size_t>(at);
             }
             stats_.modified += counting && entry_changed ? 1 : 0;

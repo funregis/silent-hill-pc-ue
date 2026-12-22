@@ -19,11 +19,11 @@
 #include <cstdio>
 #include <optional>
 #include <string>
+#include <utility>
 #include <string_view>
 #include <vector>
 
 #include "engine/app/control_scheme.h"
-#include "engine/app/texture_upscale_run.h"
 #include "engine/config/pc_config.h"
 #include "engine/log/sh_log.h"
 #include "engine/menu/menu_model.h"
@@ -66,7 +66,7 @@ static_assert(static_cast<int>(pr::kPresetCount) == static_cast<int>(RENDER_PRES
 // The config keys of the plain settings (gamedata/menus/options.lua lists the rows).
 constexpr const char* kSettingKeys[] = {
     // Display
-    "resolution_aspect", "resolution", "fullscreen", "vsync", "fps_cap",
+    "resolution_aspect", "resolution", "fullscreen", "split_screen", "vsync", "fps_cap",
     // Graphics
     "texture_filter", "msaa", "use_pgxp", "post_process", "fog_strength", "bullet_decals",
     "extra_lights",
@@ -158,7 +158,6 @@ int* int_field(sh::config::Settings& c, std::string_view key) {
     if (key == "god_rays") return &c.godRays;
     if (key == "particle_shadows") return &c.particleShadows;
     if (key == "model_upscaling") return &c.modelUpscaling;
-    if (key == "texture_upscale") return &c.textureUpscale;
     if (key == "ray_tracing") return &c.rayTracing;
     if (key == "rt_shadows") return &c.rtShadows;
     if (key == "rt_reflections") return &c.rtReflections;
@@ -196,6 +195,14 @@ float current_value(std::string_view key)
 }
 
 // Saved as config.cfg spells it: a number, or the name of a value for keys that take names.
+// The modern play options by key (engine/player/modern_play.h).
+constexpr std::pair<const char*, int sh::config::Settings::*> kModernPlay[] = {
+    {"dodge", &sh::config::Settings::dodge},
+    {"hit_feel", &sh::config::Settings::hitFeel},
+    {"weapon_wheel", &sh::config::Settings::weaponWheel},
+    {"stealth", &sh::config::Settings::stealth},
+};
+
 void save_int(std::string_view key, int v)
 {
     char buf[24];
@@ -207,9 +214,6 @@ void save_int(std::string_view key, int v)
     }
     sh::config::save_value(std::string(key).c_str(), buf);
 }
-
-// False after a start of the upscaler failed (no tool beside the game): the row says so.
-bool g_upscale_available = true;
 
 // Sets one grouped key in sh::config::settings() and in the renderer. persist = false leaves config.cfg to
 // the caller; the keys that go through pc_settings are saved either way, unless live_only.
@@ -262,7 +266,6 @@ void apply_key(std::string_view key, float value, bool persist, bool live_only =
     else if (key == "hdr_tonemap") sh::post::hdr().tonemap = i;
     else if (key == "upscaler") sh::post::temporal().upscaler = i;
     else if (key == "model_upscaling") sh::render::graphics().model_upscaling = i;
-    else if (key == "texture_upscale") g_upscale_available = sh::app::apply_texture_upscale(i);
     else if (key == "ray_tracing") sh::render::graphics().ray_tracing = i;
     else if (key == "rt_shadows") sh::render::graphics().rt_shadows = i;
     else if (key == "rt_reflections") sh::render::graphics().rt_reflections = i;
@@ -712,34 +715,6 @@ void register_ground_relief(sh::menu::Registry& reg) {
     reg.native_enabled("setting.ground_relief", []() { return upscale_available() > 0; });
 }
 
-void register_texture_upscale(sh::menu::Registry& reg) {
-    sh::menu::NativeSetting upscale;
-    upscale.step = [](int dir) {
-        static constexpr int kValues[] = {0, 2, 4};
-        constexpr int kCount = 3;
-        int at = 0;
-        for (int i = 0; i < kCount; ++i)
-            if (kValues[i] == sh::config::settings().textureUpscale) at = i;
-        sh::config::settings().textureUpscale = kValues[(at + (dir < 0 ? kCount - 1 : 1)) % kCount];
-        save_int("texture_upscale", sh::config::settings().textureUpscale);
-        g_upscale_available = sh::app::apply_texture_upscale(sh::config::settings().textureUpscale);
-    };
-    // The scale, and while its pass runs how far it is: the language-neutral text is shown as it is.
-    upscale.text = []() -> std::string {
-        if (sh::config::settings().textureUpscale == 0) return on_off(false);
-        std::string text = "x" + std::to_string(sh::config::settings().textureUpscale);
-        if (const char* status = sh::app::texture_upscale_status(); *status != '\0') text += std::string(" ") + status;
-        return text;
-    };
-    upscale.texts = []() { return std::vector<std::string>{on_off(false), "x4 0000/0000"}; };
-    upscale.help = []() -> std::string {
-        if (!g_upscale_available || !sh::app::texture_upscale_available())
-            return "ui.options.texture_upscale.unavailable";
-        return *sh::app::texture_upscale_status() != '\0' ? "ui.options.texture_upscale.running" : "";
-    };
-    reg.native_setting("setting.texture_upscale", std::move(upscale));
-}
-
 void register_renderer(sh::menu::Registry& reg) {
     using sh::gpu::BackendKind;
     sh::menu::NativeSetting renderer;
@@ -924,6 +899,28 @@ void register_interface(sh::menu::Registry& reg)
     drawn_map.text = []() { return on_off(sh::config::settings().drawnMap != 0); };
     drawn_map.texts = on_off_labels();
     reg.native_setting("setting.drawn_map", std::move(drawn_map));
+    // GAMEPLAY CHANGE, off by default: the monsters hunt as a pack (engine/combat/enemy_pack.h). Read at every sense
+    // and spawn, so the row acts at once.
+    sh::menu::NativeSetting pack;
+    pack.step = [](int) {
+        sh::config::settings().smartEnemies = sh::config::settings().smartEnemies != 0 ? 0 : 1;
+        save_int("smart_enemies", sh::config::settings().smartEnemies);
+    };
+    pack.text = []() { return on_off(sh::config::settings().smartEnemies != 0); };
+    pack.texts = on_off_labels();
+    reg.native_setting("setting.smart_enemies", std::move(pack));
+    // GAMEPLAY CHANGES, on by default (engine/player/modern_play.h). Read where they act, so the rows act at once.
+    for (const auto& [key, field] : kModernPlay) {
+        sh::menu::NativeSetting row;
+        row.step = [key, field](int) {
+            int& value = sh::config::settings().*field;
+            value = value != 0 ? 0 : 1;
+            save_int(key, value);
+        };
+        row.text = [field]() { return on_off(sh::config::settings().*field != 0); };
+        row.texts = on_off_labels();
+        reg.native_setting(std::string("setting.") + key, std::move(row));
+    }
 
     // GAMEPLAY CHANGE, off by default: the pause button opens the pause menu and the clock stops. Read at every
     // pause (pause_menu.cpp), so the next pause follows the row.
@@ -1056,7 +1053,6 @@ void register_camera(sh::menu::Registry& reg)
         // The renderer the row has chosen, so its rows come and go before the restart that brings it.
         if (key == "renderer") return sh::menu::Value{std::string(sh::gpu::backend_name(chosen_backend()))};
         if (key == "ray_tracing") return sh::menu::Value{static_cast<double>(sh::config::settings().rayTracing)};
-        if (key == "texture_upscale") return sh::menu::Value{static_cast<double>(sh::config::settings().textureUpscale)};
         // A phone or tablet: no window, resolution or aspect of its own to choose.
         if (key == "mobile") return sh::menu::Value{static_cast<double>(Sh_IsMobile())};
         // The touch controls' page shows where they can be used.
@@ -1106,7 +1102,6 @@ extern "C" void Pc_OptionsBinds_Register(void)
     sh::ui::register_atmosphere_rows(reg);
     sh::ui::register_temporal_rows(reg);
     sh::ui::register_touch_rows(reg);
-    register_texture_upscale(reg);
 
     reg.native_action("options.reset_defaults", []() {
         ShOptions_ResetToDefaults();
@@ -1124,6 +1119,12 @@ extern "C" void Pc_OptionsBinds_Register(void)
         save_int("persistent_remains", sh::config::settings().persistentRemains);
         sh::config::settings().drawnMap = sh::config::defaults()->drawnMap;
         save_int("drawn_map", sh::config::settings().drawnMap);
+        sh::config::settings().smartEnemies = sh::config::defaults()->smartEnemies;
+        save_int("smart_enemies", sh::config::settings().smartEnemies);
+        for (const auto& [key, field] : kModernPlay) {
+            sh::config::settings().*field = sh::config::defaults()->*field;
+            save_int(key, sh::config::settings().*field);
+        }
         sh::config::settings().pauseMenu = sh::config::defaults()->pauseMenu;
         save_int("pause_menu", sh::config::settings().pauseMenu);
         sh::config::settings().pauseMenuOnBack = sh::config::defaults()->pauseMenuOnBack;
@@ -1138,9 +1139,6 @@ extern "C" void Pc_OptionsBinds_Register(void)
                   sh::config::defaults()->grainSize);
         set_grain(sh::config::settings().grainStrength, sh::render::graphics().grain_strength, "grain_strength",
                   sh::config::defaults()->grainStrength);
-        sh::config::settings().textureUpscale = sh::config::defaults()->textureUpscale;
-        save_int("texture_upscale", sh::config::settings().textureUpscale);
-        sh::app::apply_texture_upscale(sh::config::settings().textureUpscale);
         sh::config::settings().crosshairFpsAimOnly = sh::config::defaults()->crosshairFpsAimOnly;
         save_int("crosshair_fps_aim_only", sh::config::settings().crosshairFpsAimOnly);
         sh::config::settings().crosshairHideMelee = sh::config::defaults()->crosshairHideMelee;

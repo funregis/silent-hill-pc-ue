@@ -1,6 +1,7 @@
 // The map lights of the modern lighting (src/engine/effects/map_lights.h): every shipped
 // gamedata/maps/*/lights.json parses, the keys take their units, and bad lights are rejected.
 
+#include "engine/effects/map_lighting.h"
 #include "engine/effects/map_lights.h"
 
 #include "framework/sh_test.h"
@@ -171,4 +172,27 @@ SH_TEST(map_lights_base_game_adds_only_its_own_lights) {
         if (!sun_ok || !lights_ok) std::fprintf(stderr, "%s: a light the original does not have\n", name.c_str());
         SH_CHECK(sun_ok && lights_ok);
     }
+}
+
+SH_TEST(flashlight_output_follows_its_power) {
+    sh::game::EnvironmentMix mix{};
+    mix.flashlight_intensity = 2048;
+    SH_CHECK(sh::effects::flashlight_output(mix) == 2048);
+    sh::effects::flashlight_power() = 1024;
+    SH_CHECK(sh::effects::flashlight_output(mix) == 512);
+    sh::effects::flashlight_power() = 9000;
+    SH_CHECK(sh::effects::flashlight_output(mix) == 2048);
+    sh::effects::flashlight_power() = 4096;
+}
+
+SH_TEST(world_mood_scales_the_fog_and_the_light) {
+    namespace fx = sh::effects;
+    SH_CHECK(fx::mood_fog_distance(40000) == 40000);
+    fx::world_mood().fog_reach = 2048;
+    fx::world_mood().light = {4096, 2048, -5};
+    SH_CHECK(fx::mood_fog_distance(40000) == 20000);
+    SH_CHECK((fx::mood_tint({1000, 1000, 1000}) == std::array<std::int32_t, 3>{1000, 500, 0}));
+    fx::world_mood().fog_reach = 0;  // never nearer than a quarter
+    SH_CHECK(fx::mood_fog_distance(40000) == 10000);
+    fx::world_mood() = {};
 }

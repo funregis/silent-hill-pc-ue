@@ -43,6 +43,7 @@ struct DeviceParams {
     // renderer = vulkan: a hidden window with a GL context of its own, for the GL code not on the RHI yet (the game
     // window cannot carry both a GL pixel format and a Vulkan swapchain). Not needed once nothing calls GL directly.
     bool legacy_gl_window = true;
+    std::uint64_t window_flags = 0;  // SDL_WINDOW_* on top of the ones the backend and the mode need
     bool raise = true;  // show and raise on creation: input that skips the intro must land on the game
     bool vulkan_validation = false;  // native Vulkan: the Khronos validation layer when the system has it
     // Native Vulkan: the pipeline cache on disk and the prewarm (RENDER.md section 2.2d).

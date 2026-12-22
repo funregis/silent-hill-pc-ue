@@ -139,6 +139,26 @@ SH_TEST(quick_actions_heal_spends_first) {
     SH_CHECK(g.hp == 4096 * 10 && g.events.size() == 3);
 }
 
+// The weapon wheel names the item itself: that one is spent, and none at full health.
+SH_TEST(quick_actions_heal_with_a_chosen_item) {
+    FakeGame g;
+    g.count = 2;
+    g.slots[0] = {32, 2};
+    g.slots[1] = {33, 1};
+    g.hp = 4096 * 90;  // the quick heal would take the drink
+    sh::items::QuickActions qa;
+    qa.heal_with(33, g);
+    SH_CHECK(g.hp == 4096 * 100 && g.slots[0].amount == 2 && g.slots[1].amount == 0);
+    SH_CHECK(g.events.back() == "Used First Aid Kit  -  Kits 0, Drinks 2, Ampoules 0");
+    const std::size_t said = g.events.size();
+    qa.heal_with(32, g);
+    g.hp = 4096 * 50;
+    qa.heal_with(33, g);
+    g.safe = false;
+    qa.heal_with(32, g);
+    SH_CHECK(g.slots[0].amount == 2 && g.events.size() == said);
+}
+
 // A mod's player.quick_heal handler: a cancel keeps the item, a new amount heals that much.
 SH_TEST(quick_actions_heal_asks_the_mods) {
     FakeGame g;

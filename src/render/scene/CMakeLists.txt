@@ -61,7 +61,7 @@ foreach(_pair IN ITEMS "scene.vert:sceneVert:-" "scene.frag:sceneFrag:-"
     list(APPEND _scene_shader_sources "${_cpp}")
 endforeach()
 
-add_library(sh_scene STATIC area_cells.cpp fog_cutoff.cpp frame_blend.cpp ground_relief.cpp item_model.cpp materials.cpp model_upscale.cpp preview.cpp scene_renderer.cpp scene_store.cpp surface_query.cpp ${_scene_shader_sources})
+add_library(sh_scene STATIC area_cells.cpp bc7_encode.cpp fog_cutoff.cpp frame_blend.cpp ground_relief.cpp item_model.cpp materials.cpp model_upscale.cpp preview.cpp scene_renderer.cpp scene_store.cpp surface_query.cpp ${_scene_shader_sources})
 target_compile_features(sh_scene PUBLIC cxx_std_20)
 target_include_directories(sh_scene PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(sh_scene PUBLIC sh_rhi_gl sh_gltf sh_png sh_common)

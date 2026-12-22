@@ -30,6 +30,8 @@ constexpr std::int32_t kOnFloorDuration = 40960;   // 10 keyframes/s
 
 // The push from outside add_outside_push() keeps for the next move (Q12 metres).
 std::int32_t g_outside_push_x = 0, g_outside_push_z = 0;
+// The lean set_outside_lean() keeps for the next pose.
+int g_outside_lean_side = 0, g_outside_lean_forward = 0;
 
 // A room whose floor is level whatever the ground says (overlay.json "level_floor_rooms").
 bool level_floor_room(const sh::maps::MapRules& rules, int room) {
@@ -191,6 +193,12 @@ void Player::tick() {
             free_aim_pose();
         }
         rear_look();
+        if (g_outside_lean_side != 0 || g_outside_lean_forward != 0) {
+            // Both halves of the body hang on the root: each leans about its own joint at the hips.
+            r_.rotate_bone(harry::bone::kTorso, g_outside_lean_side, g_outside_lean_forward, 0, true);
+            r_.rotate_bone(harry::bone::kHips, -g_outside_lean_side, g_outside_lean_forward, 0, true);
+            g_outside_lean_side = g_outside_lean_forward = 0;
+        }
         r_.keyframe_inspector();
     }
 
@@ -642,6 +650,11 @@ std::int32_t Player::clip_duration(int clip_status, int keyframe) {
 void add_outside_push(std::int32_t dx, std::int32_t dz) {
     g_outside_push_x += dx;
     g_outside_push_z += dz;
+}
+
+void set_outside_lean(int side, int forward) {
+    g_outside_lean_side = side;
+    g_outside_lean_forward = forward;
 }
 
 }  // namespace sh::game

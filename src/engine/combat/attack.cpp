@@ -106,6 +106,9 @@ std::int32_t strike(CombatView& view, int attacker, AttackState& state, int targ
     if (victim.no_collide) {
         return 0;
     }
+    if (target == kPlayerSlot && attacker != kPlayerSlot && !view.partner_stands_in() && view.player_evades()) {
+        return 0;
+    }
     // In a multiplayer game only the owner's monster hurts (its own target, in its own game). A copy's blow at the
     // partner standing in for the player lands for its script alone (a grab holds on as in the owner's game): no
     // damage, no blood, and the record it marks is given back after the copy's tick.
@@ -217,6 +220,18 @@ std::int32_t strike(CombatView& view, int attacker, AttackState& state, int targ
             const std::int32_t inverse = (4096 * kOne) / length;
             direction = Vec3{mul_q12_wide(direction.x, inverse), mul_q12_wide(direction.y, inverse),
                              mul_q12_wide(direction.z, inverse)};
+        }
+    }
+
+    // GAMEPLAY CHANGE (hit_feel): the player's blows knock back harder. The pellets of a scattered shot have no
+    // direction of their own; the first to land shoves along its ray.
+    if (attacker == kPlayerSlot && target != kPlayerSlot && push != 0) {
+        const int extra = view.extra_push_percent(row);
+        if (extra > 0 && scatter_shot(row)) {
+            push = static_cast<std::uint32_t>(static_cast<std::uint64_t>(push) * static_cast<unsigned>(extra) / 100);
+            direction = state.segment[1];
+        } else if (extra > 0) {
+            push += static_cast<std::uint32_t>(static_cast<std::uint64_t>(push) * static_cast<unsigned>(extra) / 100);
         }
     }
 

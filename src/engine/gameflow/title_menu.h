@@ -21,7 +21,7 @@
 
 namespace sh::gameflow {
 
-enum class TitleEntryKind : std::uint8_t { Load, Continue, NewGame, Options, Exit, Menu };
+enum class TitleEntryKind : std::uint8_t { Load, Continue, NewGame, Options, Exit, Menu, Web };
 
 struct TitleEntry {
     TitleEntryKind kind = TitleEntryKind::Options;
@@ -31,6 +31,7 @@ struct TitleEntry {
     std::string next;           // game state the hand-off goes to ("" = the entry never hands off)
     std::string next_alt;       // continue: the state when an autosave exists; new game: when the movie is skipped
     std::string menu;           // kind menu: the id of the Lua menu it opens over the title (gamedata/menus)
+    std::string url;            // kind web: the https page it opens in the player's browser
     std::string shown_if;       // a setting (config.cfg key) that must be on for the entry to be listed; "" always
 };
 
@@ -52,6 +53,12 @@ struct TitleConfirm {
     TitleEntryKind row_entry = TitleEntryKind::Options;
 };
 
+// A line drawn under the title picture's logo (this build's edition); no label, no line.
+struct TitleEdition {
+    std::string label;  // menu text key or text (spaces written as _, like the other labels)
+    int y = 58;         // glyph top, in the menu rows' units
+};
+
 struct TitleSounds {
     std::string move, cancel, start_game, open_confirm;
 };
@@ -61,6 +68,7 @@ struct TitleMenuData {
     TitleLayout layout;
     TitleConfirm confirm;
     TitleSounds sounds;
+    TitleEdition edition;
     int idle_frames = 1740;              // idle time on the title before the intro movie / demo starts
     int intro_every = 3;                 // every n-th idle timeout plays the intro movie, the others a demo
     std::string idle_state;              // game state of the intro movie
@@ -142,6 +150,8 @@ public:
     // A Lua menu over the title (an entry of kind menu); false when there is no such menu.
     virtual bool open_menu(const std::string& /*id*/) { return false; }
     virtual bool menu_open() const { return false; }
+    // Opens a page in the browser (an entry of kind web).
+    virtual void open_web_page(const std::string& /*url*/) {}
     // Whether the setting `key` (TitleEntry::shown_if) is on; an unknown key counts as on.
     virtual bool setting_on(const std::string& /*key*/) const { return true; }
     // A multiplayer lobby is open: the title neither idles into the intro movie nor starts a demo.
@@ -247,6 +257,7 @@ private:
     void idle_timer(TitleHost& host, bool demo);
     void draw(TitleHost& host);
     void draw_rows(TitleHost& host) const;
+    void draw_edition(TitleHost& host) const;
     void draw_confirm(TitleHost& host) const;
     void draw_difficulty(TitleHost& host) const;
     void draw_stories(TitleHost& host) const;

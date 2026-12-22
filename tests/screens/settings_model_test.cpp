@@ -71,7 +71,7 @@ sc::SettingsData shipped() {
 
 SH_TEST(settings_data_parses) {
     const sc::SettingsData l = shipped();
-    SH_CHECK(l.rows.size() == 30 && l.rows[0].kind == sc::SettingRow::Kind::Resolution);
+    SH_CHECK(l.rows.size() == 31 && l.rows[0].kind == sc::SettingRow::Kind::Resolution);
     SH_CHECK(l.rows[0].setting == "resolution" && !l.rows[0].realtime && l.rows[1].keep_on_reset);
     SH_CHECK(l.resolutions.size() == 36 && l.aspects.size() == 7 && l.quick.size() == 10);
     SH_CHECK(l.default_map == "map0_s00" && !l.reset_done.empty() && !l.restart_notice.empty());

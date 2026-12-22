@@ -32,6 +32,7 @@
 #include "input/touch/touch_controls.h"
 #include "platform/sh_platform.h"
 #include "engine/mods/data_reload.h"
+#include "ui/hud/weapon_wheel.h"
 
 namespace {
 
@@ -339,7 +340,7 @@ extern "C" void ShThirdPerson_Apply(void) {
     in.melee_attack = s.system.combat.weapon_attack != kNoAttack && s.system.combat.weapon_attack < kFirstRangedAttack;
     in.rear_look = g_rearLookOn != 0;
     in.shoulder_side = sh::input::camera_styles().shoulder_side();
-    in.frozen = g_consoleTyping || g_PcDebugMenuActive;
+    in.frozen = g_consoleTyping || g_PcDebugMenuActive || sh::ui::weapon_wheel_open();
     // Always drained, also while frozen, so the view does not jump when the console closes. With it come the counts
     // the frames presented since the last update have read and shown already.
     {
@@ -448,7 +449,7 @@ void alt_view_for_present(const AltViewMoment& moment, AltCameraView* view) {
     in.mouse_dy = s_mouse_between[1];
     in.touch_yaw = s_touch_between[0];
     in.touch_pitch = s_touch_between[1];
-    in.frozen = g_consoleTyping || g_PcDebugMenuActive;
+    in.frozen = g_consoleTyping || g_PcDebugMenuActive || sh::ui::weapon_wheel_open();
     // An update that stood still (a pause) turns nothing by the stick, so the frames after it do not either. And
     // when the next update is long in coming (a stall), the stick's turn is not carried on past two updates' worth:
     // what the stick did meanwhile is not known.

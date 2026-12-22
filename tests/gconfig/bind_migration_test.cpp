@@ -45,3 +45,16 @@ SH_TEST(bind_migration_quick_turn_becomes_both_shoulders) {
     }
     SH_CHECK(found);
 }
+
+// The weapon and the healing got buttons: a file that never bound them takes those, a chosen button stays.
+SH_TEST(bind_migration_cycle_and_heal_leave_unbound) {
+    int seen = 0;
+    for (const sh::config::BindMigration& m : sh::config::kBindMigrations) {
+        if (m.key != "pad_cycle_weapons" && m.key != "pad_quick_heal") continue;
+        ++seen;
+        SH_CHECK(sh::config::bind_migrates(m, 13, "NONE"));
+        SH_CHECK(!sh::config::bind_migrates(m, 13, "guide"));
+        SH_CHECK(!sh::config::bind_migrates(m, 14, "NONE"));  // unbound by the player since
+    }
+    SH_CHECK(seen == 4);
+}

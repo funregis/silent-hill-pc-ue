@@ -29,7 +29,8 @@ SH_TEST(command_line_defaults_and_values) {
     SH_CHECK(!none.reimport && !none.quit_after_import && !none.dialogs_to_console && !none.skip_to_game);
     SH_CHECK(!none.setup && !none.setup_script);
     SH_CHECK(parse({"--setup-script", "s.txt"}).setup_script == "s.txt");
-    SH_CHECK(!none.command_inbox);
+    SH_CHECK(!none.command_inbox && !none.split_partner);
+    SH_CHECK(parse({"--split-partner", "1,A,0,0,2,2,0"}).split_partner == "1,A,0,0,2,2,0");
     SH_CHECK(parse({"--command-inbox", "/sdcard/x/debug"}).command_inbox == "/sdcard/x/debug");
 
     const CommandLine all =
@@ -74,7 +75,7 @@ SH_TEST(command_line_actions) {
     const std::string usage = sh::app::usage_text();
     for (const char* option : {"--data-dir", "--image", "--reimport", "--quit-after-import", "--skip-title",
                                "--renderer", "--console-script", "--dialogs-to-console", "--install-desktop",
-                               "--uninstall-desktop", "--version", "--help", "--command-inbox"}) {
+                               "--uninstall-desktop", "--version", "--help", "--command-inbox", "--split-partner"}) {
         SH_CHECK(usage.find(option) != std::string::npos);
     }
 }

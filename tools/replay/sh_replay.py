@@ -32,7 +32,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 ROUTES_DIR = os.path.join(ROOT, 'tests', 'replay', 'routes')
 REFERENCE_DIR = os.path.join(ROOT, 'tests', 'replay', 'reference')
 BASE_CONFIG = os.path.join(ROOT, 'assets', 'config.cfg')
-EXE_NAME = 'SilentHillPC.exe' if os.name == 'nt' else 'SilentHillPC'
+EXE_NAME = 'SilentHillPC-ue.exe' if os.name == 'nt' else 'SilentHillPC-ue'
 DISPLAYS = range(240, 250)
 DEFAULT_RESOLUTION = '1920x1080'
 VIDEO_MODES = ('auto', 'offscreen', 'xvfb')
@@ -55,6 +55,8 @@ PINNED_CONFIG = [
     ('control_style', 'classic'), ('movement_original', '1'),
     ('spu_renderer', 'authentic'), ('language', 'auto'),
     ('skip_intros', '0'), ('map', 'map0_s00'),
+    # The references record the original monsters.
+    ('smart_enemies', '0'),
     # The quick setup waits for a player; a replay is answered by its route alone.
     ('quick_setup', '0'),
     # No mods: the run directory gets no mods/ (prepare_run_dir links only maps/, assets/, licenses/), and an
@@ -861,7 +863,7 @@ def main():
     sub = p.add_subparsers(dest='command', required=True)
 
     def common(sp):
-        sp.add_argument('--build', required=True, help='build directory with SilentHillPC and maps/')
+        sp.add_argument('--build', required=True, help='build directory with SilentHillPC-ue and maps/')
         sp.add_argument('--work-dir', help='keep run directories, dumps and logs here')
         sp.add_argument('--video', choices=VIDEO_MODES, default=None,
                         help='offscreen: SDL offscreen driver on the real GPU; xvfb: a private Xvfb (llvmpipe); '

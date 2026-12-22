@@ -34,8 +34,8 @@
 #include "engine/app/first_run/first_run.h"
 #include "engine/app/quick_setup/hardware_probe.h"
 #include "engine/app/quick_setup/quick_setup.h"
-#include "engine/app/texture_upscale_run.h"
 #include "engine/app/game_data_dir.h"
+#include "engine/app/partner_process.h"
 #include "engine/app/loader/game_files.h"
 #include "engine/app/map_info_tables.h"
 #include "engine/app/mod_import_picker.h"
@@ -57,15 +57,18 @@
 #include "engine/ids/game_numbers.h"
 #include "engine/loader/map_list.h"
 #include "engine/log/sh_log.h"
+#include "engine/script/mod_settings.h"
 #include "engine/manifest/map_manifest.h"
 #include "engine/memory/work_buffers.h"
 #include "engine/mods/data_merge.h"
 #include "engine/mods/mods_admin.h"
 #include "engine/mods/registry.h"
+#include "features/coop/coop_split.h"
 #include "formats/common/json.h"
 #include "engine/platform/disc.h"
 #include "engine/platform/host_api.h"
 #include "engine/platform/window.h"
+#include "platform/process_stats.h"
 #include "engine/runtime/game_hooks.h"
 #include "engine/script/sh_script.h"
 #include "engine/timing/vblank.h"
@@ -86,6 +89,7 @@
 #include "render/post/hdr.h"
 #include "render/post/temporal.h"
 #include "render/rhi/shader_overrides.h"
+#include "render/scene/scene.h"
 #include "render/settings/render_preset.h"
 #include "ui/screens/title_style.h"
 
@@ -411,6 +415,7 @@ void start_scripts(const char* gamedata) {
         mod_config = "mods_config.cfg";
     }
     ShScript_SetModConfigPath(mod_config.c_str());
+    if (sh::config::file_kept_unchanged()) sh::script::mod_settings().keep_file_unchanged();
     ShScript_InstallGameApi();
     ShScript_Boot(gamedata, mods_dir());
     sh::hooks::game_boot();
@@ -549,12 +554,21 @@ void apply_settings_before_window() {
     graphics.surface_relief = sh::config::settings().surfaceRelief;
     graphics.ground_relief = sh::config::settings().groundRelief;
     graphics.extra_lights = sh::config::settings().extraLights;
+    sh::scene::set_texture_cache(static_cast<std::size_t>(std::max(0, sh::config::settings().textureCacheMb)) << 20,
+                                 static_cast<std::uint32_t>(std::max(2, sh::config::settings().textureCacheMaps)));
+    sh::scene::set_texture_blocks(sh::config::settings().textureCompression != 0);
+    // The rest of a map's textures ahead of their use: within that cache and a quarter of the machine's memory, since
+    // the decoded pictures stay in it too.
+    if (sh::config::settings().textureWarmup != 0)
+        sh::scene::set_texture_warmup(static_cast<std::size_t>(std::max(0, SDL_GetSystemRAM())) / 4 << 20);
     SH_LOG_INFO(RENDER, "renderer: %s", sh::config::settings().renderer);
     // The props left in the world pass test against the scene's own depth.
     sh::render::precise().world_far_bias = 0;
 
     // The window is confined from the moment it is created.
     sh::platform::set_mouse_confinement(sh::config::settings().confineCursor != 0);
+    if (sh::platform::set_process_priority(sh::config::settings().processPriority))
+        SH_LOG_INFO(RENDER, "process priority: %d", sh::config::settings().processPriority);
     sh::gpu::page_hooks().glyph_test = unfiltered_prim;
 
     // Decides whether the window itself may be multisampled: the native-size picture is scaled onto it.
@@ -656,7 +670,7 @@ void apply_input_settings() {
     // config.cfg, for a player who sets control_style by hand.
     sh::input::camera_styles().init();
     // On Windows the terminal the game may have opened took the focus before the window existed.
-    if (g_window != nullptr) {
+    if (g_window != nullptr && !sh::platform::window_never_focused()) {
         SDL_RaiseWindow(g_window);
     }
     // The d-pad's part in movement is decided every frame by the state of play, so it still drives the menus.
@@ -923,6 +937,11 @@ int main(int argc, char* argv[]) {
     phone_screen_before_config();
     sh::config::load(config.c_str());
     phone_settings_after_config();
+    if (args.split_partner && !sh::features::coop::split_start_second(*args.split_partner)) {
+        std::fprintf(stderr, "--split-partner %s: not what a split screen's first game passes\n",
+                     args.split_partner->c_str());
+        return 2;
+    }
     if (const std::optional<int> exit_code = quick_setup(args, config)) {
         return *exit_code;
     }
@@ -960,13 +979,13 @@ int main(int argc, char* argv[]) {
         return *exit_code;
     }
     sh::app::set_game_data_dir(gamedata_dir);
+    if (args.data_dir) sh::app::set_partner_data_dir(gamedata_dir);
     const char* const gamedata = ShGameData_Path();
     ShVfs_InitGame(gamedata, PcPaths_ExeDir(), config.c_str());
     if (args.list_mods) {
         print_mods(editor.map);
         return 0;
     }
-    sh::app::apply_texture_upscale(sh::config::settings().textureUpscale);
 
     connect_shader_overrides();
     load_names_and_items(gamedata);

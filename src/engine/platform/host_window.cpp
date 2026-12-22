@@ -8,7 +8,18 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <optional>
 #include <string>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 #define SDL_MAIN_HANDLED // main() is the game's own; only SDL_SetMainReady is wanted
 #include <SDL3/SDL_main.h>
@@ -34,6 +45,10 @@ namespace {
 // it walk onto the next screen and a click there tab the game out. Mouse grab only: the keyboard grab would
 // swallow Alt+Tab. SDL clips only while focused, so alt-tabbing releases it.
 bool g_confineCursor = true;
+
+// The part of the display the window keeps to (set_window_area).
+std::optional<WindowArea> g_area;
+bool g_neverFocused = false;
 
 std::atomic<bool> g_normalExit{false};
 
@@ -174,10 +189,116 @@ static void set_render_size(int width, int height, WindowMode mode)
     sh::render::graphics().fullscreen_mode = static_cast<int>(mode);
 }
 
+WindowArea display_area()
+{
+    SDL_DisplayID display = g_window ? SDL_GetDisplayForWindow(g_window) : 0;
+    if (display == 0)
+        display = SDL_GetPrimaryDisplay();
+    SDL_Rect r{};
+    if (!SDL_GetDisplayBounds(display, &r))
+        return {};
+    return {r.x, r.y, r.w, r.h};
+}
+
+void set_window_area(const WindowArea& area)
+{
+    if (!g_window || area.w <= 0 || area.h <= 0)
+        return;
+    g_area = area;
+    SDL_SetWindowFullscreen(g_window, false);
+    SDL_SyncWindow(g_window);
+    SDL_RestoreWindow(g_window);
+    SDL_SetWindowBordered(g_window, false);
+    SDL_SetWindowPosition(g_window, area.x, area.y);
+    SDL_SetWindowSize(g_window, area.w, area.h);
+    SDL_SyncWindow(g_window);
+    set_render_size(area.w, area.h, WindowMode::Windowed);
+    sh::gpu::window_changed();
+    update_mouse_confinement();
+}
+
+void clear_window_area()
+{
+    if (!g_area)
+        return;
+    g_area.reset();
+    if (!g_window)
+        return;
+    set_window_on_top(false);
+    SDL_SetWindowBordered(g_window, true);
+    SDL_SyncWindow(g_window);
+}
+
+bool window_area_set()
+{
+    return g_area.has_value();
+}
+
+void start_in_window_area(const WindowArea& area)
+{
+    g_area = area;
+    g_neverFocused = true;
+}
+
+bool window_never_focused()
+{
+    return g_neverFocused;
+}
+
+void set_window_on_top(bool on)
+{
+    if (!g_window || ((SDL_GetWindowFlags(g_window) & SDL_WINDOW_ALWAYS_ON_TOP) != 0) == on)
+        return;
+    // The device host keeps every window below a debugger's; two halves of a screen do not hide the task bar as one
+    // fullscreen window does, so they have to be allowed on top of it.
+    SDL_SetHint(SDL_HINT_WINDOW_ALLOW_TOPMOST, on ? "1" : "0");
+    SDL_SetWindowAlwaysOnTop(g_window, on);
+}
+
+bool window_focused()
+{
+    return g_window && (SDL_GetWindowFlags(g_window) & SDL_WINDOW_INPUT_FOCUS) != 0;
+}
+
+std::uint64_t system_window()
+{
+#ifdef _WIN32
+    if (g_window)
+        return reinterpret_cast<std::uint64_t>(
+            SDL_GetPointerProperty(SDL_GetWindowProperties(g_window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
+#endif
+    return 0;
+}
+
+bool system_window_exists(std::uint64_t window)
+{
+#ifdef _WIN32
+    return window == 0 || IsWindow(reinterpret_cast<HWND>(window)) != 0;
+#else
+    (void)window;
+    return true;
+#endif
+}
+
+bool system_window_in_front(std::uint64_t window)
+{
+#ifdef _WIN32
+    return window == 0 || GetForegroundWindow() == reinterpret_cast<HWND>(window);
+#else
+    (void)window;
+    return true;
+#endif
+}
+
 void apply_window_mode(int width, int height, WindowMode mode)
 {
     if (!g_window)
         return;
+    if (g_area)
+    {
+        set_window_area(WindowArea(*g_area));
+        return;
+    }
 
     // Leave fullscreen first: SDL will not switch directly between exclusive and desktop
     // fullscreen, nor re-apply a mode while fullscreen, so a bare SetWindowFullscreen no-ops.
@@ -235,7 +356,20 @@ void start(const char* title, int width, int height, WindowMode mode)
         return;
     }
 
+    if (g_area)
+    {
+        width = g_area->w;
+        height = g_area->h;
+        mode = WindowMode::Windowed;
+        // Shown and raised without taking the focus from the game that started this one.
+        SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
+        SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_RAISED, "0");
+    }
+
     sh::gpu::DriverParams params;
+    if (g_area)
+        params.window_flags = SDL_WINDOW_BORDERLESS | SDL_WINDOW_NOT_FOCUSABLE;
+    params.raise = !g_neverFocused;
     params.window_name = window_title.c_str();
     params.width = width;
     params.height = height;
@@ -271,6 +405,8 @@ void start(const char* title, int width, int height, WindowMode mode)
     // What the device granted (MSAA dropped when the window format could not carry it).
     sh::render::graphics().msaa_samples = sh::gpu::renderer()->host().msaa_samples();
     set_render_size(width, height, mode);
+    if (g_area)
+        set_window_area(WindowArea(*g_area));
 
     update_mouse_confinement();
 

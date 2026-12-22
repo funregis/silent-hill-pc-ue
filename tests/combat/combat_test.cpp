@@ -40,6 +40,10 @@ public:
     bool no_target_cheat() const override { return false; }
     bool monster_copy(int slot) const override { return slot == copy_slot; }
     int copy_slot = -1;
+    bool player_evades() const override { return evades; }
+    bool evades = false;
+    int extra_push_percent(const sh::items::WeaponAttack&) const override { return extra_push; }
+    int extra_push = 0;
     bool alternate_camera() const override { return false; }
     bool bullet_fat_hitbox() const override { return false; }
     bool melee_once_per_swing() const override { return false; }
@@ -209,6 +213,46 @@ SH_TEST(combat_player_swing_hits_npc_in_front) {
     v.ticked[0] = false;
     settle_attack(v, kPlayerSlot);
     SH_CHECK(v.attacks[0].phase == attack_phase::kIdle && v.attacks[0].hit_mask == 0);
+}
+
+// hit_feel: a blow of the player's shoves by its percentage more; its damage stays.
+SH_TEST(combat_player_blow_pushes_harder) {
+    std::int32_t length[2] = {}, damage[2] = {};
+    for (const int k : {0, 1}) {
+        FakeView v;
+        v.chars[0] = body(0, 0, 1);
+        v.chars[1] = body(0, 2048, 4);
+        v.row.hit_type = sh::items::WeaponAttack::kHitHeavySweep;
+        v.row.reach_q12 = 4096;
+        v.row.power = 10;
+        v.row.knockback_q12 = 1000;
+        v.row.keyframe_length = 5;
+        v.clocks[0] = SwingClock{3, 2 * 4096};
+        v.extra_push = k * 50;
+        request_attack(v, 1, 1, kPlayerSlot, Vec3{0, -4096, 0}, 1, 0, 1024);
+        length[k] = std::abs(v.push[1].x) + std::abs(v.push[1].y) + std::abs(v.push[1].z);
+        damage[k] = v.damage[1];
+    }
+    SH_CHECK(length[0] > 0 && std::abs(length[1] - length[0] * 3 / 2) <= 4);
+    SH_CHECK(damage[0] == damage[1]);
+}
+
+// dodge: nothing reaches a player who evades, and the same swing still can once he does not.
+SH_TEST(combat_evading_player_is_not_struck) {
+    FakeView v;
+    v.chars[0] = body(0, 0, 1);
+    v.chars[1] = body(0, 2048, 4);
+    v.row.hit_type = sh::items::WeaponAttack::kHitHeavySweep;
+    v.row.reach_q12 = 4096;
+    v.row.power = 10;
+    v.row.keyframe_length = 5;
+    v.clocks[1] = SwingClock{3, 2 * 4096};
+    v.evades = true;
+    SH_CHECK(request_attack(v, 1, 1, 1, Vec3{0, -4096, 2048}, kPlayerSlot, 2048, 1024) == -1);
+    SH_CHECK(v.damage[0] == 0 && v.received[0] == -1 && v.attacks[1].hit_mask == 0);
+    v.evades = false;
+    SH_CHECK(request_attack(v, 1, 1, 1, Vec3{0, -4096, 2048}, kPlayerSlot, 2048, 1024) == 0);
+    SH_CHECK(v.damage[0] != 0);
 }
 
 // In a multiplayer game a monster another game runs strikes nobody here: its blow lands on its owner's player there.

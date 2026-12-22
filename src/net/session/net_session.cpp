@@ -250,8 +250,9 @@ private:
 
 }  // namespace
 
-std::unique_ptr<RouteSource> direct_route_source(std::uint16_t port, std::uint16_t* bound_port) {
-    std::unique_ptr<SignalServer> server = SignalServer::listen(port);
+std::unique_ptr<RouteSource> direct_route_source(std::uint16_t port, std::uint16_t* bound_port,
+                                                 const std::string& bind_address) {
+    std::unique_ptr<SignalServer> server = SignalServer::listen(port, bind_address);
     if (!server) return nullptr;
     if (bound_port != nullptr) *bound_port = server->port();
     return std::make_unique<ServerSource>(std::move(server));

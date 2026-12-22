@@ -143,15 +143,23 @@ void QuickActions::quick_weapons(const QuickActionPresses& presses, QuickActions
 }
 
 void QuickActions::quick_heal(QuickActionsHost& host) {
-    std::int32_t health = host.health();
-    const int hp = health >> 12;
+    const int hp = host.health() >> 12;
     const QuickActionsData& data = host.quick_data();
     // gamedata/config/quick_actions.json "quick_heal": only the items its tiers name may ever be spent here.
     const std::string pick = quick_heal_pick(data, hp, [&](std::string_view item) {
         return item_amount(host, host.item_number(item)) > 0;
     });
     const int chosen = pick.empty() ? -1 : host.item_number(pick);
-    if (chosen < 0) {
+    if (chosen >= 0) {
+        heal_with(chosen, host);
+    }
+}
+
+void QuickActions::heal_with(int chosen, QuickActionsHost& host) {
+    std::int32_t health = host.health();
+    const int hp = health >> 12;
+    const QuickActionsData& data = host.quick_data();
+    if (hp <= 0 || hp >= data.full_health || !host.action_safe() || item_amount(host, chosen) <= 0) {
         return;
     }
 
@@ -191,17 +199,17 @@ void QuickActions::quick_heal(QuickActionsHost& host) {
     host.set_health(health < 0 ? 0 : (health > max ? max : health));
     host.heal_feedback();
 
-    // Quick heal picks the item for the player, with the inventory closed: say what was spent and what is left.
-    std::string name = pick;
-    std::string counts;
+    // With the inventory closed: say what was spent and what is left.
+    std::string name, counts, used;
     for (const QuickActionsData::Report& r : data.heal_report) {
-        if (r.item == pick) {
+        const int item = host.item_number(r.item);
+        if (item == chosen) {
             name = r.name;
+            used = r.item;
         }
-        counts += (counts.empty() ? "" : ", ") + r.count_label + " " +
-                  std::to_string(item_amount(host, host.item_number(r.item)));
+        counts += (counts.empty() ? "" : ", ") + r.count_label + " " + std::to_string(item_amount(host, item));
     }
-    host.toast("Used " + name + "  -  " + counts);
+    host.toast(host.heal_line(used, item_amount(host, chosen), "Used " + name + "  -  " + counts));
 }
 
 void QuickActions::frame(const QuickActionPresses& presses, QuickActionsHost& host) {

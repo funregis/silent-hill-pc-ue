@@ -381,7 +381,7 @@ extern "C" void Gfx_2dEffectsDraw(void) {
         show_beam({air.light_position.x, air.light_position.y, air.light_position.z},
                   {g_flashlightShadowsWorld.x, g_flashlightShadowsWorld.y, g_flashlightShadowsWorld.z},
                   {air.light_direction.x, air.light_direction.y, air.light_direction.z},
-                  sg::transform_of(air.light_color).rot, static_cast<float>(env.flashlight_intensity) / 4096.0f);
+                  sg::transform_of(air.light_color).rot, static_cast<float>(sh::effects::flashlight_output(env)) / 4096.0f);
     } else {
         sh::render::flashlight().active = 0;
     }

@@ -12,11 +12,15 @@
 
 #include <string>
 
+#include "engine/inventory/inventory_menu.h"
+
 namespace sh::hooks {
 
 void install_game_script_hosts();
 void game_boot();                 // the boot scripts registered their handlers
 // -1 easy, 0 normal, 1 hard; `story`: the story of the new game (a mod's, mod.json "stories"), empty for the game's.
+// The row picked in the New Game list (difficulties.json "label"), for the game.new_game event that follows.
+void set_new_game_choice(const std::string& label);
 void game_new(int difficulty, const std::string& story = {});
 // The start of a mod's story chosen on the new game's story choice: `event` (the story's "start", by default
 // "story.start") with the story's id. False when a handler cancelled it.
@@ -33,7 +37,7 @@ void game_cutscene_start(const char* game_path);
 bool game_item_pickup(int item, int count, int flag);
 int game_item_pickup_count(int item, int flag, int count);
 void game_item_picked(int item, int count, int flag);
-bool game_item_use(int item);  // false: cancelled
+sh::inventory::ItemUse game_item_use(int item);
 // item.given: a story event, the console or a script adds an item to the inventory without a pickup (source "event",
 // "console", "script"). The count to add (a handler may change it), -1 when cancelled.
 int game_item_given(int item, int count, const char* source);

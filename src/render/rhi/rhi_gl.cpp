@@ -201,6 +201,8 @@ TexFormatGl glFormat(TextureFormat f) {
             return {GL_DEPTH24_STENCIL8, GL_DEPTH_STENCIL, GL_UNSIGNED_INT_24_8, 4};
         case TextureFormat::RGBA16F:
             break;  // refused by createTexture (Caps::floatTargets)
+        case TextureFormat::BC7:
+            break;  // the same (Caps::blockTextures)
     }
     return {GL_RGBA8, GL_RGBA, GL_UNSIGNED_BYTE, 4};
 }
@@ -572,6 +574,7 @@ static std::uint64_t textureBytes(const TextureDesc& desc) {
 Result<TextureH> GlDevice::createTexture(const TextureDesc& desc) {
     if (desc.width == 0 || desc.height == 0) return Result<TextureH>::fail("gl: empty texture");
     if (desc.format == TextureFormat::RGBA16F) return Result<TextureH>::fail("gl: no float targets");
+    if (desc.format == TextureFormat::BC7) return Result<TextureH>::fail("gl: no BC7 textures");
     if (caps_.maxTextureSize != 0 && (desc.width > caps_.maxTextureSize || desc.height > caps_.maxTextureSize))
         return Result<TextureH>::fail("gl: " + std::to_string(desc.width) + "x" + std::to_string(desc.height) +
                                       " is over the device's " + std::to_string(caps_.maxTextureSize) + " texture limit");

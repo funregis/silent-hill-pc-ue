@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cstring>
 #include <fstream>
+#include <random>
+#include <string>
 #include <system_error>
 #include <unordered_set>
 
@@ -254,7 +256,8 @@ bool write_file_atomic(const std::filesystem::path& file, std::span<const std::u
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);
     std::filesystem::path temp = file;
-    temp += ".tmp";
+    // A name of its own: the two games of a split screen end, and store, at the same moment.
+    temp += "." + std::to_string(std::random_device{}()) + ".tmp";
     {
         std::ofstream out(temp, std::ios::binary | std::ios::trunc);
         if (!out) return false;

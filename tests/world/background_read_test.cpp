@@ -10,12 +10,14 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <thread>
 #include <vector>
 
 #ifndef SH_PROJECT_ROOT
@@ -102,6 +104,33 @@ SH_TEST(read_whole_file_reads_every_byte) {
              std::equal(bytes->begin(), bytes->end(), text.begin(),
                         [](std::uint8_t a, char b) { return a == static_cast<std::uint8_t>(b); }));
     SH_CHECK(!sh::read_whole_file((scratch.root / "none").string()));
+}
+
+// What waits behind other work goes first once it is hurried, and is still done once.
+SH_TEST(background_task_hurried_runs_before_the_queue) {
+    std::atomic<bool> open{false};
+    std::vector<std::shared_ptr<sh::BackgroundTask<int>>> holding, queued;
+    for (unsigned i = 0; i < sh::background_threads(); ++i) {
+        holding.push_back(sh::BackgroundTask<int>::start([&open]() -> std::optional<int> {
+            while (!open) std::this_thread::yield();
+            return 0;
+        }));
+    }
+    std::atomic<int> order{0};
+    for (int i = 0; i < 64; ++i) {
+        queued.push_back(sh::BackgroundTask<int>::start([&order]() -> std::optional<int> {
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            return ++order;
+        }));
+    }
+    const auto last = sh::BackgroundTask<int>::start([&order]() -> std::optional<int> { return ++order; });
+    sh::BackgroundTask<int>::hurry(last);
+    open = true;
+    while (!last->ready()) std::this_thread::yield();
+    SH_CHECK(last->take().value_or(99) <= 32);
+    for (const auto& task : queued) SH_CHECK(task->take().has_value());
+    for (const auto& task : holding) SH_CHECK(task->take().has_value());
+    SH_CHECK(order.load() == 65);
 }
 
 SH_TEST(background_task_hands_out_its_result_once) {

@@ -1,5 +1,4 @@
 #include "engine/assets/skin_model.h"
-#include "engine/assets/texture_upscale.h"
 #include "formats/png/palette_variant.h"
 
 #include "formats/common/json.h"
@@ -7,6 +6,7 @@
 #include "formats/png/stb_png.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
@@ -16,6 +16,7 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <thread>
 
 namespace sh::assets {
 namespace {
@@ -104,14 +105,10 @@ bool decode_rgba(const std::vector<std::uint8_t>& bytes, SkinTexture& out) {
 }
 
 // The picture of a texture file: a palette variant is not a file but the base PNG with a CLUT row of the .tim.json
-// (palette_variant.h); the upscaled picture when texture_upscale has one.
+// (palette_variant.h).
 std::optional<std::vector<std::uint8_t>> texture_bytes(const fs::path& file) {
-    auto bytes = sh::png::read_texture_or_variant(file.generic_string(),
-                                                  [](const std::string& p) { return read_file(fs::path(p)); });
-    if (bytes) {
-        if (auto upscaled = sh::upscale::find(file.generic_string(), *bytes)) bytes = std::move(upscaled);
-    }
-    return bytes;
+    return sh::png::read_texture_or_variant(file.generic_string(),
+                                            [](const std::string& p) { return read_file(fs::path(p)); });
 }
 
 // Column-major 4x4 times a point / a direction.
@@ -190,33 +187,37 @@ void SkinModel::pose(const std::vector<BoneTransform>& bones, const std::vector<
 
 void SkinModel::pose(const BoneTransform* bones, std::size_t bone_count, const std::uint8_t* have, float* xyz,
                      std::uint8_t* ok) const {
-    for (std::size_t v = 0; v < vertices.size(); ++v) {
-        const SkinVertex& sv = vertices[v];
-        double p[3] = {0, 0, 0};
-        double ws = 0;
-        for (int q = 0; q < sv.count; ++q) {
-            const SkinInfluence& in = sv.influence[static_cast<std::size_t>(q)];
-            const auto b = static_cast<std::size_t>(in.bone);
-            if (b >= bone_count || !have[b]) {
-                continue;
-            }
-            const BoneTransform& t = bones[b];
-            for (int r = 0; r < 3; ++r) {
-                const auto r3 = static_cast<std::size_t>(r * 3);
-                p[r] += in.weight * (static_cast<double>(t.m[r3]) * in.local[0] + static_cast<double>(t.m[r3 + 1]) * in.local[1] +
-                                     static_cast<double>(t.m[r3 + 2]) * in.local[2] + t.t[static_cast<std::size_t>(r)]);
-            }
-            ws += in.weight;
-        }
-        ok[v] = 0;
-        if (ws < 1e-4) {
+    for (std::size_t v = 0; v < vertices.size(); ++v) pose_vertex(v, bones, bone_count, have, xyz, ok);
+}
+
+void SkinModel::pose_vertex(std::size_t v, const BoneTransform* bones, std::size_t bone_count,
+                            const std::uint8_t* have, float* xyz, std::uint8_t* ok) const {
+    const SkinVertex& sv = vertices[v];
+    double p[3] = {0, 0, 0};
+    double ws = 0;
+    for (int q = 0; q < sv.count; ++q) {
+        const SkinInfluence& in = sv.influence[static_cast<std::size_t>(q)];
+        const auto b = static_cast<std::size_t>(in.bone);
+        if (b >= bone_count || !have[b]) {
             continue;
         }
+        const BoneTransform& t = bones[b];
         for (int r = 0; r < 3; ++r) {
-            xyz[v * 3 + static_cast<std::size_t>(r)] = static_cast<float>(p[r] / ws);
+            const auto r3 = static_cast<std::size_t>(r * 3);
+            p[r] += in.weight * (static_cast<double>(t.m[r3]) * in.local[0] +
+                                 static_cast<double>(t.m[r3 + 1]) * in.local[1] +
+                                 static_cast<double>(t.m[r3 + 2]) * in.local[2] + t.t[static_cast<std::size_t>(r)]);
         }
-        ok[v] = 1;
+        ws += in.weight;
     }
+    ok[v] = 0;
+    if (ws < 1e-4) {
+        return;
+    }
+    for (int r = 0; r < 3; ++r) {
+        xyz[v * 3 + static_cast<std::size_t>(r)] = static_cast<float>(p[r] / ws);
+    }
+    ok[v] = 1;
 }
 
 void SkinModel::joint_shifts(const BoneRest* rest, int count, double unit,
@@ -464,6 +465,30 @@ bool read_skin_derive(const fs::path& manifest, SkinDerive& out, std::string& er
             out.edits.push_back(std::move(edit));
         }
     }
+    if (const sh::json::Value* recolor = derive->find("recolor"); recolor != nullptr) {
+        error = "\"derive\" \"recolor\" is a list of {\"rect\": [left, top, right, bottom], \"color\": [r, g, b]}";
+        if (!recolor->is_array()) return false;
+        const auto numbers = [](const sh::json::Value* list, auto& to) {
+            if (list == nullptr || !list->is_array() || list->array().size() != to.size()) return false;
+            for (std::size_t i = 0; i < to.size(); ++i) {
+                if (!list->array()[i].is_number()) return false;
+                to[i] = static_cast<float>(list->array()[i].number());
+            }
+            return true;
+        };
+        for (const sh::json::Value& r : recolor->array()) {
+            SkinRecolor area;
+            if (!r.is_object() || !numbers(r.find("rect"), area.rect) || !numbers(r.find("color"), area.color)) {
+                return false;
+            }
+            if (const sh::json::Value* gain = r.find("gain"); gain != nullptr) {
+                if (!gain->is_number() || gain->number() < 0) return false;
+                area.gain = static_cast<float>(gain->number());
+            }
+            out.recolor.push_back(area);
+        }
+        error.clear();
+    }
     return true;
 }
 
@@ -532,7 +557,33 @@ Result<SkinModel> load_skin_model(const fs::path& file, const TextureResolver& r
             model.has_rest[b] = 1;
         }
     }
-    // Textures: one per distinct image, decoded once.
+    // Textures: one per distinct image, decoded once, side by side: a character's five large pictures one after another
+    // took close to two seconds.
+    std::map<std::string, SkinTexture> decoded;
+    for (const sh::gltf::SkinMaterialData& m : g.materials) {
+        if (m.image_uri.empty()) continue;
+        const fs::path resolved = (file.parent_path() / fs::path(m.image_uri)).lexically_normal();
+        const fs::path chosen = resolve ? resolve(resolved) : resolved;
+        decoded[chosen.generic_string()].file = chosen;
+    }
+    {
+        std::vector<SkinTexture*> jobs;
+        for (auto& [key, tex] : decoded) jobs.push_back(&tex);
+        std::atomic<std::size_t> next{0};
+        const auto work = [&] {
+            for (std::size_t i; (i = next.fetch_add(1)) < jobs.size();) {
+                const auto bytes = texture_bytes(jobs[i]->file);
+                if (!bytes || !decode_rgba(*bytes, *jobs[i])) jobs[i]->rgba.clear();
+                if (derive != nullptr) jobs[i]->recolor = derive->recolor;
+                recolor_rgba(jobs[i]->rgba, jobs[i]->width, jobs[i]->height, jobs[i]->recolor);
+            }
+        };
+        const std::size_t threads = std::min<std::size_t>({jobs.size(), std::max(1u, std::thread::hardware_concurrency()), 6});
+        std::vector<std::thread> pool;
+        for (std::size_t t = 1; t < threads; ++t) pool.emplace_back(work);
+        work();
+        for (std::thread& t : pool) t.join();
+    }
     std::map<std::string, int> texture_of;
     for (const sh::gltf::SkinMaterialData& m : g.materials) {
         SkinMaterial out;
@@ -554,10 +605,8 @@ Result<SkinModel> load_skin_model(const fs::path& file, const TextureResolver& r
             if (auto it = texture_of.find(key); it != texture_of.end()) {
                 out.texture = it->second;
             } else {
-                SkinTexture tex;
-                tex.file = chosen;
-                const auto bytes = texture_bytes(chosen);
-                if (bytes && decode_rgba(*bytes, tex)) {
+                SkinTexture tex = std::move(decoded[key]);
+                if (!tex.rgba.empty()) {
                     out.texture = static_cast<int>(model.textures.size());
                     model.textures.push_back(std::move(tex));
                 } else {
@@ -568,6 +617,8 @@ Result<SkinModel> load_skin_model(const fs::path& file, const TextureResolver& r
         } else if (!m.image_bytes.empty()) {
             SkinTexture tex;
             if (decode_rgba(m.image_bytes, tex)) {
+                if (derive != nullptr) tex.recolor = derive->recolor;
+                recolor_rgba(tex.rgba, tex.width, tex.height, tex.recolor);
                 out.texture = static_cast<int>(model.textures.size());
                 model.textures.push_back(std::move(tex));
             } else {
@@ -684,6 +735,55 @@ Result<SkinModel> load_skin_model(const fs::path& file, const TextureResolver& r
     return Out::ok(std::move(model));
 }
 
+std::vector<fs::path> skin_picture_files(const fs::path& file) {
+    // The glb's header and its first chunk, the JSON (glTF 2.0, "Binary glTF layout").
+    std::ifstream in(file, std::ios::binary);
+    std::uint8_t head[20];
+    if (!in.read(reinterpret_cast<char*>(head), sizeof head)) return {};
+    const auto le32 = [&head](int at) {
+        return static_cast<std::uint32_t>(head[at]) | static_cast<std::uint32_t>(head[at + 1]) << 8 |
+               static_cast<std::uint32_t>(head[at + 2]) << 16 | static_cast<std::uint32_t>(head[at + 3]) << 24;
+    };
+    constexpr std::uint32_t kGlb = 0x46546C67, kJson = 0x4E4F534A, kMostJson = 64u << 20;
+    if (le32(0) != kGlb || le32(16) != kJson || le32(12) > kMostJson) return {};
+    std::string text(le32(12), '\0');
+    if (!in.read(text.data(), static_cast<std::streamsize>(text.size()))) return {};
+    const auto doc = sh::json::parse(text);
+    if (!doc || !doc.value().is_object()) return {};
+    const sh::json::Value* images = doc.value().find("images");
+    std::vector<fs::path> out;
+    if (images == nullptr || !images->is_array()) return out;
+    for (const sh::json::Value& image : images->array()) {
+        const sh::json::Value* uri = image.is_object() ? image.find("uri") : nullptr;
+        if (uri != nullptr && uri->is_string())
+            out.push_back((file.parent_path() / fs::path(uri->string())).lexically_normal());
+    }
+    return out;
+}
+
+void recolor_rgba(std::vector<std::uint8_t>& rgba, int width, int height, const std::vector<SkinRecolor>& recolor) {
+    if (width <= 0 || height <= 0 ||
+        rgba.size() < static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4) {
+        return;
+    }
+    const auto edge = [](float fraction, int size) {
+        return static_cast<int>(std::lround(std::clamp(fraction, 0.0f, 1.0f) * static_cast<float>(size)));
+    };
+    for (const SkinRecolor& area : recolor) {
+        const int left = edge(area.rect[0], width), right = edge(area.rect[2], width);
+        const int top = edge(area.rect[1], height), bottom = edge(area.rect[3], height);
+        for (int y = top; y < bottom; ++y) {
+            std::uint8_t* px = rgba.data() + (static_cast<std::size_t>(y) * width + left) * 4;
+            for (int x = left; x < right; ++x, px += 4) {
+                const float light = (0.299f * px[0] + 0.587f * px[1] + 0.114f * px[2]) / 255.0f * area.gain;
+                for (std::size_t c = 0; c < 3; ++c) {
+                    px[c] = static_cast<std::uint8_t>(std::clamp(light * area.color[c], 0.0f, 255.0f) + 0.5f);
+                }
+            }
+        }
+    }
+}
+
 bool reload_skin_texture(SkinTexture& tex) {
     if (tex.file.empty()) return false;
     const auto bytes = texture_bytes(tex.file);
@@ -692,6 +792,7 @@ bool reload_skin_texture(SkinTexture& tex) {
     tex.width = fresh.width;
     tex.height = fresh.height;
     tex.rgba = std::move(fresh.rgba);
+    recolor_rgba(tex.rgba, tex.width, tex.height, tex.recolor);
     return true;
 }
 

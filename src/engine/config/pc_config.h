@@ -16,7 +16,8 @@ namespace sh::config {
 //   9: fps_cap 30 -> 60                  10: texture_upscale 8 and 16 -> 4
 //   11: msg_voice_tail_ms 1000 -> 500    12: pad_quick_turn leftshoulder -> leftshoulder+rightshoulder (classic)
 //   13: control_style ots -> tps; crosshair, crosshair_fps_aim_only, crosshair_hide_melee 0 -> 1
-inline constexpr int kConfigVersion = 13;
+//   14: pad_cycle_weapons and pad_quick_heal NONE -> d-pad binds
+inline constexpr int kConfigVersion = 14;
 
 // Bytes of one bind slot: a name, or two joined by '+' ("leftshoulder+rightshoulder").
 inline constexpr int kBindSlotLength = 32;
@@ -50,6 +51,8 @@ struct ControlScheme {
     sh::config::BindSlot keyQuickTurn, padQuickTurn;
     sh::config::BindSlot keyRearLook, padRearLook;
     sh::config::BindSlot keyFlashlight, padFlashlight;
+    sh::config::BindSlot keyDodge, padDodge;
+    sh::config::BindSlot keyWeaponWheel, padWeaponWheel;
 };
 
 // Each field is described by its key in config_keys.h. The order of the fields is the layout other code and the
@@ -61,6 +64,7 @@ struct Settings {
     int windowHeight;
     int fullscreen;
     int confineCursor;
+    int processPriority;  // platform/process_stats.h set_process_priority
     int culling;
     int drawDistancePct;
     int preloadChunks;
@@ -76,7 +80,6 @@ struct Settings {
     int legacyDitherFilter;  // dithering and texture_filter as one 8-way value: the options row cycles it
     int dithering;
     int textureFilter;
-    int textureUpscale;  // 0 off, 2, 4, 8, 16: AI upscaled imported textures (tools/sh-upscale)
     int scaling;
     int nativeResolution;
     int widescreenMode;
@@ -103,6 +106,10 @@ struct Settings {
     int surfaceRelief;     // the lights see the relief drawn in the map's pictures (RENDER.md section 10)
     int groundRelief;      // renderer = vulkan: the map's floors tessellated by their pictures (RENDER.md 7.17)
     int extraLights;       // lights.json lamps marked "extra", every renderer (RENDER.md 7.16)
+    int textureCacheMb;    // map textures kept in memory past the last 2 maps, 0 = none (RENDER.md 6.6)
+    int textureCacheMaps;  // a cached texture not drawn in this many maps goes
+    int textureCompression;  // large replacement textures packed into BC7 blocks in video memory
+    int textureWarmup;     // the map's textures decode ahead of their use while the cache has room
     int postProcess;
     int fxaa;
     int wideEdgeFix;
@@ -173,6 +180,8 @@ struct Settings {
     int invertControllerY;
     int tpsCameraCollision;
     int moddingTools;
+    int splitScreen;  // the two halves of a split screen: 0 side by side, 1 one above the other
+    int splitTextureSize;  // the longest side a texture keeps while two games share the video memory, 0 = any
     int showMultiplayer;  // the title shows MULTIPLAYER (Options > Interface)
     int checkUpdates;  // ask GitHub for a newer release when the title first shows (engine/update)
     // Multiplayer (features/coop, docs/coop/): nothing of it runs until a session is hosted or joined.
@@ -276,6 +285,7 @@ struct Settings {
     int forceHoldAim;
     int bulletFatHitbox;
     int forceEnemySpawn;
+    int smartEnemies;  // GAMEPLAY CHANGE: pack awareness and at least 5 live enemies (enemy_pack.h)
     int fixNurseGrabDrain;
     int meleeOncePerSwing;
     int aimResumeAfterInventory;
@@ -303,6 +313,11 @@ struct Settings {
     int padOuterDeadzone;
     float touchLookSensitivity;  // degrees the alternate cameras turn for a drag across the screen's width
     char touchLayout[240];  // input/touch/touch_layout.h; empty = the default places; a 256-byte config line
+    // GAMEPLAY CHANGES (engine/player/modern_play.h, config/modern_play.json).
+    int dodge;
+    int hitFeel;
+    int weaponWheel;
+    int stealth;
 };
 
 // The values in force; constinit from the built-in defaults, then config.cfg (load).
@@ -344,6 +359,11 @@ void log_effective(const char* path);
 const Settings* defaults();
 /* 1 when config.cfg names graphics_preset or a render-quality key differs from the default preset. */
 int graphics_chosen();
+
+// From here on this process writes nothing into config.cfg: a second game started beside the first (the split screen's)
+// shares the file and must not put its own window and sound settings there.
+void keep_file_unchanged();
+bool file_kept_unchanged();
 
 // The writers change the file `load` read and keep every other line as it is. A key with no line gets one
 // at the end; every copy of a key given twice is rewritten, since the last one is the one read.

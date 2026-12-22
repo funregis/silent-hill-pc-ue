@@ -33,6 +33,7 @@
 #include "features/coop/coop_master_refusal.h"
 #include "features/coop/coop_portrait.h"
 #include "features/coop/coop_reconnect.h"
+#include "features/coop/coop_split.h"
 #include "i18n/localization.h"
 #include "net/crypto/room_key.h"
 #include "net/discovery/stun_ping.h"
@@ -267,6 +268,7 @@ void frame() {
     s.title_frame();
     s.seat_frame();
     if (s.busy()) s.frame();
+    s.split_frame();
     portrait_frame();
     voice_idle(now_ms());
 }
@@ -282,6 +284,11 @@ void draw_screens() {
 
 net::IceSettings Session::ice() const {
     net::IceSettings ice;
+    if (split_role() != sh::coop::split::Role::None) {
+        // Both games are on this machine: no address of the network is offered, no server asked.
+        ice.bind_address = "127.0.0.1";
+        return ice;
+    }
     ice.relay_only = sh::config::settings().coopRelayOnly != 0;
     // Tests only: a direct path made impossible (docs/coop/api.md).
     const char* block = SDL_getenv("SH_COOP_TEST_BLOCK_DIRECT");
@@ -307,12 +314,15 @@ net::IceSettings Session::ice() const {
 static net::LocalInfo local_info(const std::string& character) {
     net::LocalInfo info;
     info.game_version = game_version();
-    info.data_hash = base_data_hash();
+    // Both halves of a split screen read the same folders: nothing to compare, and reading every file of large mods
+    // stops each game for many seconds.
+    const bool one_folder = split_role() != sh::coop::split::Role::None;
+    if (!one_folder) info.data_hash = base_data_hash();
     info.player_name = player_name(character);
     info.character = character;
     info.platform = platform_name();
     info.player_id = player_id();
-    info.mods = active_mods();
+    info.mods = one_folder ? listed_mods() : active_mods();
     return info;
 }
 
@@ -713,7 +723,8 @@ Result<void> Session::join_room(const std::string& target, const std::string& se
 Result<void> Session::open_join(std::shared_ptr<net::SignalRoute> route, const std::string& code,
                                 const std::string& lobby_id) {
     if (!route) return Result<void>::fail("no way to the host");
-    character_ = rules().joiner_character;
+    const bool split = split_role() == sh::coop::split::Role::Second;
+    character_ = split ? rules().split_screen_character : rules().joiner_character;
     name_ = player_name(character_);
     shown_name_.clear();
     code_ = code;
@@ -745,6 +756,7 @@ void Session::clear_game() {
     scene_.reset();
     held_flags_.clear();
     ended_scene_.reset();
+    waiting_events_.clear();
     skip_in_.reset();
     skip_taken_step_ = -1;
     page_in_.reset();
@@ -1530,6 +1542,7 @@ void Session::host_wait_frame(std::uint64_t now) {
 
 void Session::keep_seat(std::uint64_t now) {
     constexpr std::uint64_t kSeatEveryMs = 5000;
+    if (split_role() != sh::coop::split::Role::None) return;
     if (hosting_ || !net_ || (phase_ != Phase::Lobby && phase_ != Phase::Playing) || host_lost_ms_ != 0) return;
     if (seat_written_ms_ != 0 && now - seat_written_ms_ < kSeatEveryMs) return;
     seat_written_ms_ = now;
@@ -1577,7 +1590,7 @@ void Session::seat_frame() {
     // The title shows a moment first: a script's settings of this start (its player id) come before the look.
     constexpr std::uint64_t kTitleMs = 1500;
     static std::uint64_t title_since = 0;
-    if (seat_checked_) return;
+    if (seat_checked_ || split_role() == sh::coop::split::Role::Second) return;
     if (gs::game_state() != gs::GameState::MainMenu) {
         title_since = 0;
         return;
@@ -2121,7 +2134,8 @@ std::vector<sh::coop::FoundGame> Session::games() const {
         for (const sh::coop::RelayRow& r : pings) {
             if (r.ping_ms >= 0 && (best < 0 || r.ping_ms < best)) best = r.ping_ms;
         }
-        const std::vector<net::ModInfo> own = active_mods();
+        // Asked for every frame the list is open: a mod not hashed yet does not count as had, until it is.
+        const std::vector<net::ModInfo> own = hashed_mods();
         for (sh::coop::FoundGame g : browser_->listed()) {
             int relay_ms = -1;
             for (const sh::coop::RelayRow& r : pings) {
@@ -2149,12 +2163,13 @@ std::vector<sh::coop::FoundGame> Session::games() const {
     return out;
 }
 
-Result<void> Session::pick_save() {
+Result<void> Session::pick_save(const std::string& menu) {
     if (active()) return Result<void>::fail("a session is open");
     if (gs::game_state() != gs::GameState::MainMenu) return Result<void>::fail("the saves are picked from the title");
     if (Pc_DebugMenu_IsOpen() != 0) Pc_DebugMenu_Close();
     pick_pending_ = true;
     pick_since_ms_ = now_ms();
+    pick_menu_ = menu;
     PcSaveGame_OpenPick();
     SH_LOG_INFO(GAME, "[COOP] the load screen opens to pick the room's save");
     return Result<void>::ok();
@@ -2173,7 +2188,7 @@ void Session::pick_frame() {
         PcSaveGame_Picked(picked);  // asked again next frame
         if (now_ms() - pick_since_ms_ < 60000) return;
     } else {
-        Pc_DebugMenu_Enter("multiplayer.create");
+        Pc_DebugMenu_Enter(pick_menu_.c_str());
     }
     pick_pending_ = false;
 }

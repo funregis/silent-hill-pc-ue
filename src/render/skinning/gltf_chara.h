@@ -41,11 +41,15 @@ class SkinModel;
 }
 
 namespace sh::gltf_chara {
+// Every game update: the models of the characters whose types are loaded or coming (CharaModels::coming_model_glbs)
+// are read on a worker, pictures decoded, so that none is read on the frame that first draws it.
+void prefetch_models();
+
 // The model `key` below convert/models/ ("coop/LISA.glb", or the derive manifest that stands for it) read as the
 // drawer reads it, a mod's copy first; nullptr when it cannot be read. A copy of its own: nothing drawn shares it.
 std::unique_ptr<sh::assets::SkinModel> read_model(const std::string& key);
 
-// A better picture of loaded character textures arrived (texture_upscale): the textures whose file `match` accepts
+// A loaded character texture's file changed: the textures whose file `match` accepts
 // (its generic path) are read again and handed to the scene again, texture by texture.
 void refresh_textures(const std::function<bool(const std::string& path)>& match);
 }  // namespace sh::gltf_chara

@@ -4,6 +4,7 @@
 
 #include "render/rhi/rhi_vulkan_native.h"
 
+#include "formats/common/parallel.h"
 #include "render/rhi/rhi_pool.h"
 #include "render/rhi/rhi_vulkan_native.h"
 #include "render/rhi/pipeline_store.h"
@@ -25,6 +26,7 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdarg>
 #include <cmath>
@@ -122,8 +124,15 @@ std::uint32_t bytesPerTexel(TextureFormat f) {
             return 4;
         case TextureFormat::RGBA16F:
             return 8;
+        case TextureFormat::BC7:
+            return 1;
     }
     return 4;
+}
+
+VkDeviceSize pixelBytes(TextureFormat f, std::uint32_t width, std::uint32_t height) {
+    if (f == TextureFormat::BC7) return VkDeviceSize((width + 3) / 4) * ((height + 3) / 4) * 16;
+    return VkDeviceSize(width) * height * bytesPerTexel(f);
 }
 
 const char* hdrBlockText(VulkanHdrBlock b) {
@@ -506,6 +515,20 @@ public:
     Backend backend() const override { return Backend::Vulkan; }
     const Caps& caps() const override { return caps_; }
     const VulkanCaps& vulkanCaps() const { return vkCaps_; }
+    MemoryUse memoryUse() const override {
+        MemoryUse out;
+        if (!memoryBudget_) return out;
+        const VkPhysicalDeviceMemoryProperties* mem = nullptr;
+        vmaGetMemoryProperties(allocator_, &mem);
+        std::array<VmaBudget, VK_MAX_MEMORY_HEAPS> budgets{};
+        vmaGetHeapBudgets(allocator_, budgets.data());
+        for (std::uint32_t i = 0; i < mem->memoryHeapCount; ++i) {
+            if (!(mem->memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT)) continue;
+            out.used += budgets[i].usage;
+            out.budget += budgets[i].budget;
+        }
+        return out;
+    }
     Result<TextureH> createTexture(const TextureDesc& desc) override;
     Result<BufferH> createBuffer(const BufferDesc& desc) override;
     Result<SamplerH> createSampler(const SamplerDesc& desc) override;
@@ -630,6 +653,8 @@ private:
                 return depthFormat_;
             case TextureFormat::RGBA16F:
                 return VK_FORMAT_R16G16B16A16_SFLOAT;
+            case TextureFormat::BC7:
+                return VK_FORMAT_BC7_UNORM_BLOCK;
         }
         return VK_FORMAT_R8G8B8A8_UNORM;
     }
@@ -1235,6 +1260,7 @@ Result<void> VulkanDevice::createLogicalDevice() {
     VkPhysicalDeviceSynchronization2FeaturesKHR fs2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES_KHR};
     VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
     f2.features.fillModeNonSolid = supported.fillModeNonSolid;
+    f2.features.textureCompressionBC = supported.textureCompressionBC;
     if (core13) {
         f13.dynamicRendering = useDynamic ? VK_TRUE : VK_FALSE;
         f13.synchronization2 = useSync2 ? VK_TRUE : VK_FALSE;
@@ -1466,6 +1492,7 @@ void VulkanDevice::fillCaps() {
         VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
     caps_.floatTargets = (fp.optimalTilingFeatures & need) == need;
     caps_.storageBuffers = true;
+    caps_.blockTextures = features.textureCompressionBC == VK_TRUE;
     caps_.tessellation = tessellation_;
     caps_.meshShaders = meshShaders_;
     caps_.fragmentQuadOps = c.fragmentQuadOps;
@@ -1827,6 +1854,8 @@ Result<TextureH> VulkanDevice::makeImage(const TextureDesc& desc, VkFormat forma
 Result<TextureH> VulkanDevice::createTexture(const TextureDesc& desc) {
     if (desc.samples > 1) return Result<TextureH>::fail("vulkan: multisampled targets are not supported");
     if (desc.width == 0 || desc.height == 0) return Result<TextureH>::fail("vulkan: texture of size 0");
+    if (desc.format == TextureFormat::BC7 && (!caps_.blockTextures || desc.usage != kUsageSampled))
+        return Result<TextureH>::fail("vulkan: no BC7 textures for this use");
     VkImageUsageFlags usage = 0;
     if (desc.format == TextureFormat::D24S8) {
         if (desc.usage & kUsageDepthStencilTarget) usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
@@ -3081,7 +3110,8 @@ void VulkanList::uploadTextureLevel(TextureH texture, std::uint32_t level, const
                                     std::span<const std::byte> pixels) {
     VkTexture* t = dev_.textures_.get(texture);
     if (!t || t->swapchain || rect.w <= 0 || rect.h <= 0 || level >= t->desc.mipLevels) return;
-    const VkDeviceSize size = VkDeviceSize(rect.w) * VkDeviceSize(rect.h) * bytesPerTexel(t->desc.format);
+    const VkDeviceSize size =
+        pixelBytes(t->desc.format, static_cast<std::uint32_t>(rect.w), static_cast<std::uint32_t>(rect.h));
     if (pixels.size() < size) return;
     Slice s;
     if (!dev_.allocHost(dev_.frame().staging, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kStagingChunk, size, 16, 0, &s)) return;
@@ -3126,7 +3156,7 @@ void VulkanList::uploadBuffer(BufferH buffer, std::uint32_t offset, std::span<co
     Slice s;
     if (!dev_.allocHost(dev_.frame().staging, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kStagingChunk, data.size(), 16, 0, &s))
         return;
-    std::memcpy(s.ptr, data.data(), data.size());
+    parallel_copy(s.ptr, data.data(), data.size());
     ++dev_.counts_.bufferUploads;
     dev_.counts_.uploadBytes += data.size();
     // A write from offset 0 starts the contents afresh: a buffer the frame already drew from takes new memory for

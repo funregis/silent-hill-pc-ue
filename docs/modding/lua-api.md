@@ -6,7 +6,7 @@ Every function a script can call, by table. The same text is what the in-game Lu
 
 **Units.** Positions and lengths are Q12 integers (4096 = 1 m, Y grows downwards), angles Q12 (4096 = a full turn), times Q12 seconds, health Q12 (409600 = 100), unless a line says otherwise. A character is its slot number: 0 the player, 1 and up the others. Items, flags, characters, sounds and messages are given by name.
 
-**Coverage.** 1178 functions are listed, 1178 of them described. A description that ends with "Internal: ..." names a helper of one of the base game's own scripts (`gamedata/maps/*/events.lua`, `gamedata/chara/*/behavior.lua`): it assumes that script's state, and a mod should not rely on it.
+**Coverage.** 1193 functions are listed, 1193 of them described. A description that ends with "Internal: ..." names a helper of one of the base game's own scripts (`gamedata/maps/*/events.lua`, `gamedata/chara/*/behavior.lua`): it assumes that script's state, and a mod should not rely on it.
 
 ## Contents
 
@@ -16,12 +16,12 @@ Every function a script can call, by table. The same text is what the in-game Lu
 - [`sh.assets`](#shassets) — 2 of 2 described
 - [`sh.audio`](#shaudio) — 3 of 3 described
 - [`sh.camera`](#shcamera) — 27 of 27 described
-- [`sh.chara`](#shchara) — 10 of 10 described
+- [`sh.chara`](#shchara) — 11 of 11 described
 - [`sh.collision`](#shcollision) — 2 of 2 described
 - [`sh.combat`](#shcombat) — 1 of 1 described
 - [`sh.config`](#shconfig) — 7 of 7 described
 - [`sh.console`](#shconsole) — 4 of 4 described
-- [`sh.coop`](#shcoop) — 66 of 66 described
+- [`sh.coop`](#shcoop) — 68 of 68 described
 - [`sh.credits`](#shcredits) — 4 of 4 described
 - [`sh.cutscene`](#shcutscene) — 14 of 14 described
 - [`sh.effects`](#sheffects) — 23 of 23 described
@@ -29,12 +29,12 @@ Every function a script can call, by table. The same text is what the in-game Lu
 - [`sh.entity`](#shentity) — 244 of 244 described
 - [`sh.event`](#shevent) — 34 of 34 described
 - [`sh.flag`](#shflag) — 4 of 4 described
-- [`sh.game`](#shgame) — 31 of 31 described
+- [`sh.game`](#shgame) — 33 of 33 described
 - [`sh.hooks`](#shhooks) — 5 of 5 described
 - [`sh.input`](#shinput) — 15 of 15 described
 - [`sh.item`](#shitem) — 4 of 4 described
 - [`sh.item_view`](#shitem_view) — 13 of 13 described
-- [`sh.light`](#shlight) — 24 of 24 described
+- [`sh.light`](#shlight) — 34 of 34 described
 - [`sh.load`](#shload) — 13 of 13 described
 - [`sh.map`](#shmap) — 47 of 47 described
 - [`sh.map6_s02`](#shmap6_s02) — 1 of 1 described
@@ -371,6 +371,7 @@ Character types of the loaded map: spawning, their loads and behaviours.
 | `sh.chara.model_load(type, model_slot, buffer, page, u, v, palette_x, palette_y)` | Loads the type's model from a file buffer, its texture at the place given. |
 | `sh.chara.model_loads_process()` | Finishes the queued model loads. |
 | `sh.chara.model_override(type[, glb])` | Draws every character of a type (a name or a number) from another glb below convert/models/ ("mymod/LOOK.glb": a glb, or a manifest LOOK.model.json with "derive") bound to the type's skeleton; nil or no glb gives the type its own again. Not saved: set it again after a load. |
+| `sh.chara.preload_model(type)` | Reads the model of a character type (a name or a number) and its pictures in the background, before a script spawns one, so that its first appearance costs no frame. The types a map loads are read ahead anyway. |
 | `sh.chara.spawn(chara, spawn_flags, x, z[, rot[, step]]) -> slot` | Spawns a character at x, z; -1 when it cannot be placed. |
 | `sh.chara.spawn_entry_set(entry, on)` | Marks an entry of the map's spawn table as in play, so the map's spawner leaves it alone. |
 | `sh.chara.spawn_flags_set(chara, idx, flags)` | Sets the flags of a placed spawn. |
@@ -457,7 +458,7 @@ Multiplayer: hosting, joining, the lobby, handing items over ([../coop/api.md](.
 | `sh.coop.mic_level() -> {table}` | The microphone test of Multiplayer > Settings: state ("ok", "off", "waiting" while the permission is asked, "failed"), level_db (its loudness now), threshold_db (coop_voice_threshold) and open (voice activation would send now, with its 500 ms release). Reading it keeps the microphone open for a moment, in a session or not. |
 | `sh.coop.nickname() -> string` | The name the others see now: the nickname setting, else the character's name. |
 | `sh.coop.partners_long_gun_ammo() -> integer` | How many living partners on this map carry a gun with ammunition for it (the handgun counts, as Harry's own test does), by the inventories they last sent (0 alone and outside a shared game): the final boss's fight tires only while nobody can fight it with a gun. |
-| `sh.coop.pick_save() -> ok, why` | Opens the game's own load screen to pick the save a room begins from; the menu comes back to multiplayer.create. |
+| `sh.coop.pick_save([menu]) -> ok, why` | Opens the game's own load screen to pick the save a room begins from; the screen comes back to the page `menu` of the Multiplayer screen (multiplayer.create when not given). |
 | `sh.coop.picked_save() -> string` | The number of the save picked on the load screen, empty for none. |
 | `sh.coop.playing() -> bool` | Whether a shared game is being played (false alone, in a lobby and on the title): what a game script asks before it does anything only a shared game needs. |
 | `sh.coop.ready(on) -> true \| nil, error` | A joiner says ready or not in the lobby. |
@@ -479,6 +480,8 @@ Multiplayer: hosting, joining, the lobby, handing items over ([../coop/api.md](.
 | `sh.coop.set_voice(name, volume, muted) -> ok, why` | Sets a player's voice volume (percent, 0..200) and mute by his name, and keeps it in coop_voices.txt. |
 | `sh.coop.setting(key) -> string` | A setting of Multiplayer > Settings: nickname, master_url, relay_only ("0" or "1") or port. |
 | `sh.coop.skip_scene() -> ok, why` | Skips the scene every player watches, as the skip button does: the host's skip goes to every partner's game; a joiner's asks the host to skip it for everyone when the room lets anyone skip (refused otherwise). Refused outside such a scene. |
+| `sh.coop.split_screen() -> string` | "starting" or "on" while two players share this screen (in both games), else empty. |
+| `sh.coop.split_start{story, difficulty, save} -> ok, why` | Two players on this screen (docs/coop/split-screen.md): starts a second game for player 2 on the other half of the display and, once it joined, the story at the difficulty, or the save of that number. |
 | `sh.coop.start() -> true \| nil, error` | The host starts the game when every player is ready. |
 | `sh.coop.start_save(slot) -> true \| nil, error` | The host starts the game from one of saves() when every player is ready: he loads it, the joiners get its world with their own inventories (those the save keeps for them by name, else the starting kit). |
 | `sh.coop.status() -> table` | The session: state (off, connecting, lobby, mods, playing, failed), host, code, address, path, error, ping_ms, difficulty, story, max_players, public, cheats, relay, master, sent, received, players (index, name, character, ready, local, alive, ping_ms, map, path: how this game reaches him), closed (the host's room takes no new players), banned (the names of the players the host banned), skip_mode ("host" or "anyone": who skips a scene every player watches), friendly_fire, lost (the room came back to its lobby from a game everyone lost), checkpoint (the host's: the session's last save point a lost game continues from, "" none), and for a joiner whose mods differ from the host's (state mods) mods (the host's in load order: id, version, bytes, have, received: the bytes downloaded so far), mods_stage ("" until the list came, offer, download, restart, manual), mods_bytes and mods_received; session_mods is true when this start runs a session's mods from multiplayer/. |
@@ -877,6 +880,7 @@ The state of the game: screens, difficulty, timing.
 | `sh.game.fix_second_newspaper() -> value` | Always 1: the second newspaper's flag is always set now. Kept for mods written for 1.1. |
 | `sh.game.frame_end() -> value` | 1 when this update ends a frame of the original game (30 a second in play; every update at fps_cap 30, in scenes and menus), else 0 (read only). What the original did once a frame runs on the updates where this is 1, or starts on the update after one. |
 | `sh.game.gravity_speed() -> q12` | The fall speed gravity adds per tick. |
+| `sh.game.monster_health() -> percent` | The health every monster and boss is set up with, in percent of its own. |
 | `sh.game.npc_flags() -> value` | The scene's character flag word. |
 | `sh.game.screen() -> name` | The top-level screen by name ("InGame", "MainMenu"). |
 | `sh.game.screen_prev() -> name` | The top-level screen before the current one, by name. |
@@ -885,6 +889,7 @@ The state of the game: screens, difficulty, timing.
 | `sh.game.set_delta_time(dt)` | Sets the frame's time step, Q12 seconds. |
 | `sh.game.set_extra_options_enabled(value)` | Sets: the extra options setting. |
 | `sh.game.set_gravity_speed(q12)` | Sets the fall speed gravity adds per tick. |
+| `sh.game.set_monster_health(percent)` | Sets the health every monster and boss is set up with from now on, in percent of its own (10..1000, 100 = as in the game); those already there keep theirs. Not saved: a script sets it as a map loads. A shared game scales the result by the room's own monster health. |
 | `sh.game.set_npc_flags(value)` | Sets: the scene's character flag word. |
 | `sh.game.set_npc_flags_id(v)` | Sets the 1-based character id the scene's character flags refer to. |
 | `sh.game.set_sys_flags(value)` | Sets: the system flag word of the game process. |
@@ -976,22 +981,32 @@ The flashlight and its light.
 | `sh.light.flashlight_lit() -> bool` | Whether the flashlight is on (switched by the player or by a script). |
 | `sh.light.flashlight_off()` | Turns the flashlight off. |
 | `sh.light.flashlight_on()` | Turns the flashlight on. |
+| `sh.light.fog_reach() -> reach` | How far the fog lets one see, Q12 (4096 = as the map has it). |
 | `sh.light.intensity() -> intensity` | The intensity of the flashlight's light. |
 | `sh.light.lens_flare_attached() -> bool` | Whether the lens flare follows a bone. |
 | `sh.light.lens_flare_detach()` | The lens flare no longer follows a bone. |
 | `sh.light.pos_x() -> value` | The flashlight light's position along X. |
 | `sh.light.pos_y() -> value` | The flashlight light's height. |
 | `sh.light.pos_z() -> value` | The flashlight light's position along Z. |
+| `sh.light.power() -> power` | How much of its full light the flashlight gives, Q12 (4096 = all of it). |
 | `sh.light.rot_x() -> value` | The flashlight light's rotation about X. |
 | `sh.light.rot_y() -> value` | The flashlight light's rotation about Y. |
 | `sh.light.rot_z() -> value` | The flashlight light's rotation about Z. |
+| `sh.light.set_fog_reach(reach)` | Sets how far the fog lets one see on this map, Q12 (4096 = as the map has it, 2048 half as far; taken between 1024 and 16384). Every map starts at 4096, so a script that thickens or lifts the fog sets it each tick. |
 | `sh.light.set_intensity(intensity)` | Sets the intensity of the flashlight's light. |
 | `sh.light.set_pos_x(value)` | Sets: the flashlight light's position along X. |
 | `sh.light.set_pos_y(value)` | Sets: the flashlight light's height. |
 | `sh.light.set_pos_z(value)` | Sets: the flashlight light's position along Z. |
+| `sh.light.set_power(power)` | Sets how much of its full light the flashlight gives, Q12 (0..4096): the beam and the lit room fade with it. Every map starts at 4096, so a script that weakens the flashlight sets it each tick. |
 | `sh.light.set_rot_x(value)` | Sets: the flashlight light's rotation about X. |
 | `sh.light.set_rot_y(value)` | Sets: the flashlight light's rotation about Y. |
 | `sh.light.set_rot_z(value)` | Sets: the flashlight light's rotation about Z. |
+| `sh.light.set_world_blue(light)` | Sets how much of its blue light the world has on this map, Q12 (0..8192, 4096 = as the map has it). Every map starts at 4096, so a script that darkens or tints the world sets it each tick. |
+| `sh.light.set_world_green(light)` | Sets how much of its green light the world has on this map, Q12 (0..8192, 4096 = as the map has it). Every map starts at 4096, so a script that darkens or tints the world sets it each tick. |
+| `sh.light.set_world_red(light)` | Sets how much of its red light the world has on this map, Q12 (0..8192, 4096 = as the map has it). Every map starts at 4096, so a script that darkens or tints the world sets it each tick. |
+| `sh.light.world_blue() -> light` | How much of its blue light the world has, Q12 (4096 = as the map has it). |
+| `sh.light.world_green() -> light` | How much of its green light the world has, Q12 (4096 = as the map has it). |
+| `sh.light.world_red() -> light` | How much of its red light the world has, Q12 (4096 = as the map has it). |
 
 ## sh.load
 

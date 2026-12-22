@@ -20,21 +20,6 @@ Rules:
 - For pictures the game draws from video memory (2D screens, fonts, effects), `.dds` (BC7) may be used instead of `.png`, and wins over it. Textures of glb models are PNG only.
 - The same picture also replaces the texture of the imported glb model, because the image URIs inside the glb point into `convert/textures/`.
 
-AI texture upscaling (Options > Graphics, `texture_upscale`, experimental) never touches a mod's picture: a texture a mod replaces (`.png` or `.dds` under `convert/textures/`, or the disc's TIM) is drawn exactly as the mod made it, at any size, and is not sent through the network nor swapped for an upscaled copy of the game's picture; the upscaler skips it. The upscaled copies are made only of the imported pictures, and only used while the bytes the game reads are those of the imported file.
-
-Lettering: textures with letters (signs, paper maps, notes, posters) would be repainted by the upscaling network, so `config/texture_upscale.json` lists them and they are scaled with a plain filter instead. A mod that adds a picture with lettering to a texture the list does not have adds an entry with a patch of the same path; records merge by `name`:
-
-```json
-{
-  "lettering": [
-    {"name": "BG/THR0301F", "description": "the whole page: street signs"},
-    {"name": "TIM/ALESSA", "rects": [[184, 184, 52, 26]], "description": "only the signature"}
-  ]
-}
-```
-
-`name` is `<FOLDER>/<NAME>` (it covers the palette variants `<NAME>.<label>` too); without `rects` the whole picture is filtered, with `rects` (`[x, y, w, h]` in texels of the imported picture) only those rectangles. `{"name": "...", "$remove": true}` takes an entry out. The upscaler makes a changed entry's picture again on the next start.
-
 Check: `mods files <id>` shows the line `replace convert/textures/CHARA/HERO.png`. The built-in texture viewer shows every loaded texture, its palettes and what uses it ([tools.md](tools.md#asset-panels)).
 
 ## Character models
@@ -82,6 +67,8 @@ It is used like a glb: `"model": "models/<mod>/<NAME>.glb"` in a `character.json
 `"rigid_bones": [18, 19, 20]` lists bones of the glb that the wearer's skeleton does not have (Lisa's hair bones on Harry's skeleton): their meshes are carried rigidly by the nearest parent bone instead of vanishing. `"opaque": true` draws every material of the glb solid, without its semi-transparency (the doctor of `CHARA/DOC.glb`, whom the game only shows as a ghost).
 
 `"edits"` in `"derive"` change a mesh of the import as it is read, so a mod alters a model of the game without shipping it. Each edit names the mesh node (`"mesh"`) and, optionally, which of its primitives (`"primitive"`, the index among that node's primitives in the glb's order; all of them without it). `"move_vertices"` puts vertices of the primitive elsewhere (`{"<vertex index>": [x, y, z]}`, metres of the glb's bind pose); `"set_uv"` shows them another place of the model's picture (`{"<vertex index>": [u, v]}`, glTF texture coordinates, `(texel + 0.5) / width` of the sheet). An index the primitive does not have is ignored. Find the indices by reading the import's glb (a glTF viewer, Blender or a short script).
+
+`"recolor"` in `"derive"` paints parts of the model's picture in another colour, for other clothes on the same model: `[{"rect": [0.22, 0.0, 0.595, 0.25], "color": [215, 52, 44], "gain": 1.4}]`. `"rect"` is left, top, right, bottom as fractions of the picture (so a mod's HD picture is painted the same way), and each pixel in it becomes `"color"` at the pixel's own brightness times `"gain"`. Only this model's copy changes, not the character it was read from. `models/coop/HARRY2.model.json` dresses player 2 of a split screen so.
 
 A manifest can build on another: `"extends": "<mod>/<NAME>"` (a model below `convert/models/`, found in the mods first as every converted file) reads that manifest first and lays this one over it. Objects merge key by key (`"derive"` and its `"parts"`, `"source"`), the `"edits"` lists append, any other value replaces. A base that is not there, or a chain that comes back to a manifest already in it, is an error in the log and the character is drawn from its disc model. A variant then holds only what differs, here the empty holster of a mod's Cybil (the pistol's grip pulled into the holster and painted with the holster's leather):
 

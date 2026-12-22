@@ -58,6 +58,9 @@ enum class Action : int {
     CoopChat,
     CoopTalk,
     CoopMute,
+    // PC-only actions of the modern play options.
+    Dodge,
+    WeaponWheel,
     Count
 };
 

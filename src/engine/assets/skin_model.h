@@ -39,11 +39,21 @@ struct SkinVertex {
 
 enum class SkinAlphaMode : std::uint8_t { Opaque, Mask, Blend };
 
+// A part of a model's picture painted in another colour: every pixel of `rect` (left, top, right, bottom, as fractions
+// of the picture, so it holds for an HD picture of a mod too) becomes `color` scaled by the pixel's own brightness
+// times `gain`. The folds and shading stay, the hue is the new one.
+struct SkinRecolor {
+    std::array<float, 4> rect{0, 0, 1, 1};
+    std::array<float, 3> color{255, 255, 255};
+    float gain = 1.0f;
+};
+
 struct SkinTexture {
     std::filesystem::path file;  // empty for an image stored in the glb
     int width = 0;
     int height = 0;
     std::vector<std::uint8_t> rgba;
+    std::vector<SkinRecolor> recolor;  // applied to rgba each time the file is read
 };
 
 struct SkinMaterial {
@@ -114,6 +124,9 @@ public:
     // The same into caller buffers of vertices.size() * 3 floats and vertices.size() flags.
     void pose(const BoneTransform* bones, std::size_t bone_count, const std::uint8_t* have, float* xyz,
               std::uint8_t* ok) const;
+    // One vertex of it, into its place in the same buffers.
+    void pose_vertex(std::size_t v, const BoneTransform* bones, std::size_t bone_count, const std::uint8_t* have,
+                     float* xyz, std::uint8_t* ok) const;
 };
 
 // The file of an image the glTF names: `resolved` is the uri resolved against the glTF's folder. The engine's
@@ -127,7 +140,10 @@ std::filesystem::path below_convert(const std::filesystem::path& path);
 // Game bone of a joint name ("bone07" -> 7), or -1.
 int bone_of_joint_name(std::string_view name);
 
-// The picture of `tex` read again from its file (texture_upscale: a better one arrived); false leaves it as it was.
+// The pixels of an RGBA picture under the recolor list, in its order.
+void recolor_rgba(std::vector<std::uint8_t>& rgba, int width, int height, const std::vector<SkinRecolor>& recolor);
+
+// The picture of `tex` read again from its file (the file changed); false leaves it as it was.
 bool reload_skin_texture(SkinTexture& tex);
 
 // A model worn on the skeleton of another character than the one it was made for, described by a manifest
@@ -161,6 +177,9 @@ struct SkinDerive {
     std::vector<int> rigid_bones;
     std::vector<std::pair<std::string, std::vector<std::string>>> parts;
     std::vector<SkinEdit> edits;
+    // "recolor": [{"rect": [0.2, 0, 0.6, 0.25], "color": [150, 40, 40], "gain": 1.5}]: other clothes on the same
+    // model. Only this model's copy of the pictures changes, never the character it was read from.
+    std::vector<SkinRecolor> recolor;
 };
 
 // The .model.json of a model below convert/models/ ("cybil_story/CYBIL_PLAYER"), or empty when there is none.
@@ -179,7 +198,12 @@ Result<sh::json::Value> read_model_manifest(const std::filesystem::path& file, c
 bool read_skin_derive(const std::filesystem::path& manifest, SkinDerive& out, std::string& error,
                       const ManifestResolver& resolve = nullptr, std::string_view self = {});
 
-// A texture that does not decode is dropped (the material draws untextured) and named in `warnings`. With `derive`,
+// The picture files the materials of the glb `file` name, resolved against its folder as load_skin_model asks its
+// resolver for them, found from the file's JSON alone: so a caller looks them up on its own thread and leaves the
+// load to another. Empty for a file that is no glb.
+std::vector<std::filesystem::path> skin_picture_files(const std::filesystem::path& file);
+
+// Its pictures decode side by side on threads of their own. A texture that does not decode is dropped (the material draws untextured) and named in `warnings`. With `derive`,
 // the file is read as that description says.
 Result<SkinModel> load_skin_model(const std::filesystem::path& file, const TextureResolver& resolve,
                                   std::vector<std::string>& warnings, const SkinDerive* derive = nullptr);

@@ -1,5 +1,6 @@
 // SceneRenderer (scene.h): GPU copies of the cells and textures a frame uses, and the draws of one frame.
 
+#include "formats/common/parallel.h"
 #include "render/scene/area_cells.h"
 #include "render/scene/fog_cutoff.h"
 #include "render/scene/materials.h"
@@ -361,6 +362,10 @@ struct UploadRetry {
     std::uint64_t at = 0;  // first frame of the next attempt
     int tries = 0;
 };
+// The textures a frame uploads: the copies into the staging memory are the drawing thread's, and hundreds of megabytes
+// of them in one frame held it for up to 75 ms.
+constexpr std::int64_t kFrameUploadBytes = std::int64_t{32} << 20;
+constexpr std::uint64_t kWarmupBudgetPercent = 75;
 constexpr std::uint64_t kRetryMaxWait = 120;  // frames between attempts, at most
 
 struct PrelitDraw {
@@ -450,6 +455,8 @@ struct SceneRenderer::Impl {
     std::map<std::pair<std::string, int>, UploadRetry> texture_retry;
     std::map<std::uint64_t, UploadRetry> prelit_retry;
     std::uint64_t frame_no = 0;
+    // What the frame may still upload in textures (kFrameUploadBytes): one is always allowed, however large.
+    std::int64_t upload_left = 0;
     std::uint32_t asset_generation = 0;  // sh::scene::asset_generation() the copies below were made in
     std::uint32_t release_generation = 0;  // sh::scene::release_generation() last pruned against
     BufferH prelit_vertices, prelit_indices;
@@ -585,7 +592,7 @@ struct SceneRenderer::Impl {
     }
 
     // The store released the files of maps left a while ago (begin_map): the GPU copies of their meshes go, and
-    // every texture that no remaining mesh draws with.
+    // every texture that no remaining mesh draws with and the store's cache let go (texture_resident).
     void drop_released() {
         const std::unordered_set<const CellMesh*> live = resident_meshes();
         auto prune = [&](auto& gpu) {
@@ -610,7 +617,7 @@ struct SceneRenderer::Impl {
         note(cells);
         note(models);
         for (auto it = textures.begin(); it != textures.end();) {
-            if (!it->second || drawn.count(it->second.raw)) {
+            if (!it->second || drawn.count(it->second.raw) || texture_resident(it->first.first, it->first.second)) {
                 ++it;
                 continue;
             }
@@ -677,14 +684,26 @@ struct SceneRenderer::Impl {
         for (;;) {
             const SceneTexture& t = scaled ? *scaled : source;
             // An upscaled picture is minified at a distance: its levels are built here, the shader picks them.
+            const bool packed = !scaled && !t.blocks.empty() && device.caps().blockTextures;
             const std::vector<SceneTexture> made =
-                t.mipmapped && (scaled || t.levels.empty()) ? sh::scene::mip_levels(t) : std::vector<SceneTexture>{};
+                !packed && t.mipmapped && (scaled || t.levels.empty()) ? sh::scene::mip_levels(t) : std::vector<SceneTexture>{};
             const std::vector<SceneTexture>& mips = t.mipmapped && !scaled && !t.levels.empty() ? t.levels : made;
-            TextureDesc desc{TextureFormat::RGBA8, static_cast<std::uint32_t>(t.width),
+            TextureDesc desc{packed ? TextureFormat::BC7 : TextureFormat::RGBA8, static_cast<std::uint32_t>(t.width),
                              static_cast<std::uint32_t>(t.height), kUsageSampled, name};
-            desc.mipLevels = static_cast<std::uint32_t>(mips.size() + 1);
+            desc.mipLevels = static_cast<std::uint32_t>(packed ? t.blocks.size() : mips.size() + 1);
             auto tex = device.createTexture(desc);
+            if (tex && packed) {
+                for (std::uint32_t l = 0; l < desc.mipLevels; ++l) {
+                    upload_left -= static_cast<std::int64_t>(t.blocks[l].size());
+                    cmd.uploadTextureLevel(tex.value(), l, {0, 0, std::max(t.width >> l, 1), std::max(t.height >> l, 1)},
+                                           std::as_bytes(std::span(t.blocks[l])));
+                }
+                if (desc.mipLevels > 1) mip_levels[tex.value().raw] = desc.mipLevels;
+                return tex;
+            }
             if (tex) {
+                upload_left -= static_cast<std::int64_t>(t.rgba.size());
+                for (const SceneTexture& mip : mips) upload_left -= static_cast<std::int64_t>(mip.rgba.size());
                 if (scaled)
                     log(1, "[SCENE] " + std::string(name) + " " + std::to_string(source.width) + "x" +
                                std::to_string(source.height) + " drawn at " + std::to_string(t.width) + "x" +
@@ -725,13 +744,18 @@ struct SceneRenderer::Impl {
         if (m.texture.empty()) return {};
         const auto key = std::make_pair(m.texture, m.palette);
         if (auto it = textures.find(key); it != textures.end()) return it->second;
+        // Still decoding on a worker: asked again next frame rather than waited for.
+        if (!texture_ready(m.texture, m.palette)) {
+            waits = true;
+            return {};
+        }
         const std::shared_ptr<const SceneTexture> t = find_texture(m.texture, m.palette);
         if (!t) {
             textures.emplace(key, TextureH{});
             return {};
         }
         waits = true;
-        if (!retry_due(texture_retry, key)) return {};
+        if (!retry_due(texture_retry, key) || upload_left <= 0) return {};
         auto up = upload_texture(cmd, *t, "scene texture");
         if (!up) {
             upload_failed(texture_retry, key, m.texture, up.error());
@@ -741,6 +765,40 @@ struct SceneRenderer::Impl {
         texture_retry.erase(key);
         textures.emplace(key, up.value());
         return up.value();
+    }
+
+    // Uploads the pictures of a mesh that is not drawn yet, as many as the frame allows; true when the mesh waits for
+    // none any more. One that failed to upload is not waited for: the mesh draws without it and asks again.
+    bool upload_ahead(CommandList& cmd, const CellMesh& mesh) {
+        bool all = true;
+        for (const CellMaterial& m : mesh.materials) {
+            bool waits = false;
+            texture_for(cmd, m, waits);
+            if (waits && !texture_retry.count({m.texture, m.palette})) all = false;
+        }
+        return all;
+    }
+
+    // What the frame has left goes to pictures nothing draws with yet: those of characters on their way in, then
+    // those of the map decoded ahead.
+    void upload_spare(CommandList& cmd) {
+        while (upload_left > 0) {
+            const std::span<const std::uint64_t> ahead = prelit_textures_ahead();
+            if (ahead.empty()) break;
+            const std::uint64_t key = ahead.front();
+            if (const auto t = prelit_texture(key); t && !prelit_textures.count(key))
+                if (auto up = upload_texture(cmd, *t, "scene prelit texture")) prelit_textures.emplace(key, up.value());
+            prelit_texture_uploaded(key);
+        }
+        while (upload_left > 0) {
+            const auto key = next_decoded_texture();
+            if (!key) break;
+            const auto t = find_texture(key->first, key->second);
+            if (!t || textures.count(*key)) continue;
+            auto up = upload_texture(cmd, *t, "scene texture");
+            if (!up) break;  // its first mesh tries again
+            textures.emplace(*key, up.value());
+        }
     }
 
     void resolve_textures(CommandList& cmd, GpuCell& g) {
@@ -1213,6 +1271,7 @@ SceneRenderer::~SceneRenderer() = default;
 Result<std::unique_ptr<SceneRenderer>> SceneRenderer::create(Device& device, TextureFormat color_format) {
     using R = Result<std::unique_ptr<SceneRenderer>>;
     auto impl = std::make_unique<Impl>(device, color_format);
+    allow_texture_blocks(device.caps().blockTextures);
     const auto vsrc = shaders::sceneVert();
     const auto fsrc = shaders::sceneFrag();
     if (spirvBackend(device.backend()) && (vsrc.spirv.empty() || fsrc.spirv.empty()))
@@ -1462,6 +1521,12 @@ Result<void> SceneRenderer::prepare(CommandList& cmd, const Frame& frame) {
         cmd.uploadTexture(im.highlight, {0, 0, 1, 1}, std::as_bytes(std::span(px)));
     }
     ++im.frame_no;
+    im.upload_left = kFrameUploadBytes;
+    // Textures ahead of their use only while the video memory has room to spare, and only where the driver tells.
+    if (im.frame_no % 32 == 1) {
+        const Device::MemoryUse memory = im.device.memoryUse();
+        allow_texture_warmup(memory.used < memory.budget / 100 * kWarmupBudgetPercent);
+    }
     if (im.asset_generation != asset_generation()) {
         im.drop_assets();
         im.asset_generation = asset_generation();
@@ -1491,18 +1556,23 @@ Result<void> SceneRenderer::prepare(CommandList& cmd, const Frame& frame) {
         auto it = im.models.find(o.mesh.get());
         if (it == im.models.end() || (it->second.ok && it->second.textures_pending)) want(*o.mesh);
     }
-    if (wanted.size() > 1) prefetch_textures(wanted);
+    start_texture_decodes(wanted);
+    // A mesh new to the renderer waits, undrawn, until every picture it draws with is decoded and uploaded: drawn at
+    // once, its pictures would decode on this thread (the game stood still for up to two seconds) or show white.
     for (const CellRef& ref : frame.cells) {
-        auto [it, added] = im.cells.try_emplace(ref.stem);
-        if (!added) {
+        if (auto it = im.cells.find(ref.stem); it != im.cells.end()) {
             if (it->second.ok && it->second.textures_pending) im.resolve_textures(cmd, it->second);
             continue;
         }
-        it->second.mesh = find_cell(ref.stem);
-        if (!it->second.mesh) {
+        std::shared_ptr<const CellMesh> mesh = find_cell(ref.stem);
+        if (!mesh) {
             ++stats_.cells_missing;
+            im.cells.try_emplace(ref.stem);
             continue;
         }
+        if (!im.upload_ahead(cmd, *mesh)) continue;
+        auto it = im.cells.try_emplace(ref.stem).first;
+        it->second.mesh = std::move(mesh);
         if (auto r = im.make_cell(cmd, it->second); !r) log(1, "[SCENE] cell " + ref.stem + ": " + r.error());
     }
 
@@ -1557,6 +1627,7 @@ Result<void> SceneRenderer::prepare(CommandList& cmd, const Frame& frame) {
     }
     for (const ObjectRef& o : frame.objects) {
         if (!o.mesh) continue;
+        if (!im.models.count(o.mesh.get()) && !im.upload_ahead(cmd, *o.mesh)) continue;
         auto [it, added] = im.models.try_emplace(o.mesh.get());
         if (added) {
             it->second.mesh = o.mesh;
@@ -1568,11 +1639,22 @@ Result<void> SceneRenderer::prepare(CommandList& cmd, const Frame& frame) {
             im.make_patch_normals(cmd, it->second);
     }
 
+    im.upload_spare(cmd);
+
     // Posed meshes: one stream for the frame.
     im.prelit_draws.clear();
     im.scratch_vertices.clear();
     im.scratch_indices.clear();
     im.scratch_patch_normals.clear();
+    {
+        std::size_t vertices = 0, indices = 0;
+        for (const PrelitMesh& m : frame.prelit) {
+            vertices += m.vertices.size();
+            indices += m.indices.size();
+        }
+        im.scratch_vertices.reserve(vertices);
+        im.scratch_indices.reserve(indices);
+    }
     for (const PrelitMesh& m : frame.prelit) {
         PrelitDraw d;
         d.first = static_cast<std::uint32_t>(im.scratch_indices.size());
@@ -1588,13 +1670,30 @@ Result<void> SceneRenderer::prepare(CommandList& cmd, const Frame& frame) {
         d.geom_ofs_y = m.geom_ofs_y;
         d.see_through = m.see_through;
         const std::uint32_t base = static_cast<std::uint32_t>(im.scratch_vertices.size());
-        for (const PrelitVertex& v : m.vertices) {
-            d.bounds.add(v.x, v.y, v.z);
-            const auto fade = static_cast<std::uint8_t>(std::clamp(m.fade, 0.0f, 1.0f) * 255.0f + 0.5f);
-            im.scratch_vertices.push_back(
-                {v.x, v.y, v.z, 0, 0, 0, v.u, v.v, v.r, v.g, v.b, fade, {v.box_u0, v.box_v0, v.box_u1, v.box_v1}});
-        }
-        for (std::uint32_t i : m.indices) im.scratch_indices.push_back(base + i);
+        const auto fade = static_cast<std::uint8_t>(std::clamp(m.fade, 0.0f, 1.0f) * 255.0f + 0.5f);
+        d.bounds = parallel_gather<Bounds>(
+            m.vertices.size(), 8192,
+            [&](std::size_t begin, std::size_t end) {
+                Bounds part;
+                for (std::size_t i = begin; i < end; ++i) part.add(m.vertices[i].x, m.vertices[i].y, m.vertices[i].z);
+                return part;
+            },
+            [](Bounds& all, const Bounds& part) {
+                all.add(part.lo[0], part.lo[1], part.lo[2]);
+                all.add(part.hi[0], part.hi[1], part.hi[2]);
+            });
+        im.scratch_vertices.resize(base + m.vertices.size());
+        parallel_ranges(m.vertices.size(), 8192, [&](std::size_t begin, std::size_t end) {
+            for (std::size_t i = begin; i < end; ++i) {
+                const PrelitVertex& v = m.vertices[i];
+                im.scratch_vertices[base + i] = {v.x, v.y, v.z, 0, 0, 0, v.u, v.v, v.r, v.g, v.b, fade,
+                                                 {v.box_u0, v.box_v0, v.box_u1, v.box_v1}};
+            }
+        });
+        im.scratch_indices.resize(d.first + m.indices.size());
+        parallel_ranges(m.indices.size(), 32768, [&](std::size_t begin, std::size_t end) {
+            for (std::size_t i = begin; i < end; ++i) im.scratch_indices[d.first + i] = base + m.indices[i];
+        });
         d.count = static_cast<std::uint32_t>(m.indices.size());
         if (upscale != UpscaleMode::Off) {
             const bool patched = !m.isolated && m.patch_normals.size() == m.vertices.size();
@@ -2384,8 +2483,11 @@ void SceneRenderer::ray_scene(const Frame& frame, rhi::RayScene* out, RayHistory
         RayHistory::Posed& kept = history->posed.emplace_back();
         kept.texture_key = m.texture_key;
         kept.indices = m.indices.size();
-        kept.vertices.reserve(m.vertices.size());
-        for (const PrelitVertex& v : m.vertices) kept.vertices.push_back({v.x, v.y, v.z});
+        kept.vertices.resize(m.vertices.size());
+        parallel_ranges(m.vertices.size(), 8192, [&](std::size_t begin, std::size_t end) {
+            for (std::size_t v = begin; v < end; ++v)
+                kept.vertices[v] = {m.vertices[v].x, m.vertices[v].y, m.vertices[v].z};
+        });
         auto same = [&](std::size_t j) {
             const RayHistory::Posed& b = before.posed[j];
             return !used[j] && b.texture_key == m.texture_key && b.indices == m.indices.size() &&
@@ -2398,14 +2500,15 @@ void SceneRenderer::ray_scene(const Frame& frame, rhi::RayScene* out, RayHistory
         }
         const bool found = at < before.posed.size();
         if (found) used[at] = true;
-        for (std::size_t v = 0; v < m.vertices.size(); ++v) {
-            if (found) {
+        const std::size_t first = posed_before.size();
+        posed_before.resize(first + m.vertices.size(), {0.0f, 0.0f, 0.0f, 0.0f});
+        if (!found) continue;
+        parallel_ranges(m.vertices.size(), 8192, [&](std::size_t begin, std::size_t end) {
+            for (std::size_t v = begin; v < end; ++v) {
                 const auto& b = before.posed[at].vertices[v];
-                posed_before.push_back({b[0], b[1], b[2], 1.0f});
-            } else {
-                posed_before.push_back({0.0f, 0.0f, 0.0f, 0.0f});
+                posed_before[first + v] = {b[0], b[1], b[2], 1.0f};
             }
-        }
+        });
     }
     // The posed meshes of this frame, already in view space: one structure rebuilt every frame.
     if (!im.prelit_vertices || !im.prelit_indices || im.scratch_indices.empty()) return;

@@ -350,6 +350,9 @@ else()
         ${SH_EXE_SOURCES}
         ${SH_APP_RESOURCES}
     )
+    # This fork's build (the Ultimate Edition) ships as SilentHillPC-ue, so it sits beside an upstream build without
+    # either replacing the other; the target keeps its name for the scripts that build it.
+    set_target_properties(SilentHillPC PROPERTIES OUTPUT_NAME SilentHillPC-ue)
 endif()
 
 # The executable exports nothing: data names its records by readable names the engine binds at start
@@ -378,7 +381,7 @@ add_custom_command(TARGET SilentHillPC POST_BUILD
 
 # The application icon (assets/icon/, the one place of everything about it): the sizes go to <exe>/assets/icon/
 # for the window icon and the desktop entry. On Linux the menu entry's template and its install script go beside
-# the exe (assets/linux/; SilentHillPC --install-desktop does the same from the compiled-in template).
+# the exe (assets/linux/; SilentHillPC-ue --install-desktop does the same from the compiled-in template).
 file(GLOB SH_APP_ICON_FILES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/assets/icon/app_*.png")
 add_custom_command(TARGET SilentHillPC POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:SilentHillPC>/assets/icon
@@ -409,8 +412,8 @@ if(SH_LINUX_DEPS_PREFIX)
     )
 endif()
 
-# The license texts of tools/macos-deps/build.sh (libjpeg-turbo and opus are linked statically; FFmpeg and ncnn copy
-# their own), and MoltenVK beside the exe, where renderer = vulkan opens it (rhi::loadVulkanLibrary).
+# The license texts of tools/macos-deps/build.sh (libjpeg-turbo and opus are linked statically; FFmpeg copies
+# its own), and MoltenVK beside the exe, where renderer = vulkan opens it (rhi::loadVulkanLibrary).
 if(SH_MACOS_DEPS_PREFIX)
     file(GLOB _sh_macos_deps_licenses "${SH_MACOS_DEPS_PREFIX}/share/sh-licenses/*libjpeg*"
          "${SH_MACOS_DEPS_PREFIX}/share/sh-licenses/*opus*" "${SH_MACOS_DEPS_PREFIX}/share/sh-licenses/*MoltenVK*")
@@ -807,14 +810,6 @@ endif()
 # =============================================================================
 # Each module declares its own sh_<name> target in its CMakeLists.txt; the root
 # only connects the ones that exist.
-# The texture upscaler (tools/sh-upscale) finds ncnn in the dependency prefix of the platform (tools/ncnn/build.sh).
-if(WIN32 AND SH_WIN_DEPS_PREFIX)
-    set(_sh_ncnn_default "${SH_WIN_DEPS_PREFIX}")
-else()
-    string(TOLOWER "${CMAKE_SYSTEM_NAME}-${CMAKE_SYSTEM_PROCESSOR}" _sh_ncnn_host)
-    set(_sh_ncnn_default "${PROJECT_SOURCE_DIR}/third_party/deps/${_sh_ncnn_host}")
-endif()
-set(SH_UPSCALE_NCNN_PREFIX "${_sh_ncnn_default}" CACHE PATH "Prefix holding ncnn for sh-upscale (tools/ncnn/build.sh)")
 # The multiplayer transport's dependencies (libdatachannel, Mbed TLS), when their sources are fetched.
 include(cmake/coop_net.cmake)
 foreach(_module IN ITEMS
@@ -829,7 +824,7 @@ foreach(_module IN ITEMS
         src/engine/assets src/engine/entities src/engine/player src/engine/camera src/engine/inventory
         src/engine/coop src/net src/engine/console src/engine/cutscene src/engine/save src/engine/flags src/engine/ids src/engine/text src/engine/screens src/engine/menu src/engine/loop src/engine/devtools src/engine/gameflow src/engine/effects src/engine/loader/queue
         src/media/fmv/codec
-        tools/sh-import tools/sh-audio-check tools/sh-upscale)
+        tools/sh-import tools/sh-audio-check)
     if(EXISTS "${PROJECT_SOURCE_DIR}/${_module}/CMakeLists.txt")
         add_subdirectory(${_module})
     endif()

@@ -29,7 +29,6 @@
 #include "engine/app/game_view.h"
 #include "engine/app/gameflow/demo_host.h"
 #include "engine/app/gameflow/game_flow.h"
-#include "engine/app/texture_upscale_run.h"
 #include "engine/app/loader/game_files.h"
 #include "engine/app/loop/frame_loop.h"
 #include "engine/app/loop/scene_aim.h"
@@ -75,6 +74,7 @@
 #include "render/scene/frame_blend.h"
 #include "render/scene/scene.h"
 #include "render/scene/scene_c.h"
+#include "render/skinning/gltf_chara.h"
 #include "engine/math/precise_capture.h"
 #include "engine/devtools/perf_monitor.h"
 #include "input/alt_camera_view.h"
@@ -149,6 +149,7 @@ void Pc_DevKeys_Update(void);
 void Pc_DebugMenu_Init(void);
 void ShScript_OnUpdate(void);
 void ShActions_UpdateExtra(void);
+bool ShActions_TakeDpad(void);
 void ShRearLook_Update(void);
 void Sh_LogPeriodicFlush(void);
 void ShFogFloor_FrameEnd(void);
@@ -371,7 +372,7 @@ void hook_frame_cheats()
 void hook_dpad_movement_gate()
 {
     sh::input::bindings().dpadMovementDisabled =
-        gf::dpad_movement_disabled(sh::config::settings().disableDpadMovement != 0, state_is(gs::GameState::InGame),
+        gf::dpad_movement_disabled(sh::config::settings().disableDpadMovement != 0 || ShActions_TakeDpad(), state_is(gs::GameState::InGame),
                                    sys_is(gs::SysState::Gameplay), g_PcDebugMenuActive != 0);
 }
 
@@ -495,10 +496,10 @@ const FrameHook kFrameHooks[] = {
     {"dpad_movement_gate", hook_dpad_movement_gate},
     {"mouse_cursor", [] { sh::input::mouse_pointer().frame_update(); }},
     {"console_fmv", [] { sh::debug::play_queued_movie(); }},
-    // An empty slot of the frame rules (gamedata/config/main_frame.json): its console benchmark is gone, and the rules'
-    // recorded tests keep the order of the slots.
+    // Empty slots of the frame rules (gamedata/config/main_frame.json): the console benchmark and the AI texture
+    // upscaler are gone, and the rules' recorded tests keep the order of the slots.
     {"console_gpu_bench", [] {}},
-    {"texture_upscale", [] { sh::app::poll_texture_upscale(); }},
+    {"texture_upscale", [] {}},
 
     {"packet_arena_check", hook_packet_arena_check},
     // The light's depth pre-pass runs on exactly the frames that submitted the world.
@@ -571,6 +572,7 @@ public:
         sh::loop::frame_timing().render_only = 0;
         update_step_ = sh::loop::frame_delta();
         sh::input::alt_view_update_begin();
+        sh::gltf_chara::prefetch_models();
         // The update starts from what the last update left, not from what the frames in between showed.
         sh::gpu::display::set_presenting_again(false);
         if (beam_shown_) set_flashlight_beam(beam_updated_);

@@ -6,7 +6,10 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+
 #include "engine/config/pc_config.h"
+#include "engine/entities/game/modern_play_host.h"
 #include "engine/game_state/game_state.h"
 #include "engine/input/frame_edge.h"
 #include "engine/items/quick_actions.h"
@@ -14,6 +17,7 @@
 #include "input/bind/pad_chord.h"
 #include "input/camera_style.h"
 #include "input/touch/touch_controls.h"
+#include "ui/hud/weapon_wheel.h"
 
 extern "C" {
 extern const unsigned char* g_sdlKeyboardState;
@@ -61,12 +65,23 @@ bool pad_clicked(int button) {
 // The binds of one control scheme (0 classic, 1 alternate cameras), resolved again when the binds change. The
 // controller's go through one resolver, so a combination ("leftshoulder+rightshoulder") keeps its buttons' own
 // binds quiet.
-enum PadSlot : std::size_t { kPadReload, kPadCycle, kPadHeal, kPadQuickTurn, kPadFlashlight, kPadRearLook, kPadSlots };
+enum PadSlot : std::size_t {
+    kPadReload,
+    kPadCycle,
+    kPadHeal,
+    kPadQuickTurn,
+    kPadFlashlight,
+    kPadRearLook,
+    kPadDodge,
+    kPadWheel,
+    kPadSlots
+};
 
 struct Binds {
     SDL_Scancode reload = SDL_SCANCODE_UNKNOWN, reload2 = SDL_SCANCODE_UNKNOWN, cycle = SDL_SCANCODE_UNKNOWN,
                  heal = SDL_SCANCODE_UNKNOWN, quick_turn = SDL_SCANCODE_UNKNOWN, flashlight = SDL_SCANCODE_UNKNOWN,
-                 rear_look = SDL_SCANCODE_UNKNOWN;
+                 rear_look = SDL_SCANCODE_UNKNOWN, dodge = SDL_SCANCODE_UNKNOWN, wheel = SDL_SCANCODE_UNKNOWN;
+    bool takes_dpad = false;  // a direction of the d-pad alone is a bind
     sh::input::ChordResolver pad;
 };
 
@@ -88,6 +103,8 @@ Binds& binds(int scheme) {
             b.quick_turn = SDL_GetScancodeFromName(sc[i]->keyQuickTurn);
             b.flashlight = SDL_GetScancodeFromName(sc[i]->keyFlashlight);
             b.rear_look = SDL_GetScancodeFromName(sc[i]->keyRearLook);
+            b.dodge = SDL_GetScancodeFromName(sc[i]->keyDodge);
+            b.wheel = SDL_GetScancodeFromName(sc[i]->keyWeaponWheel);
             std::vector<sh::input::PadBind> pad(kPadSlots);
             pad[kPadReload] = sh::input::parse_pad_bind(sc[i]->padReload, lookup);
             pad[kPadCycle] = sh::input::parse_pad_bind(sc[i]->padCycleWeapons, lookup);
@@ -95,6 +112,12 @@ Binds& binds(int scheme) {
             pad[kPadQuickTurn] = sh::input::parse_pad_bind(sc[i]->padQuickTurn, lookup);
             pad[kPadFlashlight] = sh::input::parse_pad_bind(sc[i]->padFlashlight, lookup);
             pad[kPadRearLook] = sh::input::parse_pad_bind(sc[i]->padRearLook, lookup);
+            pad[kPadDodge] = sh::input::parse_pad_bind(sc[i]->padDodge, lookup);
+            pad[kPadWheel] = sh::input::parse_pad_bind(sc[i]->padWeaponWheel, lookup);
+            b.takes_dpad = std::any_of(pad.begin(), pad.end(), [](const sh::input::PadBind& p) {
+                return p.count == 1 && p.buttons[0] >= SDL_GAMEPAD_BUTTON_DPAD_UP &&
+                       p.buttons[0] <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
+            });
             b.pad.set_binds(std::move(pad));
         }
     }
@@ -146,6 +169,11 @@ int weapon_key_pressed() {
         s_prev[i] = down;
     }
     return target;
+}
+
+bool key_held(SDL_Scancode key) {
+    return key != SDL_SCANCODE_UNKNOWN && g_sdlKeyboardState != nullptr && g_sdlKeyboardState[key] != 0 &&
+           !sh::input::keyboard_taken();
 }
 
 bool in_gameplay() {
@@ -207,8 +235,19 @@ void ShActions_UpdateExtra(void) {
     // Taken even while a menu is open, so a turn of the wheel there does not switch later.
     p.wheel = SDL_SetAtomicInt(&s_wheel, 0);
     p.weapon_key = weapon_key_pressed();
+    if (key_clicked(b.dodge) || b.pad.clicked(kPadDodge)) {
+        sh::play::request_dodge();
+    }
+    sh::ui::weapon_wheel_update(key_held(b.wheel) || b.pad.held(kPadWheel), p.wheel);
+    if (sh::ui::weapon_wheel_open()) {
+        p.wheel = 0;
+    }
 
     sh::items::quick_actions().frame(p, sh::items::game_quick_actions_host());
+}
+
+bool ShActions_TakeDpad(void) {
+    return g_thirdPersonCameraOn != 0 && binds(1).takes_dpad;
 }
 
 void ShRearLook_Update(void) {

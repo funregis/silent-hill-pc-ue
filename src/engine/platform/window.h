@@ -41,6 +41,28 @@ void window_size(int* width, int* height);
 void resize_window(int width, int height);
 // The desktop mode of the display the window is on, in screen units; 0, 0 when unknown.
 void display_size(int* width, int* height);
+// A part of the display the window covers without a frame (a split screen's half), whatever window mode is
+// configured; a change of mode or size keeps it there until clear_window_area().
+struct WindowArea {
+    int x = 0, y = 0, w = 0, h = 0;
+    bool operator==(const WindowArea&) const = default;
+};
+// The whole display the window is on.
+WindowArea display_area();
+void set_window_area(const WindowArea& area);
+void clear_window_area();
+// Before start(): the window opens there and leaves the keyboard focus to the window that has it, for good.
+void start_in_window_area(const WindowArea& area);
+// True for a window made by start_in_window_area: it is never raised.
+bool window_never_focused();
+// Over every other window, the task bar too.
+void set_window_on_top(bool on);
+bool window_focused();
+// The window as the system names it, for another process on this machine (0 where there is no such name); and
+// whether the window of such a name still exists and whether it is the one in front (both true for 0).
+std::uint64_t system_window();
+bool system_window_exists(std::uint64_t window);
+bool system_window_in_front(std::uint64_t window);
 // Called when a windowed (not fullscreen) window changed size other than through apply_window_mode: on every
 // size while it is dragged (`settled` false) and once when the size stayed (`settled` true: the moment to save).
 using WindowResizedHook = void (*)(int width, int height, bool settled);

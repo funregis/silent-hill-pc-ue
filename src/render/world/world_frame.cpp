@@ -1,12 +1,14 @@
 // The world part of a game frame (docs/RENDER.md section 6): the window of map cells kept resident around
 // the player and the view, and the frame's world draw (objects, the cell window, cells, decals, 2D effects).
 
+#include <array>
 #include <cstdint>
 
 #include "engine/app/game_view.h"
 #include "engine/app/loader/game_files.h"
 #include "engine/camera/view_system.h"
 #include "engine/config/pc_config.h"
+#include "engine/entities/game/modern_play_host.h"
 #include "engine/game_state/session.h"
 #include "engine/memory/work_buffers.h"
 #include "engine/loader/queue/disc_files.h"
@@ -154,7 +156,8 @@ extern "C" bool Ipd_ChunkInitCheck(void) {
 // late), the queued objects drawn, the cell window loaded completely this frame, then the cells, the decals on them
 // and the 2D effects.
 extern "C" void Gfx_InGameDraw(bool shift) {
-    sh::app::view::set_projection_offset(0, ShWorld_AnchorOffsetY());
+    const std::array<int, 2> shake = sh::play::picture_shake();
+    sh::app::view::set_projection_offset(shake[0], ShWorld_AnchorOffsetY() + shake[1]);
     sh::world_scene::draw_objects();
 
     // Reads are queued by the window step and reformatted by the next: two queue-and-drain rounds and a last step

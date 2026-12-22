@@ -8,7 +8,7 @@ On Windows and Linux:
 
 1. Unpack the package anywhere you can write to.
 2. Put your disc image (`.cue` and `.bin`, or a `.zip` of them) beside the executable or into a `data/` folder beside it, or pass its path with `--image`.
-3. Start `SilentHillPC.exe` (Windows) or `./SilentHillPC` (Linux).
+3. Start `SilentHillPC-ue.exe` (Windows) or `./SilentHillPC-ue` (Linux).
 
 On macOS:
 
@@ -28,7 +28,7 @@ Unpack the new release over the old folder. Your settings (`config.cfg`; the pac
 
 ### Command line
 
-`SilentHillPC --help` lists all options. The useful ones:
+`SilentHillPC-ue --help` lists all options. The useful ones:
 
 | Option | Meaning |
 | --- | --- |
@@ -45,15 +45,15 @@ Unpack the new release over the old folder. Your settings (`config.cfg`; the pac
 Nothing is installed by itself. If you want the game in your applications menu, run **one** of
 
 ```sh
-./SilentHillPC --install-desktop
+./SilentHillPC-ue --install-desktop
 ./install-desktop.sh
 ```
 
-Either writes `~/.local/share/applications/silent-hill-pc.desktop` (with the absolute path of the executable, so run it again after moving the folder) and the icon sizes into `~/.local/share/icons/hicolor/`. Remove them with `./SilentHillPC --uninstall-desktop` or `./install-desktop.sh --uninstall`. Nothing outside your home directory is touched.
+Either writes `~/.local/share/applications/silent-hill-pc.desktop` (with the absolute path of the executable, so run it again after moving the folder) and the icon sizes into `~/.local/share/icons/hicolor/`. Remove them with `./SilentHillPC-ue --uninstall-desktop` or `./install-desktop.sh --uninstall`. Nothing outside your home directory is touched.
 
 ## Controls
 
-Defaults; everything can be rebound in *Options > Controls*. A controller uses the original PlayStation layout, with the buttons in the places of the PlayStation's (East is Circle, West is Square): Cross acts and confirms, Circle turns the flashlight on and off, Square runs while held, Triangle opens the map, Select the inventory, Start pauses and skips, R2 readies the weapon, L2 looks, L1 and R1 side step (both together turn round); Circle, Square and Triangle cancel on the menu screens.
+Defaults; everything can be rebound in *Options > Controls*. A controller uses the original PlayStation layout, with the buttons in the places of the PlayStation's (East is Circle, West is Square): Cross acts and confirms, Circle turns the flashlight on and off, Square runs while held, Triangle opens the map, Select the inventory, Start pauses and skips, R2 readies the weapon, L2 looks, L1 and R1 side step (both together turn round); Circle, Square and Triangle cancel on the menu screens. L3 dodges; L2 pressed together with the d-pad opens the weapon wheel (up), heals (down) or takes the next weapon (right), and with the alternate cameras the d-pad does it alone and Square's place (X) dodges.
 
 | Action | Keyboard and mouse |
 | --- | --- |
@@ -63,6 +63,9 @@ Defaults; everything can be rebound in *Options > Controls*. A controller uses t
 | Interact, confirm | Space, Enter |
 | Ready weapon (hold) / attack | Right mouse button or Z / left mouse button or Left Ctrl |
 | Flashlight / reload | F / R |
+| Dodge / turn round | Left Alt / C |
+| Heal / next weapon | H / X |
+| Weapon wheel (hold) | G |
 | Inventory / map | Tab or I / M |
 | Look (search view) | V |
 | Pause, back | Pause / Esc |
@@ -71,6 +74,8 @@ Defaults; everything can be rebound in *Options > Controls*. A controller uses t
 | Fullscreen | F11 or Alt+Enter |
 | Console | `` ` `` |
 | Modding tools (when enabled) | F2 |
+
+Two players can share one screen: *Multiplayer > Split Screen* ([coop/split-screen.md](coop/split-screen.md)).
 
 The controller mapping and the control styles are in *Options > Controls*. The multiplayer nickname is also in *Options > Interface* and the voice chat (on or off, voice activation or push to talk, the microphone, its level and threshold) in *Options > Audio*, the same settings as *Multiplayer > Settings*, also from the pause menu of a session, where they apply at once; a phone in push to talk has a talk button on screen. In play Esc opens the pause menu (Continue, Save, Load, Options, Exit); *Options > Gameplay* has rows for it (*Pause Menu on Back*, and *Pause Menu*, a gameplay change that gives the Pause button the same menu and stops the clock). The last row of *Options* is *Return to Title* (in play).
 
@@ -136,7 +141,7 @@ The game follows the original "about 1:1". What differs by default:
 - **Loading is instant** (`cd_fast_load`); `cd_speed_ps1 = 1` restores the console's disc pace. All map cells are loaded at once; collision for logic still covers the original's window of cells.
 - **Widescreen, resolution, graphics presets, controls and camera styles** are options of the PC version; `original` and the classic control style give the console's picture and controls.
 
-Every change of rules, balance or story is an option marked `GAMEPLAY CHANGE` in `config.cfg`, off by default, with a note saying which value is the original: a pause menu, saving anywhere, instant quick save and load, enemies' bodies that remain, fixes of the original's bugs (the nurse's grab, slopes), stick and melee changes and others. One is on by default by the project's decision: `aim_resume_after_inventory` (Options > Gameplay). The Nowhere newspaper the US release lost through a bug is always restored, as in the PAL release.
+Every change of rules, balance or story is an option marked `GAMEPLAY CHANGE` in `config.cfg`, off by default, with a note saying which value is the original: a pause menu, saving anywhere, instant quick save and load, enemies' bodies that remain, fixes of the original's bugs (the nurse's grab, slopes), stick and melee changes and others. These are on by default by the project's decision (all in Options > Gameplay): `aim_resume_after_inventory`; `smart_enemies`, the monsters that hunt as a pack; `dodge`; `hit_feel`, blows that hold the clock for an instant, shake the picture and push monsters back; `weapon_wheel`, the weapons and healing items in a ring while time runs slowly; and `stealth`, monsters that notice Harry from half as far when he walks with the flashlight and the radio off. The Nowhere newspaper the US release lost through a bug is always restored, as in the PAL release.
 
 ## Troubleshooting
 

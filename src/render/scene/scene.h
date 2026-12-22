@@ -17,6 +17,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <span>
@@ -143,6 +144,37 @@ constexpr Blend blend_of_abr(int abr) {
     }
 }
 
+// The triangles of a posed mesh. Copies of a frame (the tick pictures, the motion pass) share one list: they are the
+// larger half of a detailed model and the same in every pose. A change gives the changed copy its own list.
+class IndexList {
+public:
+    IndexList() = default;
+    IndexList(std::initializer_list<std::uint32_t> list)
+        : list_(std::make_shared<std::vector<std::uint32_t>>(list)) {}
+    IndexList(std::vector<std::uint32_t> list)
+        : list_(std::make_shared<std::vector<std::uint32_t>>(std::move(list))) {}
+
+    std::size_t size() const { return list_ ? list_->size() : 0; }
+    bool empty() const { return size() == 0; }
+    const std::uint32_t* data() const { return list_ ? list_->data() : nullptr; }
+    const std::uint32_t* begin() const { return data(); }
+    const std::uint32_t* end() const { return data() + size(); }
+    const std::uint32_t& operator[](std::size_t i) const { return (*list_)[i]; }
+    void push_back(std::uint32_t i) { own().push_back(i); }
+    void assign(const std::uint32_t* first, const std::uint32_t* last) { own().assign(first, last); }
+
+private:
+    std::vector<std::uint32_t>& own() {
+        if (!list_) {
+            list_ = std::make_shared<std::vector<std::uint32_t>>();
+        } else if (list_.use_count() > 1) {
+            list_ = std::make_shared<std::vector<std::uint32_t>>(*list_);
+        }
+        return *list_;
+    }
+    std::shared_ptr<std::vector<std::uint32_t>> list_;
+};
+
 // A mesh posed and lit by the game this frame (a character, an item preview): positions already in view space.
 struct PrelitMesh {
     std::uint64_t texture_key = 0;            // 0 = untextured; see prelit_texture()
@@ -165,7 +197,7 @@ struct PrelitMesh {
     // Isolated: no colour, only depth written over whatever is there (a UI preview's own depth, preview.h).
     bool depth_reset = false;
     std::vector<PrelitVertex> vertices;
-    std::vector<std::uint32_t> indices;
+    IndexList indices;
     // Model upscaling (model_upscale.h): the patch normal of every vertex (view space, w = 1 on a crease), filled by
     // the pose code while upscaling is on; empty = drawn plain. The meshes of one model share `upscale_model` (not 0)
     // and so one level, which keeps their shared edges closed.
@@ -337,8 +369,13 @@ Frame& current_frame();
 const std::vector<CellRef>& placed_cells();
 const std::vector<ObjectRef>& placed_objects();
 void set_file_reader(FileReader reader);
-// True when the picture the reader returned last for `relative` is an upscaled one (texture_upscale): such a
-// texture gets a mip chain. Without a query no texture has one.
+// Where the file `relative` is on this machine as the reader would take it (mods first), empty when there is none or
+// when the reader builds it: a worker then reads the file itself. Without a query every file is read on the game's
+// thread.
+using FilePathQuery = std::function<std::string(std::string_view relative)>;
+void set_file_path_query(FilePathQuery query);
+// True when the picture the reader returned last for `relative` needs a mip chain beyond what its size asks for.
+// Without a query no texture has one for that reason.
 using MipmapQuery = std::function<bool(std::string_view relative)>;
 void set_mipmap_query(MipmapQuery query);
 // True when the reader takes `relative` from a mod: its meshes are drawn as the mod made them (CellMesh::from_mod).
@@ -375,21 +412,59 @@ struct AreaPrefetch {
 // Starts the reads of `files` that are not loaded or under way; early reads of other files that nothing took are
 // dropped. find_cell and find_model take a read when they first need its file (waiting for it if it is not done).
 void prefetch_area_files(std::span<const AreaPrefetch> files);
+// Starts the reads of the model files among `files` (`models` set) that are not loaded or under way, keeping every
+// other early read: the files of the map's added world objects (a mod's furnished rooms), which find_model would
+// otherwise read on the game's thread the first frame one comes into view.
+void prefetch_model_files(std::span<const AreaPrefetch> files);
 // A map texture by gamedata path ("convert/textures/BG/X.p09.png") with its TIM palette for the STP bit; decoded on
 // first use. Null when it cannot be read (logged once).
 std::shared_ptr<const SceneTexture> find_texture(const std::string& path, int palette);
 // The textures of `wanted` that are not loaded yet, decoded (with their mip chains) on several threads: a map's first
-// frame would otherwise decode its upscaled pictures one after another, seconds of a frozen frame. find_texture then
+// frame would otherwise decode its large pictures one after another, seconds of a frozen frame. find_texture then
 // finds them.
 void prefetch_textures(std::span<const std::pair<std::string, int>> wanted);
+// The textures of `wanted` that are neither loaded nor being decoded: their pictures are read and decoded on
+// workers, and nothing waits for them. texture_ready tells when find_texture would no longer wait (false for a
+// picture whose decode did not start yet, true for one that cannot be read): a mesh is drawn
+// once all of its pictures are, a frame or a few later, instead of the game standing still while a large picture
+// decodes (a 4096x4096 one took most of a second, mip chain included).
+void start_texture_decodes(std::span<const std::pair<std::string, int>> wanted);
+bool texture_ready(const std::string& path, int palette);
 // Every frame, the cells around the player (stems, any case): the textures of those cells whose area is read and
-// that are not loaded yet are read a few per frame and decoded on workers, so a cell that comes into the drawn window
+// that are not loaded yet are found a few per frame and decoded on workers, so a cell that comes into the drawn window
 // finds them ready (prefetch_textures and find_texture take a decode under way, waiting for it if it is not done).
 void prefetch_cell_textures(std::span<const std::string> stems);
+// Every frame: the other textures of the map's cells and model files, a few at a time while nothing nearer waits,
+// until the textures held take `bytes` of set_texture_warmup (0, the start: none ahead) or the texture cache's size.
+// So a walk through a map whose pictures fit in memory reads none of them.
+void set_texture_warmup(std::size_t bytes);
+// The longest side a picture keeps (0, the start: any): a larger one is scaled down as it is decoded, for two games
+// that share one video memory. The map's pictures already loaded are read again from the next begin_map() on.
+void set_texture_side(int max_side);
+// `t` by set_texture_side.
+SceneTexture sized_texture(SceneTexture t);
+// Large pictures are packed into BC7 blocks as they are decoded, a quarter of the video memory (off at the start).
+// Pictures already decoded stay as they are.
+void set_texture_blocks(bool on);
+// The renderer's word on set_texture_blocks: the device takes such textures. Without it none is packed.
+void allow_texture_blocks(bool taken);
+// Makes the mip chain of a `mipmapped` picture ahead of its upload, packed by set_texture_blocks. For the workers.
+void prepare_levels(SceneTexture& t);
+void warm_map_textures();
+// Whether the video memory has room for them (the renderer tells; none are read before it did).
+void allow_texture_warmup(bool room);
+// A texture decoded ahead that no mesh took yet, for the renderer to upload with what the frame has left; none
+// without a texture cache.
+std::optional<std::pair<std::string, int>> next_decoded_texture();
 // Texture of posed meshes, registered with the first mesh that used the key.
 void add_prelit_texture(std::uint64_t key, int width, int height, const std::uint8_t* rgba);
+// The same with the picture already made (its mip chain too): the renderer uploads it before a mesh draws with it,
+// within the frame's budget. prelit_textures_ahead: those it has not uploaded yet.
+void add_prelit_texture(std::uint64_t key, std::shared_ptr<const SceneTexture> texture);
+std::span<const std::uint64_t> prelit_textures_ahead();
+void prelit_texture_uploaded(std::uint64_t key);
 std::shared_ptr<const SceneTexture> prelit_texture(std::uint64_t key);
-// A better picture of loaded textures arrived (texture_upscale): the map textures whose path `match` accepts are read
+// A loaded texture's file changed: the map textures whose path `match` accepts are read
 // again at their next use and the posed-mesh texture `key` is registered again by its next mesh, texture by texture,
 // without forget_assets(). The renderer drops its copies of them (take_refreshed_textures).
 void refresh_textures(const std::function<bool(const std::string& path)>& match);
@@ -458,6 +533,12 @@ std::uint32_t asset_generation();
 // (scene_store.cpp) drew are released, so a session's memory is what a few maps need rather than every map it went
 // through. A released file is read again when a later map draws it.
 void begin_map();
+// Textures kept past those maps (texture_cache_mb, texture_cache_maps): every texture a map drew stays, decoded and on
+// the GPU, while it was drawn within the last `maps` maps and the kept textures fit in `bytes`; the longest unused go
+// first. 0 bytes keeps only what begin_map() keeps.
+void set_texture_cache(std::size_t bytes, std::uint32_t maps);
+// The texture (path, palette) is in memory: a renderer keeps its GPU copy while it is.
+bool texture_resident(const std::string& path, int palette);
 // Counts the begin_map() calls that released something: the renderers then drop GPU copies of meshes that are no
 // longer resident_meshes().
 std::uint32_t release_generation();

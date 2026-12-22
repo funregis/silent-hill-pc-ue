@@ -145,6 +145,8 @@ void window_resized()
         return;
     sh::render::graphics().render_width = w;
     sh::render::graphics().render_height = h;
+    if (sh::platform::window_area_set())
+        return;
     if (g_resized_hook)
         g_resized_hook(w, h, false);
     g_resize_pending = true;

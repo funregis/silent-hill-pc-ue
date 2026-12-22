@@ -30,6 +30,9 @@ public:
     bool init();
     void onDeviceAdded(SDL_JoystickID instance);
     void onDeviceRemoved(SDL_JoystickID instance);
+    // A split screen: only the pads of this player (0 or 1) are opened, also while another window has the focus; -1
+    // takes every pad again. `owner` says whose the pad `index` of `count` is, in an order both games share.
+    void share(int player, int (*owner)(int index, int count));
 
     // The game hands over the block of a port; it is reset to neutral.
     void attach(int port, PadPortBlock* block);
@@ -75,6 +78,8 @@ private:
     void open(SDL_JoystickID instance, int slot);
     void close(int slot);
     void adopt(SDL_JoystickID instance);
+    bool mine(SDL_JoystickID instance) const;
+    void reshare();
     void logUnmapped() const;
     void steamHint() const;
     // Button word and sticks of one pad; returns true when the pad is in use.
@@ -88,6 +93,8 @@ private:
     std::array<std::uint8_t*, kPorts> rumbleTable_{};
     std::array<int, kPorts> rumbleLength_{};
     int activeSlot_ = 0;
+    int player_ = -1;  // share(): -1 every pad is this game's
+    int (*owner_)(int, int) = nullptr;
     bool updatesEnabled_ = false;
     const std::uint8_t* keys_ = nullptr;
     std::uint16_t (*actionSource_)() = nullptr;

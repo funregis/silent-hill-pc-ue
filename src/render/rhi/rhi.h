@@ -47,8 +47,9 @@ enum class Backend : std::uint8_t { Gl33, SdlGpu, Vulkan };
 // The backends that take SPIR-V with SDL3's resource layout, Z in [0, 1] and top-left framebuffer rows.
 constexpr bool spirvBackend(Backend backend) { return backend != Backend::Gl33; }
 
-// RGBA16F (half float per channel) only where Caps::floatTargets says so: the native Vulkan backend.
-enum class TextureFormat : std::uint8_t { RGBA8, RG8, R8, D24S8, RGBA16F };
+// RGBA16F (half float per channel) only where Caps::floatTargets says so: the native Vulkan backend. BC7 (4x4 blocks
+// of 16 bytes, sampled only, uploaded as whole levels of blocks) only where Caps::blockTextures says so.
+enum class TextureFormat : std::uint8_t { RGBA8, RG8, R8, D24S8, RGBA16F, BC7 };
 
 enum TextureUsage : std::uint32_t {
     kUsageSampled = 1u << 0,
@@ -254,6 +255,7 @@ struct Caps {
     std::uint32_t maxTextureSize = 0; // largest side createTexture takes; 0 = the backend does not report it
     std::uint32_t maxSamples = 1;     // largest TextureDesc::samples of a colour + depth/stencil target pair
     bool floatTargets = false;        // RGBA16F textures: sampled (linear), colour target with blending, blit, readback
+    bool blockTextures = false;       // BC7 textures with their mip levels
     bool storageBuffers = false;      // BufferDesc::shaderRead, ShaderDesc::storageBuffers
     bool tessellation = false;        // PipelineDesc::tessControlShader / tessEvalShader
     bool meshShaders = false;         // PipelineDesc::taskShader / meshShader (VK_EXT_mesh_shader)
@@ -292,7 +294,7 @@ public:
 class CommandList {
 public:
     virtual ~CommandList() = default;
-    // `pixels` is rect.h rows of rect.w texels, tightly packed, top row first.
+    // `pixels` is rect.h rows of rect.w texels, tightly packed, top row first (BC7: rows of blocks).
     virtual void uploadTexture(TextureH texture, const Rect& rect, std::span<const std::byte> pixels) = 0;
     // The same into mip level `level` of a texture made with TextureDesc::mipLevels; level 0 is uploadTexture.
     virtual void uploadTextureLevel(TextureH texture, std::uint32_t level, const Rect& rect,
@@ -393,6 +395,14 @@ public:
     // rows top row first.
     virtual Result<void> readback(TextureH texture, const Rect& rect, std::span<std::byte> rgba8) = 0;
     virtual void waitIdle() = 0;
+
+    // Video memory in use and what the process should stay below, in bytes; used 0 and budget 0 when the driver does
+    // not tell.
+    struct MemoryUse {
+        std::uint64_t used = 0;
+        std::uint64_t budget = 0;
+    };
+    virtual MemoryUse memoryUse() const { return {}; }
 
     // GPU timing costs a query per command list, so it runs only while profiling is on.
     virtual void setProfiling(bool /*on*/) {}

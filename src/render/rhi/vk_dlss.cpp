@@ -367,7 +367,9 @@ bool Dlss::evaluate(VkCommandBuffer cmd, const UpscaleFrame& f) {
         return impl_->evaluateFeature(sl::kFeatureDLSS, *token, inputs, static_cast<std::uint32_t>(std::size(inputs)),
                                       cmd);
     };
-    const sl::Result r = run();
+    // Out of video memory is a warning given after the picture was made (Streamline's sl.common): DLSS did its work.
+    sl::Result r = run();
+    if (r == sl::Result::eWarnOutOfVRAM) r = sl::Result::eOk;
     if (r == sl::Result::eOk && g_errors.load() == errors) {
         impl_->failures = 0;
         return true;

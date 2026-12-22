@@ -162,6 +162,13 @@
       "labels": ["Off", "On"]
     },
     {
+      "label": "Split_Screen",
+      "kind": "choice",
+      "setting": "split_screen",
+      "values": [0, 1],
+      "labels": ["ui.options.split_screen.side_by_side", "ui.options.split_screen.stacked"]
+    },
+    {
       "label": "Show_Multiplayer",
       "kind": "choice",
       "setting": "show_multiplayer",

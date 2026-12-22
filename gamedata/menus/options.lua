@@ -228,8 +228,7 @@ define_group("fog", {
     vulkan(setting("god_rays")),
 })
 
--- The AI upscalers are a desktop's: a phone or tablet has neither (src/engine/app/texture_upscale.cpp). AI Upscaling is
--- no part of a preset: it stays as the player set it, and while it is on a warning in red says what it costs.
+-- Model upscaling is a desktop's (a phone or tablet has none) and no part of a preset: it stays as the player set it.
 define_group("textures", {
     vulkan(setting("upscaler")),
     vulkan(setting("upscale_quality")),
@@ -239,11 +238,6 @@ define_group("textures", {
     setting("texture_filter"),
     desktop(vulkan(setting("model_upscaling"))),
     desktop(vulkan(setting("ground_relief"))),
-    desktop(setting("texture_upscale")),
-    desktop(only({
-        kind = "info", id = "texture_upscale.warning", small = true, cut = "wrap", value_tone = "warning",
-        label = "ui.options.texture_upscale.warning",
-    }, { key = "texture_upscale", none = { 0 } })),
 })
 
 -- KHR ray tracing; the effects show while the master row is on. A phone or tablet has none: the trace alone took
@@ -305,6 +299,7 @@ sh.menu.define(offers_restart({
         setting("graphics_preset"),
         desktop(setting("resolution")),
         desktop(setting("fullscreen")),
+        desktop(setting("split_screen")),
         setting("render_scale"),
         setting("fps_cap"),
     }, "screen"),
@@ -427,6 +422,13 @@ sh.menu.define{
         advanced(setting("pause_menu_on_back")),
         -- Where Harry has no paper map he draws one himself (a GAMEPLAY CHANGE).
         setting("drawn_map"),
+        -- The monsters hunt as a pack (a GAMEPLAY CHANGE, engine/combat/enemy_pack.h).
+        setting("smart_enemies"),
+        -- The modern play options (GAMEPLAY CHANGES, engine/player/modern_play.h).
+        setting("dodge"),
+        setting("hit_feel"),
+        setting("weapon_wheel"),
+        setting("stealth"),
         game("weapon_control"),
         game("blood_color"),
         game("view_control"),

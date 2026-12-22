@@ -1,24 +1,66 @@
-# Silent Hill PC
+# Silent Hill PC: Ultimate Edition
 
-[![Checks](https://github.com/keklick1337/silent-hill-pc/actions/workflows/check.yml/badge.svg)](https://github.com/keklick1337/silent-hill-pc/actions/workflows/check.yml)
-[![Build Linux](https://github.com/keklick1337/silent-hill-pc/actions/workflows/build-linux.yml/badge.svg)](https://github.com/keklick1337/silent-hill-pc/actions/workflows/build-linux.yml)
-[![Build Windows](https://github.com/keklick1337/silent-hill-pc/actions/workflows/build-windows.yml/badge.svg)](https://github.com/keklick1337/silent-hill-pc/actions/workflows/build-windows.yml)
-[![Build macOS](https://github.com/keklick1337/silent-hill-pc/actions/workflows/build-macos.yml/badge.svg)](https://github.com/keklick1337/silent-hill-pc/actions/workflows/build-macos.yml)
-[![Build Android](https://github.com/keklick1337/silent-hill-pc/actions/workflows/build-android.yml/badge.svg)](https://github.com/keklick1337/silent-hill-pc/actions/workflows/build-android.yml)
-[![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/RBnthNWfe)
+[![Build Windows](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-windows.yml/badge.svg?branch=detailed-characters)](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-windows.yml)
+[![Build Linux](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-linux.yml/badge.svg?branch=detailed-characters)](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-linux.yml)
+[![Build macOS](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-macos.yml/badge.svg?branch=detailed-characters)](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-macos.yml)
+[![Build Android](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-android.yml/badge.svg?branch=detailed-characters)](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-android.yml)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-say_thanks-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/funregis)
 
-A from-scratch engine that plays **Silent Hill** (PlayStation, 1999) on Windows, Linux, macOS and Android from **your own disc image**.
+**This is a fork** of [Silent Hill PC](https://github.com/keklick1337/silent-hill-pc) by [keklick1337](https://github.com/keklick1337), a from-scratch engine that plays **Silent Hill** (PlayStation, 1999) from **your own disc image**. *[En français](#en-français)*
 
-- **No game files included.** The first start reads your disc image and converts its models, textures, sound, video and font into `gamedata/` beside the game. Only the English game text is in the repository ([COPYRIGHT.md](COPYRIGHT.md), section 3). Without a disc image there is nothing to play.
-- **Not an emulator, not a decompilation build.** The game's behaviour is written anew, with the community decompilation [silent-hill-decomp](https://github.com/shdecompilations/silent-hill-decomp) read as a description. Maps, events, characters, items and weapons are data and Lua in [`gamedata/`](gamedata/).
-- **Plays like the original**, about 1:1: controls, camera, story, enemies, items and puzzles. Anything that changes the rules is an option marked `GAMEPLAY CHANGE`, off by default.
-- **Not affiliated with Konami.** A personal, non-commercial project.
+It is the version of the game I would have liked to have when it came out: the same town, the same fog and the same story, with today's picture, livelier fights, monsters that hunt together and a friend on the other half of the screen. **Some people will love it, others will not**, and that is fine:
 
-Discord for players, modders and contributors: [discord.gg/RBnthNWfe](https://discord.gg/RBnthNWfe).
+- if you want the game as it was, about 1:1, play the [original project](https://github.com/keklick1337/silent-hill-pc): that is its goal, and it does it very well;
+- if you like some of the changes only, each of them is an option you can switch off.
+
+The engine, the import of the disc, the tools, the translations and the online co-op are the work of keklick1337 and the contributors of the original project. Without them there would be nothing here to add to.
+
+If this version gave you a good evening, you can say thanks here: **[ko-fi.com/funregis](https://ko-fi.com/funregis)**. It is a tip and nothing else: the game is free, complete, and nothing is sold or kept back.
+
+## What this fork adds
+
+Everything below is on by default unless it says otherwise. What changes the rules of the game is marked `GAMEPLAY CHANGE` in `config.cfg`.
+
+### Playing
+
+| Addition | What it does | Switch in `config.cfg` |
+| --- | --- | --- |
+| **Dodge** | A quick step in the direction Harry moves (on the spot: backwards) that lets a blow pass. | `dodge` |
+| **Blows you can feel** | A hit that lands holds the picture for an instant, shakes it and pushes the monster back, more for a hammer than for a knife. | `hit_feel` |
+| **Quick keys** | Turn round, heal and take the next weapon without opening the inventory. | their keys |
+| **Weapon wheel** | Hold a key: time slows down, and weapons and healing items are picked with the mouse or the stick. | `weapon_wheel` |
+| **Stealth** | Flashlight off, radio off and walking, Harry is noticed from much nearer. | `stealth` |
+| **Monsters that hunt as a pack** | One that sees or hears Harry remembers where he is for a while and brings the others nearby with it. | `smart_enemies` |
+| **Two players on one screen** | *Multiplayer > Split Screen*, side by side or one above the other. Both play Harry, the second in other clothes; scenes and ways out wait for both. [How it works](docs/coop/split-screen.md). | `split_screen` |
+| **Helping a partner up** | In a shared game, hold the action button beside a fallen partner to bring them back on the spot. | |
+
+In a multiplayer game the weapon wheel and the blows never slow the clock down, so the players stay together.
+
+### Picture
+
+- **Ray tracing**: a new denoiser that follows moving objects, steadier light from the lamps of the map, relief on surfaces and damp ground.
+- **NVIDIA DLSS and DLAA, AMD FSR**, chosen in the quick setup, which downloads their files from NVIDIA and AMD (Windows, Vulkan). See [docs/PLAYING.md](docs/PLAYING.md#nvidia-dlss-and-amd-fsr).
+- **Ground relief**: the floors get real depth from their pictures.
+- **Large replacement textures and detailed character models** of mods stay sharp and calm in the distance.
+
+### Smoothness
+
+- Pictures, models and characters load in the background, and the rest of the map is prepared ahead, to avoid stutters.
+- Large replacement textures are packed for the graphics card and take about a quarter of the video memory.
+- A texture cache that survives a change of map, work spread over more processor cores, and a priority setting for a busy PC.
+- Mods no longer slow down the start of the game or the multiplayer menu.
+
+### For people who make mods
+
+Lua can now set the reach of the fog, the light of the world, the power of the flashlight and the health of monsters, preload a character model, and take over the use of an item; a paper map holds up to 1024 strokes. See the [Lua API reference](docs/modding/lua-api.md).
+
+### Removed
+
+The AI texture upscaler of the original project. Texture packs made beforehand work as mods.
 
 ## Screenshots
 
-Vulkan renderer with ray tracing, 1920x1080, from the author's own disc.
+Vulkan renderer with ray tracing, 1920x1080, taken by the author of the original project from their own disc.
 
 <table>
   <tr>
@@ -31,37 +73,37 @@ Vulkan renderer with ray tracing, 1920x1080, from the author's own disc.
   </tr>
 </table>
 
-## Features
+## What it keeps from the original project
 
-- **Instant loading**, 60 fps, widescreen, any resolution, windowed or borderless fullscreen.
-- **Graphics presets** from `original` (the console's look) to `ultra_rtx` (HDR, volumetric fog, sun shadows, ray tracing), with the fog, the darkness and the flashlight kept. Renderers: OpenGL 3.3, Vulkan and SDL3 GPU.
+- **No game files included.** The first start reads your disc image and converts its models, textures, sound, video and font into `gamedata/` beside the game. Only the English game text is in the repository ([COPYRIGHT.md](COPYRIGHT.md), section 3). Without a disc image there is nothing to play.
+- **Not an emulator, not a decompilation build.** The game's behaviour is written anew, with the community decompilation [silent-hill-decomp](https://github.com/shdecompilations/silent-hill-decomp) read as a description.
+- **Instant loading**, 60 fps, widescreen, any resolution, windowed or borderless fullscreen, with renderers for OpenGL 3.3, Vulkan and SDL3 GPU and presets from `original` (the console's look) to `ultra_rtx`.
 - **Keyboard, mouse, controllers and touch**, all rebindable.
-- **Mods** made of data and sandboxed Lua, switched on in *Options > Mods*, plus built-in modding tools (F2).
-- **14 languages**: Arabic, Chinese (Simplified and Traditional), English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Turkish.
-- **Optional gameplay changes** such as save anywhere and quick save, all off by default.
+- **Mods** made of data and sandboxed Lua, plus built-in modding tools (F2).
+- **Online co-op**, and **14 languages**: Arabic, Chinese (Simplified and Traditional), English, French, German, Italian, Japanese, Korean, Polish, Portuguese, Russian, Spanish, Turkish.
 
-Status: in development. All 43 maps load and play; recorded routes are replayed tick for tick as regression tests. Linux is the main platform; the Windows build is cross-compiled and tested under Wine, so reports from real Windows machines are welcome. Bugs go to the [issues](https://github.com/keklick1337/silent-hill-pc/issues).
+Status: in development. I play and test this fork on Windows; the other systems are compiled but hardly tried. A bug of this version goes to [its own issues](https://github.com/funregis/silent-hill-pc-ue/issues), not to the original project.
 
 ## What you need
 
 - A disc image of **Silent Hill, NTSC USA, version 1.1 (`SLUS-007.07`)** made from your own disc: `.bin` + `.cue`, a `.bin` alone or a raw `.iso`, always with full 2352-byte sectors, or a `.zip` of them. An ordinary 2048-byte `.iso` does not work: it has lost the audio and video. PAL and Japanese discs are untested.
 - Windows 10/11 (64-bit), Linux with glibc 2.39 or newer, macOS 13.3 or newer, or Android with Vulkan.
 - A GPU with OpenGL 3.3, or Vulkan for the newer graphics. Without a GPU the game still runs, slowly, on the CPU.
-- About 2 GB of free disk space (up to 2 GB more for the optional AI texture upscaling).
+- About 2 GB of free disk space.
 
 ## Download and play
 
-1. Get the latest build from the [Releases page](https://github.com/keklick1337/silent-hill-pc/releases): Windows `.zip`, Linux `.tar.gz`, macOS `.dmg` (`arm64` for Apple silicon, `x86_64` for Intel), Android `.apk` (`universal` fits any device).
+1. Get the latest build from the [Windows builds page](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-windows.yml?query=branch%3Adetailed-characters): open the newest run with a green mark and take `SilentHillPC-windows-x86_64` under *Artifacts* (GitHub asks you to sign in). [Linux](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-linux.yml?query=branch%3Adetailed-characters), [macOS](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-macos.yml?query=branch%3Adetailed-characters) and [Android](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-android.yml?query=branch%3Adetailed-characters) are built the same way.
 2. Unpack it anywhere you can write to, and put your disc image beside the executable (or in a `data/` folder next to it).
-3. Start `SilentHillPC`. The first start asks for language and graphics, then imports the disc once (from half a minute to a few minutes).
+3. Start `SilentHillPC-ue`. The first start asks for language and graphics, then imports the disc once (from half a minute to a few minutes).
 
-**Updating:** unpack the new release over the old folder. Settings, saves, mods and the imported data stay.
+**Updating:** unpack the new build over the old folder. Settings, saves, mods and the imported data stay. The game's own update notice announces the releases of the original project, which do not contain what this fork adds; it can be switched off with `check_updates = 0`.
 
 macOS, Android, command-line options, the Linux menu entry and more: **[docs/PLAYING.md](docs/PLAYING.md)**.
 
 ## Controls
 
-Everything can be rebound in *Options > Controls*. The controller uses the PlayStation layout. Touch controls: [docs/PLAYING.md](docs/PLAYING.md#touch-controls).
+Everything can be rebound in *Options > Controls*. The controller uses the PlayStation layout. Controller and touch controls: [docs/PLAYING.md](docs/PLAYING.md).
 
 | Action | Keyboard and mouse |
 | --- | --- |
@@ -69,6 +111,9 @@ Everything can be rebound in *Options > Controls*. The controller uses the PlayS
 | Run (hold) | Shift |
 | Interact, confirm | Space, Enter |
 | Ready weapon (hold) / attack | Right mouse button or Z / left mouse button or Left Ctrl |
+| **Dodge** / **turn round** | Left Alt / C |
+| **Heal** / **next weapon** | H / X |
+| **Weapon wheel** (hold) | G |
 | Flashlight / reload | F / R |
 | Inventory / map | Tab or I / M |
 | Pause, back | Pause / Esc |
@@ -78,14 +123,14 @@ Everything can be rebound in *Options > Controls*. The controller uses the PlayS
 
 Most settings are in the in-game *Options*. All of them, with explanations, are in `config.cfg` beside the executable (defaults: [assets/config.cfg](assets/config.cfg)). Renderers, differences from the original and troubleshooting: [docs/PLAYING.md](docs/PLAYING.md).
 
-**Something went wrong?** Set `log_file = 1` in `config.cfg`, reproduce the problem and attach the newest file of `logs/` to an [issue](https://github.com/keklick1337/silent-hill-pc/issues).
+**Something went wrong?** Set `log_file = 1` in `config.cfg`, reproduce the problem and attach the newest file of `logs/` to an [issue](https://github.com/funregis/silent-hill-pc-ue/issues).
 
 ## Mods
 
-Import a mod in *Options > Mods > Import mods* (a folder or a `.zip`), switch it on and let the game restart. With an empty `mods/` folder the game is the original.
+Import a mod in *Options > Mods > Import mods* (a folder or a `.zip`), switch it on and let the game restart. Mods made for the original project work here too.
 
 - Modding guide: [docs/modding/](docs/modding/README.md), with the [Lua API reference](docs/modding/lua-api.md) and the [modding tools](docs/modding/tools.md).
-- Example mods: [examples/mods/](examples/mods/README.md), also in every release as `SilentHillPC-<version>-example-mods.zip`.
+- Example mods: [examples/mods/](examples/mods/README.md).
 
 ## Building and contributing
 
@@ -94,16 +139,34 @@ On Linux:
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
-cd build && ./SilentHillPC --image "/path/to/Silent Hill (v1.1).cue"
+cd build && ./SilentHillPC-ue --image "/path/to/Silent Hill (v1.1).cue"
 ```
 
 Dependencies, Windows, macOS and Android builds: [docs/BUILDING.md](docs/BUILDING.md). Running the checks: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Code, testing, translations and mods are welcome: start with **[CONTRIBUTING.md](CONTRIBUTING.md)**. [docs/README.md](docs/README.md) lists every document.
 
+## En français
+
+**Ceci est un fork** de [Silent Hill PC](https://github.com/keklick1337/silent-hill-pc) de keklick1337, un moteur réécrit de zéro qui fait tourner Silent Hill (PlayStation, 1999) à partir de **votre propre image disque**.
+
+C'est la version du jeu que j'aurais aimé avoir quand il est sorti : la même ville, le même brouillard et la même histoire, avec une image d'aujourd'hui, des combats plus vivants, des monstres qui chassent ensemble et un ami sur l'autre moitié de l'écran. **Ça va plaire à certains, à d'autres non**, et c'est très bien ainsi. Pour retrouver le jeu tel qu'il était, prenez le [projet d'origine](https://github.com/keklick1337/silent-hill-pc). Et si seuls certains changements vous plaisent, chacun se désactive dans les options.
+
+**Ce que ce fork ajoute :**
+
+- **Jeu** : esquive (Alt gauche), coups qui portent, demi-tour (C), soin (H) et changement d'arme (X) rapides, roue des armes qui ralentit le temps (G maintenu), discrétion quand la lampe et la radio sont éteintes et que l'on marche, monstres qui chassent en meute.
+- **À deux** : écran partagé horizontal ou vertical, le deuxième joueur dans d'autres vêtements, les scènes et les sorties qui attendent les deux joueurs, et un partenaire tombé que l'on relève sur place.
+- **Image** : ray tracing plus stable, relief des surfaces, sol humide, relief du sol, DLSS, DLAA et FSR.
+- **Fluidité** : chargements en arrière-plan, textures compressées dans la mémoire vidéo, cache de textures, meilleur partage entre les cœurs du processeur.
+- **Mods** : brouillard, lumière du monde, puissance de la lampe et santé des monstres réglables en Lua.
+
+Le moteur, l'import du disque, les outils, les traductions et le jeu en ligne sont l'œuvre de keklick1337 et des contributeurs du projet d'origine : merci à eux.
+
+Si cette version vous a fait passer un bon moment, vous pouvez me remercier ici : **[ko-fi.com/funregis](https://ko-fi.com/funregis)**. C'est un pourboire, rien d'autre : le jeu est gratuit et complet, et rien n'est vendu.
+
 ## License and credits
 
-Free software under the **GNU General Public License, version 3 or later** ([LICENSE](LICENSE)). [COPYRIGHT.md](COPYRIGHT.md) says which part is whose and under which terms.
+Free software under the **GNU General Public License, version 3 or later** ([LICENSE](LICENSE)), like the project it comes from. [COPYRIGHT.md](COPYRIGHT.md) says which part is whose and under which terms.
 
-Thanks to [boygo2239](https://github.com/boygo2239) for the Traditional Chinese translation, [fmil95](https://github.com/fmil95) for testing the game a lot and helping to find bugs, the contributors of [silent-hill-decomp](https://github.com/shdecompilations/silent-hill-decomp), and the authors of the libraries, fonts and data the engine uses (listed in [COPYRIGHT.md](COPYRIGHT.md), section 2).
+Thanks to [keklick1337](https://github.com/keklick1337), the author of Silent Hill PC, and, with the original project, to [boygo2239](https://github.com/boygo2239) for the Traditional Chinese translation, [fmil95](https://github.com/fmil95) for testing the game a lot and helping to find bugs, the contributors of [silent-hill-decomp](https://github.com/shdecompilations/silent-hill-decomp), and the authors of the libraries, fonts and data the engine uses (listed in [COPYRIGHT.md](COPYRIGHT.md), section 2).
 
 ## Legal
 
