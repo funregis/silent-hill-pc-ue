@@ -176,6 +176,7 @@
     "ui.title.update_available": "VERSION {version} IS AVAILABLE",
     "ui.title.update_open": "DOWNLOAD",
     "ui.title.update_later": "LATER",
+    "ui.title.support": "SAY THANKS (KO-FI)",
     "ui.editor.story": "Story: {story}",
     "ui.editor.story_note": "The editor shows every map as this story has it, and a map warp starts the map in it.",
     "ui.editor.story_view_only": "View only: the running game is {story}. Its flags and scripts stay that story's until a map warp.",

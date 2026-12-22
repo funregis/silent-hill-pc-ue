@@ -155,6 +155,7 @@
     "ui.title.update_available": "VERSÃO {version} DISPONÍVEL",
     "ui.title.update_open": "BAIXAR",
     "ui.title.update_later": "MAIS TARDE",
+    "ui.title.support": "AGRADECER (KO-FI)",
     "ui.editor.story": "História: {story}",
     "ui.editor.story_note": "O editor mostra cada mapa como esta história o tem, e uma troca de mapa inicia o mapa nela.",
     "ui.editor.story_view_only": "Só visualização: o jogo em curso é {story}. As suas flags e scripts continuam a ser dessa história até uma troca de mapa.",

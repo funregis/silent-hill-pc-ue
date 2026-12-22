@@ -20,6 +20,7 @@
 #include "engine/config/pc_config.h"
 #include "engine/coop/coop_api.h"
 #include "engine/coop/coop_link.h"
+#include "engine/debug/overlay/debug_overlay.h"
 #include "engine/game_state/game_state.h"
 #include "engine/game_state/session.h"
 #include "engine/gameflow/flow_data.h"
@@ -490,6 +491,12 @@ public:
     const char* update_question() const override { return g_update_offer ? g_update_offer->question.c_str() : ""; }
     const char* update_answer(int index) const override {
         return sh::i18n::ui_menu_text(index == 0 ? "ui.title.update_open" : "ui.title.update_later");
+    }
+    void open_web_page(const std::string& url) override {
+        const bool opened = Sh_OpenUrl(url.c_str()) != 0;
+        SH_LOG_INFO(GAME, "[TITLE] %s %s", opened ? "opened" : "could not open", url.c_str());
+        // Without a browser the address on the screen is what is left to give.
+        if (!opened) sh::debug::show_toast(url.c_str(), sh::debug::ToastKind::Error);
     }
     void open_update_page() override {
         if (!g_update_offer) {

@@ -176,6 +176,7 @@
     "ui.title.update_available": "LA VERSION {version} EST SORTIE",
     "ui.title.update_open": "TÉLÉCHARGER",
     "ui.title.update_later": "PLUS TARD",
+    "ui.title.support": "DIRE MERCI (KO-FI)",
     "ui.editor.story": "Histoire : {story}",
     "ui.editor.story_note": "L'éditeur montre chaque carte telle que cette histoire l'a, et un changement de carte la lance dans cette histoire.",
     "ui.editor.story_view_only": "Affichage seulement : la partie en cours est {story}. Ses drapeaux et ses scripts restent ceux de cette histoire jusqu'à un changement de carte.",

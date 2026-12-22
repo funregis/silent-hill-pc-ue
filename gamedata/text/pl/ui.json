@@ -155,6 +155,7 @@
     "ui.title.update_available": "DOSTĘPNA WERSJA {version}",
     "ui.title.update_open": "POBIERZ",
     "ui.title.update_later": "PÓŹNIEJ",
+    "ui.title.support": "PODZIĘKUJ (KO-FI)",
     "ui.editor.story": "Historia: {story}",
     "ui.editor.story_note": "Edytor pokazuje każdą mapę tak, jak ma ją ta historia, a przejście na mapę uruchamia ją w tej historii.",
     "ui.editor.story_view_only": "Tylko podgląd: trwająca gra to {story}. Jej flagi i skrypty pozostają flagami tej historii do przejścia na mapę.",

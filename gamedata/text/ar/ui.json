@@ -176,6 +176,7 @@
     "ui.title.update_available": "الإصدار {version} متاح",
     "ui.title.update_open": "تنزيل",
     "ui.title.update_later": "لاحقًا",
+    "ui.title.support": "قل شكرًا (KO-FI)",
     "ui.editor.story": "القصة: {story}",
     "ui.editor.story_note": "يعرض المحرر كل خريطة كما هي في هذه القصة، والانتقال إلى خريطة يبدأها في هذه القصة.",
     "ui.editor.story_view_only": "للعرض فقط: اللعبة الجارية هي {story}. تبقى أعلامها وسكربتاتها لتلك القصة حتى الانتقال إلى خريطة.",

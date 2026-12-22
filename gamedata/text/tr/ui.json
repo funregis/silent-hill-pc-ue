@@ -176,6 +176,7 @@
     "ui.title.update_available": "SÜRÜM {version} ÇIKTI",
     "ui.title.update_open": "İNDİR",
     "ui.title.update_later": "SONRA",
+    "ui.title.support": "TEŞEKKÜR ET (KO-FI)",
     "ui.editor.story": "Hikaye: {story}",
     "ui.editor.story_note": "Düzenleyici her haritayı bu hikayedeki haliyle gösterir; haritaya geçiş, haritayı bu hikayede başlatır.",
     "ui.editor.story_view_only": "Yalnızca görünüm: süren oyun {story}. Bayrakları ve betikleri bir harita geçişine kadar o hikayenin kalır.",

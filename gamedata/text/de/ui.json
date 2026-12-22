@@ -176,6 +176,7 @@
     "ui.title.update_available": "VERSION {version} IST DA",
     "ui.title.update_open": "HERUNTERLADEN",
     "ui.title.update_later": "SPÄTER",
+    "ui.title.support": "DANKE SAGEN (KO-FI)",
     "ui.editor.story": "Geschichte: {story}",
     "ui.editor.story_note": "Der Editor zeigt jede Karte so, wie diese Geschichte sie hat; ein Kartenwechsel startet die Karte in ihr.",
     "ui.editor.story_view_only": "Nur Ansicht: Das laufende Spiel ist {story}. Seine Flags und Skripte bleiben bis zu einem Kartenwechsel die dieser Geschichte.",

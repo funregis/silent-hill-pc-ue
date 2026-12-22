@@ -176,6 +176,7 @@
     "ui.title.update_available": "新版本 {version} 已發布",
     "ui.title.update_open": "下載",
     "ui.title.update_later": "稍後",
+    "ui.title.support": "表示感謝 (KO-FI)",
     "ui.editor.story": "故事：{story}",
     "ui.editor.story_note": "編輯器按此故事中的樣子顯示每張地圖，切換地圖時會以此故事開始該地圖。",
     "ui.editor.story_view_only": "僅供檢視：正在執行的遊戲是{story}。在切換地圖之前，其旗標和腳本仍屬於那個故事。",

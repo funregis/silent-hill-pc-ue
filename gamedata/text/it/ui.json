@@ -176,6 +176,7 @@
     "ui.title.update_available": "È USCITA LA VERSIONE {version}",
     "ui.title.update_open": "SCARICA",
     "ui.title.update_later": "PIÙ TARDI",
+    "ui.title.support": "RINGRAZIA (KO-FI)",
     "ui.editor.story": "Storia: {story}",
     "ui.editor.story_note": "L'editor mostra ogni mappa come la ha questa storia, e un cambio di mappa la avvia in essa.",
     "ui.editor.story_view_only": "Solo vista: la partita in corso è {story}. I suoi flag e script restano di quella storia fino a un cambio di mappa.",

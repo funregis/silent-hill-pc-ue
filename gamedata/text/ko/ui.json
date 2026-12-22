@@ -176,6 +176,7 @@
     "ui.title.update_available": "새 버전 {version} 출시",
     "ui.title.update_open": "다운로드",
     "ui.title.update_later": "나중에",
+    "ui.title.support": "고마움 전하기 (KO-FI)",
     "ui.editor.story": "스토리: {story}",
     "ui.editor.story_note": "에디터는 모든 맵을 이 스토리에서의 모습으로 보여 주며, 맵 이동은 그 스토리로 맵을 시작합니다.",
     "ui.editor.story_view_only": "보기 전용: 진행 중인 게임은 {story}입니다. 맵을 이동할 때까지 플래그와 스크립트는 그 스토리의 것으로 남습니다.",

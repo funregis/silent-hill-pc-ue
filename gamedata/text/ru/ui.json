@@ -161,6 +161,7 @@
     "ui.title.update_available": "ВЫШЛА ВЕРСИЯ {version}",
     "ui.title.update_open": "СКАЧАТЬ",
     "ui.title.update_later": "ПОЗЖЕ",
+    "ui.title.support": "СКАЗАТЬ СПАСИБО (KO-FI)",
     "ui.editor.story": "История: {story}",
     "ui.editor.story_note": "Редактор показывает каждую карту такой, какой она есть в этой истории, а переход на карту запускает её в этой истории.",
     "ui.editor.story_view_only": "Только просмотр: идущая игра — {story}. Её флаги и скрипты остаются флагами той истории до перехода на карту.",

@@ -176,6 +176,7 @@
     "ui.title.update_available": "新バージョン {version} があります",
     "ui.title.update_open": "ダウンロード",
     "ui.title.update_later": "あとで",
+    "ui.title.support": "お礼を伝える (KO-FI)",
     "ui.editor.story": "ストーリー：{story}",
     "ui.editor.story_note": "エディターは各マップをこのストーリーでの状態で表示し、マップ移動はそのストーリーでマップを開始します。",
     "ui.editor.story_view_only": "表示のみ：実行中のゲームは{story}です。マップ移動まで、フラグとスクリプトはそのストーリーのままです。",
