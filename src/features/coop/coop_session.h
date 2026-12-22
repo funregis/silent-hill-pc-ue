@@ -480,7 +480,11 @@ private:
     void send_drops(int peer);
     void drops_frame();
     void take_revive(int peer, const sh::net::Revive& r);
-    void revive_here();
+    // Brings a fallen partner back beside this player.
+    void send_revive(int player);
+    // The action button held beside a fallen partner helps him up (coop.json "revive").
+    void revive_beside_frame(std::uint64_t now);
+    int fallen_beside() const;
     void give_kit();
     void draw_partner_bodies(std::vector<const void*>& lights);
     void overlay();
@@ -717,6 +721,9 @@ private:
     std::vector<std::uint32_t> start_own_;
     bool start_story_flags_ = false;
     std::uint64_t wait_notice_ms_ = 0;
+    int helping_ = -1;                    // the fallen partner this player is helping up, -1: nobody
+    std::uint64_t helping_ms_ = 0;        // since when
+    std::uint64_t help_hint_ms_ = 0;      // when he was last told how
     std::map<int, SharedEnemy> enemies_;  // by NPC slot
     // A partner's blow this player takes now (friendly fire): his facing and when, until Harry's script reacts.
     int blow_yaw_ = -1;

@@ -335,7 +335,7 @@ Result<Rules> parse_rules(std::string_view text) {
         rules.late_tools = r.boolean(*late, "tools", rules.late_tools);
     }
     if (const Value* rv = root.find("revive")) {
-        r.keys(*rv, {"question", "health_percent", "health_steps"}, "revive");
+        r.keys(*rv, {"question", "health_percent", "health_steps", "beside_radius_m", "beside_hold_s"}, "revive");
         rules.revive_question = r.text(*rv, "question", rules.revive_question);
         rules.revive_health_steps = r.percent_steps(*rv, "health_steps", rules.revive_health_steps);
         if (rules.revive_health_steps.back() > 100) {
@@ -345,6 +345,8 @@ Result<Rules> parse_rules(std::string_view text) {
         // A mod that lists other steps alone keeps a default among them.
         rules.revive_health_percent = std::clamp(rules.revive_health_percent, rules.revive_health_steps.front(),
                                                  rules.revive_health_steps.back());
+        rules.revive_radius = r.metres(*rv, "beside_radius_m", rules.revive_radius);
+        rules.revive_hold_ms = r.milliseconds(*rv, "beside_hold_s", rules.revive_hold_ms);
     }
     if (const Value* net = root.find("network")) {
         r.keys(*net,

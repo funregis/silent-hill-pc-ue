@@ -154,6 +154,9 @@ struct Rules {
     // steps the host picks it among (1 to 100).
     int revive_health_percent = 50;
     std::vector<int> revive_health_steps{10, 25, 50, 75, 100};
+    // Beside a fallen partner: how near, and how long the action button is held to help him up (0: save points only).
+    std::int32_t revive_radius = 3 * 4096 / 2;
+    int revive_hold_ms = 3000;
     // A player who joins a game in progress: copies of the host's weapons (guns with one full magazine and no
     // spare ammunition) and of his tools; no consumables, no story items. He appears where the host stands.
     // A fallen player's consumables lie where he fell for anyone to take (death_drops); off: they are lost.
