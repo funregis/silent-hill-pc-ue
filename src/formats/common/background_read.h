@@ -42,6 +42,12 @@ public:
         return task;
     }
 
+    // Puts a task that no worker has begun yet before the work that is not urgent: something on the screen now waits
+    // for what was started ahead of its use.
+    static void hurry(const std::shared_ptr<BackgroundTask>& task) {
+        run_in_background([task] { task->run(); }, true);
+    }
+
     // Reads the file at `path` (a full path, also the key) and parses its bytes with `parse`; the result is empty
     // when the file cannot be read.
     static std::shared_ptr<BackgroundTask> read(std::string path,

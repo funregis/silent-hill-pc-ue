@@ -540,9 +540,12 @@ void start_texture_decodes(std::span<const std::pair<std::string, int>> wanted) 
     const auto until = std::chrono::steady_clock::now() + kDrawReadBudget;
     for (const auto& key : wanted) {
         if (s.textures.count(key) || s.unreadable.count(key)) continue;
-        if (!s.early_textures.count(key)) {
+        const auto early = s.early_textures.find(key);
+        if (early == s.early_textures.end()) {
             if (std::chrono::steady_clock::now() >= until) break;
             if (!start_texture_decode(s, key, true)) continue;
+        } else if (!s.early_for_draw.count(key)) {
+            BackgroundTask<Result<SceneTexture>>::hurry(early->second);  // read ahead behind the whole map's pictures
         }
         s.early_for_draw.insert(key);
     }
