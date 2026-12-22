@@ -81,6 +81,9 @@ struct Store {
     std::map<std::pair<std::string, int>, std::shared_ptr<BackgroundTask<Result<SceneTexture>>>> early_textures;
     std::deque<std::pair<std::string, int>> early_texture_queue;
     std::vector<std::string> early_texture_cells;
+    // The decodes the renderer started for the meshes it is about to draw (start_texture_decodes): kept when the
+    // cells around the player change, since the meshes wait for them.
+    std::set<std::pair<std::string, int>> early_for_draw;
 };
 
 // The early read of `path` in `early`, taken out of it: true with the parse in `parsed` (left empty when the file
@@ -99,6 +102,7 @@ void drop_early_textures(Store& s) {
     s.early_textures.clear();
     s.early_texture_queue.clear();
     s.early_texture_cells.clear();
+    s.early_for_draw.clear();
 }
 
 Store& store() {
@@ -298,6 +302,7 @@ namespace {
 bool take_early_texture(Store& s, const std::pair<std::string, int>& key) {
     auto it = s.early_textures.find(key);
     if (it == s.early_textures.end()) return false;
+    s.early_for_draw.erase(key);
     std::shared_ptr<BackgroundTask<Result<SceneTexture>>> task = std::move(it->second);
     s.early_textures.erase(it);
     std::optional<Result<SceneTexture>> decoded = task->take();
@@ -312,6 +317,30 @@ bool take_early_texture(Store& s, const std::pair<std::string, int>& key) {
 
 // Reading the pictures stays on the game's thread (the reader keeps state of its own): this much of a frame.
 constexpr auto kEarlyReadBudget = std::chrono::microseconds(1000);
+// The same for the pictures of meshes about to be drawn: more, since something waits for them.
+constexpr auto kDrawReadBudget = std::chrono::microseconds(4000);
+
+// Reads the picture of `key` here and starts its decode, mip chain included, on a worker (early_textures); false
+// when the picture cannot be read. The same reads, in the same order, as prefetch_textures makes for it.
+bool start_texture_decode(Store& s, const std::pair<std::string, int>& key) {
+    std::optional<std::vector<std::uint8_t>> png = texture_bytes(key.first);
+    if (!png) return false;
+    const bool mipmapped = embedded(key.first) || (s.mipmap_query && s.mipmap_query(key.first));
+    std::optional<std::vector<std::uint8_t>> tim;
+    if (const std::string tim_path = tim_json_path(key.first); !tim_path.empty()) tim = s.reader(tim_path);
+    const int palette = key.second;
+    s.early_textures[key] = BackgroundTask<Result<SceneTexture>>::start(
+        [png = std::move(*png), tim = std::move(tim), palette, mipmapped]() -> std::optional<Result<SceneTexture>> {
+            Result<SceneTexture> decoded = decode_scene_texture(
+                png, tim ? std::span<const std::uint8_t>(*tim) : std::span<const std::uint8_t>(), palette);
+            if (decoded) {
+                decoded.value().mipmapped = mipmapped || hi_res(decoded.value());
+                if (decoded.value().mipmapped) decoded.value().levels = mip_levels(decoded.value());
+            }
+            return decoded;
+        });
+    return true;
+}
 
 }  // namespace
 
@@ -332,7 +361,8 @@ void prefetch_cell_textures(std::span<const std::string> stems) {
             }
         }
         // Decodes for cells that went out of reach are dropped; their textures decode at their first use as before.
-        std::erase_if(s.early_textures, [&](const auto& e) { return !seen.count(e.first); });
+        std::erase_if(s.early_textures,
+                      [&](const auto& e) { return !seen.count(e.first) && !s.early_for_draw.count(e.first); });
         s.early_texture_queue.assign(wanted.begin(), wanted.end());
     }
     const auto until = std::chrono::steady_clock::now() + kEarlyReadBudget;
@@ -340,24 +370,31 @@ void prefetch_cell_textures(std::span<const std::string> stems) {
         const std::pair<std::string, int> key = std::move(s.early_texture_queue.front());
         s.early_texture_queue.pop_front();
         if (s.textures.count(key) || s.early_textures.count(key)) continue;
-        // The same reads, in the same order, as prefetch_textures makes for the texture.
-        std::optional<std::vector<std::uint8_t>> png = texture_bytes(key.first);
-        if (!png) continue;
-        const bool mipmapped = embedded(key.first) || (s.mipmap_query && s.mipmap_query(key.first));
-        std::optional<std::vector<std::uint8_t>> tim;
-        if (const std::string tim_path = tim_json_path(key.first); !tim_path.empty()) tim = s.reader(tim_path);
-        const int palette = key.second;
-        s.early_textures[key] = BackgroundTask<Result<SceneTexture>>::start(
-            [png = std::move(*png), tim = std::move(tim), palette, mipmapped]() -> std::optional<Result<SceneTexture>> {
-                Result<SceneTexture> decoded = decode_scene_texture(
-                    png, tim ? std::span<const std::uint8_t>(*tim) : std::span<const std::uint8_t>(), palette);
-                if (decoded) {
-                    decoded.value().mipmapped = mipmapped || hi_res(decoded.value());
-                    if (decoded.value().mipmapped) decoded.value().levels = mip_levels(decoded.value());
-                }
-                return decoded;
-            });
+        start_texture_decode(s, key);
     }
+}
+
+void start_texture_decodes(std::span<const std::pair<std::string, int>> wanted) {
+    Store& s = store();
+    if (!s.reader) return;
+    // The files are read here, a few milliseconds of a frame at most; the rest are asked for again next frame
+    // (their meshes still wait).
+    const auto until = std::chrono::steady_clock::now() + kDrawReadBudget;
+    for (const auto& key : wanted) {
+        if (s.textures.count(key)) continue;
+        if (!s.early_textures.count(key)) {
+            if (std::chrono::steady_clock::now() >= until) break;
+            if (!start_texture_decode(s, key)) continue;
+        }
+        s.early_for_draw.insert(key);
+    }
+}
+
+bool texture_ready(const std::string& path, int palette) {
+    Store& s = store();
+    const auto key = std::make_pair(path, palette);
+    const auto it = s.early_textures.find(key);
+    return it == s.early_textures.end() || it->second->ready();
 }
 
 void prefetch_textures(std::span<const std::pair<std::string, int>> wanted) {

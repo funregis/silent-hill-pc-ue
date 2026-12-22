@@ -418,6 +418,12 @@ std::shared_ptr<const SceneTexture> find_texture(const std::string& path, int pa
 // frame would otherwise decode its large pictures one after another, seconds of a frozen frame. find_texture then
 // finds them.
 void prefetch_textures(std::span<const std::pair<std::string, int>> wanted);
+// The textures of `wanted` that are neither loaded nor being decoded: their pictures are read here and decoded on
+// workers, and nothing waits for them. texture_ready tells when find_texture would no longer wait: a mesh is drawn
+// once all of its pictures are, a frame or a few later, instead of the game standing still while a large picture
+// decodes (a 4096x4096 one took most of a second, mip chain included).
+void start_texture_decodes(std::span<const std::pair<std::string, int>> wanted);
+bool texture_ready(const std::string& path, int palette);
 // Every frame, the cells around the player (stems, any case): the textures of those cells whose area is read and
 // that are not loaded yet are read a few per frame and decoded on workers, so a cell that comes into the drawn window
 // finds them ready (prefetch_textures and find_texture take a decode under way, waiting for it if it is not done).

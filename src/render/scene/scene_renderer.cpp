@@ -726,6 +726,11 @@ struct SceneRenderer::Impl {
         if (m.texture.empty()) return {};
         const auto key = std::make_pair(m.texture, m.palette);
         if (auto it = textures.find(key); it != textures.end()) return it->second;
+        // Still decoding on a worker: asked again next frame rather than waited for.
+        if (!texture_ready(m.texture, m.palette)) {
+            waits = true;
+            return {};
+        }
         const std::shared_ptr<const SceneTexture> t = find_texture(m.texture, m.palette);
         if (!t) {
             textures.emplace(key, TextureH{});
@@ -1492,18 +1497,28 @@ Result<void> SceneRenderer::prepare(CommandList& cmd, const Frame& frame) {
         auto it = im.models.find(o.mesh.get());
         if (it == im.models.end() || (it->second.ok && it->second.textures_pending)) want(*o.mesh);
     }
-    if (wanted.size() > 1) prefetch_textures(wanted);
+    start_texture_decodes(wanted);
+    // A mesh new to the renderer waits, undrawn, until every picture it draws with is decoded: drawn at once, its
+    // pictures would decode on this thread (the game stood still for up to two seconds) or show white.
+    auto pictures_ready = [](const CellMesh& mesh) {
+        return std::all_of(mesh.materials.begin(), mesh.materials.end(), [](const CellMaterial& m) {
+            return m.texture.empty() || texture_ready(m.texture, m.palette);
+        });
+    };
     for (const CellRef& ref : frame.cells) {
-        auto [it, added] = im.cells.try_emplace(ref.stem);
-        if (!added) {
+        if (auto it = im.cells.find(ref.stem); it != im.cells.end()) {
             if (it->second.ok && it->second.textures_pending) im.resolve_textures(cmd, it->second);
             continue;
         }
-        it->second.mesh = find_cell(ref.stem);
-        if (!it->second.mesh) {
+        std::shared_ptr<const CellMesh> mesh = find_cell(ref.stem);
+        if (!mesh) {
             ++stats_.cells_missing;
+            im.cells.try_emplace(ref.stem);
             continue;
         }
+        if (!pictures_ready(*mesh)) continue;
+        auto it = im.cells.try_emplace(ref.stem).first;
+        it->second.mesh = std::move(mesh);
         if (auto r = im.make_cell(cmd, it->second); !r) log(1, "[SCENE] cell " + ref.stem + ": " + r.error());
     }
 
@@ -1558,6 +1573,7 @@ Result<void> SceneRenderer::prepare(CommandList& cmd, const Frame& frame) {
     }
     for (const ObjectRef& o : frame.objects) {
         if (!o.mesh) continue;
+        if (!im.models.count(o.mesh.get()) && !pictures_ready(*o.mesh)) continue;
         auto [it, added] = im.models.try_emplace(o.mesh.get());
         if (added) {
             it->second.mesh = o.mesh;

@@ -54,6 +54,12 @@ public:
 
     const std::string& key() const { return key_; }
 
+    // Whether the work is done, so that take() returns at once. Never waits.
+    bool ready() {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return done_;
+    }
+
     // The result (empty when the work had none). Blocks until it is there; it is handed out once.
     std::optional<T> take() {
         run();

@@ -9,6 +9,7 @@
 #include "render/scene/scene_c.h"
 
 #include <set>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -17,6 +18,7 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -297,6 +299,38 @@ SH_TEST(scene_prefetch_textures_decodes_once_with_mip_chain) {
     }
     sc::forget_assets();
     sc::set_mipmap_query(nullptr);
+    sc::set_file_reader(nullptr);
+}
+
+// The renderer's decodes: nothing waits for them; a picture is ready once its decode is done (or when none was
+// started: find_texture reads it then), and find_texture takes the decode without reading the file again.
+SH_TEST(scene_start_texture_decodes_never_waits) {
+    sh::png::Image im;
+    im.width = 2;
+    im.height = 2;
+    im.color_type = sh::png::ColorType::Rgba;
+    for (int i = 0; i < 4; ++i) im.pixels.insert(im.pixels.end(), {10, 20, 30, 255});
+    const auto png = sh::png::encode(im);
+    SH_CHECK(png);
+    if (!png) return;
+    int reads = 0;
+    sc::set_file_reader([&](std::string_view path) -> std::optional<std::vector<std::uint8_t>> {
+        if (path.substr(0, 4) != "tex/") return std::nullopt;
+        ++reads;
+        return png.value();
+    });
+    SH_CHECK(sc::texture_ready("tex/c.png", 0));
+    const std::vector<std::pair<std::string, int>> wanted = {{"tex/c.png", 0}, {"tex/c.png", 0}, {"none/d.png", 0}};
+    sc::start_texture_decodes(wanted);
+    SH_CHECK(reads == 1);
+    for (int i = 0; i < 2000 && !sc::texture_ready("tex/c.png", 0); ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    SH_CHECK(sc::texture_ready("tex/c.png", 0));
+    SH_CHECK(sc::texture_ready("none/d.png", 0));
+    const auto c = sc::find_texture("tex/c.png", 0);
+    SH_CHECK(c && c->width == 2 && c->height == 2);
+    SH_CHECK(reads == 1);
+    sc::forget_assets();
     sc::set_file_reader(nullptr);
 }
 
