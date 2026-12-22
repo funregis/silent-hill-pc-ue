@@ -315,7 +315,7 @@ SH_TEST(scene_start_texture_decodes_never_waits) {
     if (!png) return;
     int reads = 0;
     sc::set_file_reader([&](std::string_view path) -> std::optional<std::vector<std::uint8_t>> {
-        if (path.substr(0, 4) != "tex/") return std::nullopt;
+        if (path.substr(0, 4) != "tex/" || path.substr(path.size() - 4) != ".png") return std::nullopt;
         ++reads;
         return png.value();
     });
