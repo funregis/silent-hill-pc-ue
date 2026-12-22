@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -197,7 +198,8 @@ sh::net::Digest files_mark(const fs::path& root) {
     sh::net::room::Sha256 h;
     for (const TreeFile& f : tree_files(root, nullptr, false)) {
         std::error_code ec;
-        const auto time = fs::last_write_time(f.file, ec).time_since_epoch().count();
+        // libc++ counts file times in 128 bits, which to_string does not take.
+        const auto time = static_cast<std::int64_t>(fs::last_write_time(f.file, ec).time_since_epoch().count());
         h.update(f.path + '\0' + std::to_string(f.size) + '\0' + std::to_string(time) + '\0');
     }
     return h.finish();
