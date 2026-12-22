@@ -23,6 +23,7 @@ public:
     bool refused = false;
     bool see = true;
     bool map = true;
+    ItemUse item_user = ItemUse::Game;
     std::vector<std::string> log;
 
     MenuInput read_input() override { return input; }
@@ -39,6 +40,7 @@ public:
     void show_map_unavailable(bool no_map) override { log.push_back(no_map ? "nomap" : "dark"); }
     void toggle(int s, bool on) override { log.push_back("toggle " + std::to_string(s) + (on ? " on" : " off")); }
     void examine(int s) override { log.push_back("examine " + std::to_string(s)); }
+    ItemUse item_use(int) override { return item_user; }
     void use_item(int s) override { log.push_back("use " + std::to_string(s)); }
 };
 
@@ -146,6 +148,22 @@ SH_TEST(inventory_menu_runs_commands) {
     state.command = 1;
     update_menu(state, host);
     SH_CHECK(state.selection == Selection::Items && host.log[host.log.size() - 2] == "toggle 0 off");
+}
+
+SH_TEST(inventory_menu_lets_a_mod_use_the_item) {
+    FakeHost host;
+    host.slots[0] = {10, 1, cmd(Command::Use), 0};
+    host.input.enter = true;
+    const auto use = [&host](ItemUse user) {
+        host.item_user = user;
+        host.log.clear();
+        MenuState state = browsing(Selection::ItemCommands);
+        update_menu(state, host);
+        return host.log.front();
+    };
+    SH_CHECK(use(ItemUse::Game) == "use 0");
+    SH_CHECK(use(ItemUse::Taken) == "leave 0");
+    SH_CHECK(use(ItemUse::Refused) == "sound 1 64");
 }
 
 SH_TEST(inventory_menu_map_button) {

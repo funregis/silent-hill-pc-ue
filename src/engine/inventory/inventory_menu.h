@@ -51,6 +51,9 @@ enum class MenuSound : std::uint8_t { Move, Confirm, Cancel, Error };
 // Where the menu leaves the screen to.
 enum class MenuExit : std::uint8_t { Game, Options, Map };
 
+// Who uses an item: the game goes on with its own use, nobody (a mod refused it), or a mod did, and the screen leaves.
+enum class ItemUse : std::uint8_t { Game, Refused, Taken };
+
 // The menu state the rest of the screen reads.
 struct MenuState {
     Selection selection = Selection::Items;
@@ -105,8 +108,8 @@ public:
     virtual void toggle(int slot, bool on) = 0;
     virtual void examine(int slot) = 0;
     virtual void use_item(int slot) = 0;
-    // Mod hook (item.use): false and the use command does nothing.
-    virtual bool item_use_allowed(int slot) { (void)slot; return true; }
+    // Mod hook (item.use), asked before the game uses the item.
+    virtual ItemUse item_use(int slot) { (void)slot; return ItemUse::Game; }
     // A shared game (features/coop): how many of the item of `slot` may go to a partner now (0: no Give row), and
     // the Give row chosen (the session's window over the screen asks for the partner and the count).
     virtual int give_max(int slot) { (void)slot; return 0; }

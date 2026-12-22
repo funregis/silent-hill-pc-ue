@@ -472,13 +472,17 @@ void game_item_picked(int item, int count, int flag) {
     }
 }
 
-bool game_item_use(int item) {
+sh::inventory::ItemUse game_item_use(int item) {
+    using sh::inventory::ItemUse;
     if (!listening("item.use")) {
-        return true;
+        return ItemUse::Game;
     }
     Event ev("item.use", true);
-    ev.set("item", item_name(item), true);
-    return bus().emit(ev);
+    ev.set("item", item_name(item), true).set("taken", false);
+    if (!bus().emit(ev)) {
+        return ItemUse::Refused;
+    }
+    return ev.get_bool("taken") ? ItemUse::Taken : ItemUse::Game;
 }
 
 int game_item_given(int item, int count, const char* source) {

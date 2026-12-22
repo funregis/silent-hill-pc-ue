@@ -12,6 +12,8 @@
 
 #include <string>
 
+#include "engine/inventory/inventory_menu.h"
+
 namespace sh::hooks {
 
 void install_game_script_hosts();
@@ -33,7 +35,7 @@ void game_cutscene_start(const char* game_path);
 bool game_item_pickup(int item, int count, int flag);
 int game_item_pickup_count(int item, int flag, int count);
 void game_item_picked(int item, int count, int flag);
-bool game_item_use(int item);  // false: cancelled
+sh::inventory::ItemUse game_item_use(int item);
 // item.given: a story event, the console or a script adds an item to the inventory without a pickup (source "event",
 // "console", "script"). The count to add (a handler may change it), -1 when cancelled.
 int game_item_given(int item, int count, const char* source);

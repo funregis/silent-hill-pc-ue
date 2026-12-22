@@ -51,7 +51,7 @@ Units as in the rest of the API: positions Q12 (4096 = 1 m, Y grows downwards), 
 | `map.event` | C | `map`, `handler` (a name of `handlers.json` or of `mod_events.json`, `""` when it has none), `index` (the handler slot), `event` (the event's name: `event_<n>` for the map's own, as in `map.json` `entities`; the `id` of a mod's own, [data.md](data.md#maps)) | a map event handler is about to start. Cancelled: the handler does not run and its "done" flag is not set |
 | `item.pickup` | C | `item`, `count` (M), `flag`, `map`, `x`, `z`, `y` | Harry starts picking an item up, before the question. Cancelled: the item stays |
 | `item.picked` | | `item`, `count`, `flag`, `map` | the item was added to the inventory |
-| `item.use` | C | `item` | an item is used from the inventory. Cancelled: the command does nothing |
+| `item.use` | C | `item`, `taken` (M, false) | an item is used from the inventory. Cancelled: the command does nothing. `ev.taken = true`: the script uses the item itself, and the inventory closes as after any used item |
 | `item.given` | C | `item`, `count` (M, 0…255), `map`, `source` (`event`, `console`, `script`, `debug`) | an item is added without a pickup. Cancelled, or `count = 0`: nothing is added |
 | `player.quick_heal` | C | `item`, `amount` (M), `health` | the quick heal key chose a healing item, before it is spent |
 | `player.damage` | C | `amount` (M, before the difficulty scaling), `source`, `source_slot` | Harry is hit. Cancelled, or `amount = 0`: no health is lost |

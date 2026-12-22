@@ -41,7 +41,10 @@ constexpr FieldInfo kPicked[] = {
     {"flag", "string", false, "pickup flag name, \"\" when none"},
     {"map", "string", false, "map name"},
 };
-constexpr FieldInfo kItem[] = {{"item", "string", false, "item id"}};
+constexpr FieldInfo kItem[] = {
+    {"item", "string", false, "item id"},
+    {"taken", "bool", true, "true: the mod uses the item; the inventory closes as after any used item"},
+};
 constexpr FieldInfo kGiven[] = {
     {"item", "string", false, "item id"},
     {"count", "int", true, "how many are added (0..255)"},
