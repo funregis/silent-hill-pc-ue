@@ -58,6 +58,23 @@ Lua can now set the reach of the fog, the light of the world, the power of the f
 
 The AI texture upscaler of the original project. Texture packs made beforehand work as mods.
 
+## The mods this version was made for
+
+The fork grew together with four mods that I play it with, and most of the work on loading, video memory and detailed models was done to run them smoothly. They are not in this repository nor in the builds, and the game does not need them.
+
+- **Open Houses**: the closed doors of the town open. 97 houses and 116 shops, bars, offices and motel rooms of Old Silent Hill, Central Silent Hill and the resort area can be entered, each furnished after its front, without a loading screen.
+    - Inside: monsters, harmless shades, ammunition and first aid, a voice weeping or screaming somewhere, notes to read, safes to open, telephones that ring.
+    - A flashlight that weakens and batteries to find (one lasts 30 minutes), a fog that closes in and lifts, buildings that turn into the other side for a minute.
+    - A story of its own, the trail of the missing Garland family over seven places, with its own ending.
+    - The paper map marks the places already searched, and a *Survival* choice of the new game makes supplies rarer and monsters tougher.
+- **Textures 2026**: more than a thousand pictures of the scenery redone in high definition, up to 2048 x 2048.
+- **Characters 2026**: the characters and the monsters with rounder models and repainted in high definition.
+- **Trees and awnings 2026**: real trees in 3D and awnings redone in the streets.
+
+What they asked of the engine: decoding pictures in the background, packed textures and mip chains, models drawn by several threads, up to 1024 strokes on the paper map, and the new Lua functions for the fog, the light, the flashlight and the health of monsters.
+
+The last three are made from the pictures and models of the game, which belong to Konami, so they are for personal use and are not shared here.
+
 ## Screenshots
 
 Vulkan renderer with ray tracing, 1920x1080, taken by the author of the original project from their own disc.
@@ -157,6 +174,15 @@ C'est la version du jeu que j'aurais aimé avoir quand il est sorti : la même v
 - **Image** : ray tracing plus stable, relief des surfaces, sol humide, relief du sol, DLSS, DLAA et FSR.
 - **Fluidité** : chargements en arrière-plan, textures compressées dans la mémoire vidéo, cache de textures, meilleur partage entre les cœurs du processeur.
 - **Mods** : brouillard, lumière du monde, puissance de la lampe et santé des monstres réglables en Lua.
+
+**Les mods pour lesquels cette version a été optimisée** (ils ne sont ni dans ce dépôt ni dans les versions à télécharger, et le jeu s'en passe très bien) :
+
+- **Open Houses** : les portes fermées de la ville s'ouvrent. 97 maisons et 116 magasins, bars, bureaux et chambres de motel à visiter sans écran de chargement, avec leurs monstres, leurs munitions, des pleurs et des cris, des notes, des coffres et des téléphones qui sonnent. La lampe faiblit et il faut trouver des piles (30 minutes chacune), le brouillard change, certains bâtiments basculent de l'autre côté pendant une minute. Il y a aussi l'histoire de la famille Garland, disparue, avec sa propre fin, une carte qui marque les lieux fouillés et un mode *Survival*.
+- **Textures 2026** : plus de mille images des décors refaites en haute définition, jusqu'à 2048 x 2048.
+- **Personnages 2026** : les personnages et les monstres avec des modèles plus fins, repeints en haute définition.
+- **Arbres et auvents 2026** : de vrais arbres en 3D et des auvents refaits dans les rues.
+
+Les trois derniers sont tirés des images et des modèles du jeu, qui appartiennent à Konami : ils restent à usage personnel et ne sont pas distribués ici.
 
 Le moteur, l'import du disque, les outils, les traductions et le jeu en ligne sont l'œuvre de keklick1337 et des contributeurs du projet d'origine : merci à eux.
 
