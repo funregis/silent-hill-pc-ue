@@ -58,10 +58,9 @@ bool can_dodge() {
     const sh::game::Player& p = sh::game::player();
     const std::int64_t upper = p.get(V::UpperBody);
     return p.get(V::Health) > 0 && p.get(V::State) <= sh::game::harry::state::kCombat && p.get(V::WalkRunBlend) == 0 &&
+           !p.hopping_back() && p.get(V::LowerBody) != sh::game::harry::lower::kJumpBackward &&
            upper != sh::game::harry::upper::kAttack && upper != sh::game::harry::upper::kReload;
 }
-
-int angle_of(double degrees) { return static_cast<int>(std::lround(degrees * 4096.0 / 360.0)); }
 
 // Counted, since a thing given away leaves its empty place in the list.
 bool carries(int item) {
@@ -112,23 +111,17 @@ void before_player_tick() {
     }
     const sh::entities::CharacterRecord& harry = session().system.characters.player;
     if (s.pressed > 0.0) {
-        const sh::game::PlayerControls& c = session().player.controls;
-        if (can_dodge() && s.dodge.start(dodge_heading(harry.rotation.y, harry.heading, harry.move_speed != 0,
-                                                       c.turn_left != 0 || c.step_left_hold != 0,
-                                                       c.turn_right != 0 || c.step_right_hold != 0),
-                                         data())) {
+        if (can_dodge() && s.dodge.start(data())) {
+            sh::game::player().hop_back();
             s.pressed = 0.0;
         } else {
             s.pressed -= seconds;
         }
     }
     if (const double way = s.dodge.step(seconds, data()); way > 0.0) {
-        const double turn = s.dodge.heading() * std::numbers::pi / 2048.0;
-        sh::game::add_outside_push(static_cast<std::int32_t>(std::lround(way * 4096.0 * std::sin(turn))),
-                                   static_cast<std::int32_t>(std::lround(way * 4096.0 * std::cos(turn))));
-        const double lean = s.dodge.lean(data()) * data().dodge_lean_deg;
-        const double off = (s.dodge.heading() - harry.rotation.y) * std::numbers::pi / 2048.0;
-        sh::game::set_outside_lean(angle_of(lean * std::sin(off)), angle_of(lean * std::cos(off)));
+        const double facing = harry.rotation.y * std::numbers::pi / 2048.0;
+        sh::game::add_outside_push(static_cast<std::int32_t>(std::lround(-way * 4096.0 * std::sin(facing))),
+                                   static_cast<std::int32_t>(std::lround(-way * 4096.0 * std::cos(facing))));
     }
 }
 
@@ -158,6 +151,8 @@ int step_clock(std::int32_t delta, int updates) {
 std::array<int, 2> picture_shake() { return state().feel.shake(); }
 
 void slow_for_wheel(bool open) { state().wheel = open; }
+
+std::int32_t pursuit_frames() { return static_cast<std::int32_t>(std::lround(data().pursuit_s * 60.0)); }
 
 int sight_percent() { return sneaking() ? data().sight_percent : 100; }
 int noise_percent() { return sneaking() ? data().noise_percent : 100; }

@@ -341,3 +341,23 @@ SH_TEST(player_ground_drop_limit_never_lifts_the_feet) {
     // ground is the floor, not a point 1 m above it.
     SH_CHECK(pm::clamp_ground(0, -12496, 0, dt).height == 0);
 }
+
+SH_TEST(player_hop_back_moves_by_the_push_alone_and_ends_with_a_blow) {
+    sh::test::FakePlayerRecord r;
+    Player p(r);
+    r.at(V::MovementOriginal) = 1;
+    r.at(V::MoveSpeed) = 8192;
+    p.hop_back();
+    SH_CHECK(p.hopping_back() && r.at(V::LowerBody) == sh::game::harry::lower::kJumpBackward && r.at(V::FallSpeed) < 0);
+    r.at(V::State) = 7;  // a reaction to damage
+    p.behave();
+    SH_CHECK(!p.hopping_back());
+    // An aimed weapon stays up, and the legs land in the aim.
+    r.at(V::State) = 1;
+    r.at(V::UpperBody) = 19;
+    p.hop_back();
+    SH_CHECK(r.at(V::UpperBody) == 19);
+    r.at(V::LowerBody) = sh::game::harry::lower::kNone;
+    p.behave();
+    SH_CHECK(!p.hopping_back() && r.at(V::LowerBody) == sh::game::harry::lower::kAim);
+}

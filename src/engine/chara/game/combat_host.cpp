@@ -315,7 +315,7 @@ public:
         if (sh::config::settings().smartEnemies != 0) {
             const ent::CharacterRecord& c = *chara(slot);
             seen = pack_.aware(slot, seen, sh::game::session().system.flow.frame_counters[0], c.position.x,
-                               c.position.z);
+                               c.position.z, sh::play::pursuit_frames());
         }
         const auto senses = sh::coop::link().monster_senses;
         return senses != nullptr ? senses(slot, seen) : seen;
@@ -326,7 +326,7 @@ public:
         if (sh::config::settings().smartEnemies != 0 && loudness != 0) {
             const ent::CharacterRecord& c = *chara(slot);
             (void)pack_.aware(slot, true, sh::game::session().system.flow.frame_counters[0], c.position.x,
-                              c.position.z);
+                              c.position.z, sh::play::pursuit_frames());
         }
         // Only a sound heard counts as found; a hunted player is found by sight (player_visible).
         if (const auto senses = sh::coop::link().monster_senses; senses != nullptr && loudness != 0) {

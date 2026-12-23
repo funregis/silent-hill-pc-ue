@@ -25,7 +25,7 @@ Everything below is on by default unless it says otherwise. What changes the rul
 
 | Addition | What it does | Switch in `config.cfg` |
 | --- | --- | --- |
-| **Dodge** | A quick step in the direction Harry moves (on the spot: backwards) that lets a blow pass. | `dodge` |
+| **Dodge** | A small hop backwards that lets a blow pass. | `dodge` |
 | **Blows you can feel** | A hit that lands holds the picture for an instant, shakes it and pushes the monster back, more for a hammer than for a knife. | `hit_feel` |
 | **Quick keys** | Turn round, heal and take the next weapon without opening the inventory. | their keys |
 | **Weapon wheel** | Hold a key: time slows down, and weapons and healing items are picked with the mouse or the stick. | `weapon_wheel` |

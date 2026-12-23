@@ -18,6 +18,7 @@ SH_TEST(modern_play_shipped_numbers) {
     SH_CHECK(d);
     if (!d) return;
     SH_CHECK(d.value().dodge_safe_s > 0.0 && d.value().dodge_safe_s <= d.value().dodge_s);
+    SH_CHECK(d.value().pursuit_s > 0.0);
     SH_CHECK(d.value().sight_percent < 100 && d.value().noise_percent < 100);
     for (const BlowFeel& b : d.value().blows) SH_CHECK(b.hold_s > 0.0 && b.hold_s < 0.15 && b.slow_percent < 100);
     SH_CHECK(!ModernPlayData::parse("["));
@@ -30,7 +31,7 @@ SH_TEST(modern_play_dodge_covers_its_way_at_any_rate) {
     const ModernPlayData data;
     for (const double rate : {30.0, 60.0, 144.0}) {
         Dodge d;
-        SH_CHECK(d.start(1024, data) && !d.start(0, data));
+        SH_CHECK(d.start(data) && !d.start(data));
         SH_CHECK(d.safe(data));
         double way = 0.0, first = 0.0;
         for (int i = 0; i < static_cast<int>(rate); ++i) {
@@ -40,26 +41,19 @@ SH_TEST(modern_play_dodge_covers_its_way_at_any_rate) {
         }
         SH_CHECK(std::abs(way - data.dodge_distance_m) < 1e-6);
         SH_CHECK(first > data.dodge_distance_m / data.dodge_s / rate);  // fast at first
-        SH_CHECK(!d.running() && !d.safe(data) && d.heading() == 1024);
-        SH_CHECK(d.start(0, data));  // rested
+        SH_CHECK(!d.running() && !d.safe(data));
+        SH_CHECK(d.start(data));  // rested
     }
 }
 
 SH_TEST(modern_play_dodge_rests) {
     const ModernPlayData data;
     Dodge d;
-    d.start(0, data);
+    d.start(data);
     d.step(data.dodge_s, data);
-    SH_CHECK(!d.running() && !d.start(0, data));
+    SH_CHECK(!d.running() && !d.start(data));
     d.step(data.dodge_rest_s, data);
-    SH_CHECK(d.start(0, data));
-}
-
-SH_TEST(modern_play_dodge_heading) {
-    SH_CHECK(dodge_heading(100, 3000, true, true, false) == 3000);
-    SH_CHECK(dodge_heading(100, 3000, false, false, true) == 1124);
-    SH_CHECK(dodge_heading(100, 3000, false, true, false) == 3172);
-    SH_CHECK(dodge_heading(100, 3000, false, false, false) == 2148);
+    SH_CHECK(d.start(data));
 }
 
 SH_TEST(modern_play_blows_hold_and_shake) {

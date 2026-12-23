@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <numbers>
 #include <string>
 #include <utility>
 
@@ -38,7 +37,7 @@ Result<ModernPlayData> ModernPlayData::parse(std::string_view json) {
     d.dodge_s = number(dodge, "seconds", d.dodge_s, 0.05, 2.0);
     d.dodge_safe_s = number(dodge, "safe_s", d.dodge_safe_s, 0.0, 2.0);
     d.dodge_rest_s = number(dodge, "rest_s", d.dodge_rest_s, 0.0, 10.0);
-    d.dodge_lean_deg = number(dodge, "lean_deg", d.dodge_lean_deg, 0.0, 60.0);
+    d.pursuit_s = number(doc.value().find("pursuit"), "seconds", d.pursuit_s, 0.0, 600.0);
     const Value* feel = doc.value().find("hit_feel");
     for (std::size_t i = 0; i < kBlowKinds; ++i) {
         const Value* blow = feel != nullptr ? feel->find(kBlowNames[i]) : nullptr;
@@ -56,12 +55,11 @@ Result<ModernPlayData> ModernPlayData::parse(std::string_view json) {
     return Result<ModernPlayData>::ok(std::move(d));
 }
 
-bool Dodge::start(int heading, const ModernPlayData& data) {
+bool Dodge::start(const ModernPlayData& data) {
     if (running_ || rest_ > 0.0) return false;
     running_ = true;
     time_ = 0.0;
     rest_ = data.dodge_rest_s;
-    heading_ = heading & 4095;
     return true;
 }
 
@@ -80,16 +78,6 @@ double Dodge::step(double seconds, const ModernPlayData& data) {
     const double way = covered(time_) - before;
     if (time_ >= data.dodge_s) running_ = false;
     return way;
-}
-
-double Dodge::lean(const ModernPlayData& data) const {
-    return running_ ? std::sin(std::numbers::pi * std::min(1.0, time_ / data.dodge_s)) : 0.0;
-}
-
-int dodge_heading(int facing, int travel, bool moving, bool left, bool right) {
-    if (moving) return travel & 4095;
-    if (left != right) return (facing + (right ? 1024 : -1024)) & 4095;
-    return (facing + 2048) & 4095;
 }
 
 void HitFeel::land(const BlowFeel& feel) {
