@@ -25,7 +25,7 @@ Everything below is on by default unless it says otherwise. What changes the rul
 
 | Addition | What it does | Switch in `config.cfg` |
 | --- | --- | --- |
-| **Dodge** | A small hop backwards that lets a blow pass. | `dodge` |
+| **Side hop** | LB or RB pressed twice makes Harry hop to that side and lets a blow pass. | `dodge` |
 | **Blows you can feel** | A hit that lands holds the picture for an instant, shakes it and pushes the monster back, more for a hammer than for a knife. | `hit_feel` |
 | **Quick keys** | Turn round, heal and take the next weapon without opening the inventory. | their keys |
 | **Weapon wheel** | Hold a key: time slows down, and weapons and healing items are picked with the mouse or the stick. | `weapon_wheel` |
@@ -127,7 +127,7 @@ macOS, Android, command-line options, the Linux menu entry and more: **[docs/PLA
 
 ## Controls
 
-Everything can be rebound in *Options > Controls*. The controller uses the PlayStation layout. Controller and touch controls: [docs/PLAYING.md](docs/PLAYING.md).
+Everything can be rebound in *Options > Controls*. The controller uses the PlayStation layout. On a controller, hold the left stick pressed in (L3) for the weapon wheel and press the right stick in (R3) to change the camera; LB or RB pressed twice hops to that side. Controller and touch controls: [docs/PLAYING.md](docs/PLAYING.md).
 
 | Action | Keyboard and mouse |
 | --- | --- |
@@ -135,7 +135,7 @@ Everything can be rebound in *Options > Controls*. The controller uses the PlayS
 | Run (hold) | Shift |
 | Interact, confirm | Space, Enter |
 | Ready weapon (hold) / attack | Right mouse button or Z / left mouse button or Left Ctrl |
-| **Dodge** / **turn round** | Left Alt / C |
+| **Turn round** | C |
 | **Heal** / **next weapon** | H / X |
 | **Weapon wheel** (hold) | G |
 | Flashlight / reload | F / R |
@@ -176,7 +176,7 @@ C'est la version du jeu que j'aurais aimé avoir quand il est sorti : la même v
 
 **Ce que ce fork ajoute :**
 
-- **Jeu** : esquive (Alt gauche), coups qui portent, demi-tour (C), soin (H) et changement d'arme (X) rapides, roue des armes qui ralentit le temps (G maintenu), discrétion quand la lampe et la radio sont éteintes et que l'on marche, monstres qui chassent en meute.
+- **Jeu** : petit saut de côté (deux appuis sur LB ou RB), coups qui portent, demi-tour (C), soin (H) et changement d'arme (X) rapides, roue des armes qui ralentit le temps (G ou L3 maintenu), discrétion quand la lampe et la radio sont éteintes et que l'on marche, monstres qui chassent en meute.
 - **À deux** : écran partagé horizontal ou vertical, le deuxième joueur dans d'autres vêtements, les scènes et les sorties qui attendent les deux joueurs, et un partenaire tombé que l'on relève sur place.
 - **Image** : ray tracing plus stable, relief des surfaces, sol humide, relief du sol, DLSS, DLAA et FSR.
 - **Fluidité** : chargements en arrière-plan, textures compressées dans la mémoire vidéo, cache de textures, meilleur partage entre les cœurs du processeur.

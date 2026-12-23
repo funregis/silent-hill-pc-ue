@@ -554,6 +554,12 @@ void AltCamera::look_orbit(const AltCameraInput& in, AltCameraOutput& out, std::
     }
 }
 
+std::int32_t along_ray(std::int32_t ground_distance, std::int32_t dx, std::int32_t dy, std::int32_t dz) {
+    const double ground = std::hypot(double(dx), double(dz));
+    if (ground < 1.0) return ground_distance;
+    return round_i(ground_distance * length(DVec{double(dx), double(dy), double(dz)}) / ground);
+}
+
 void AltCamera::orbit(const AltCameraInput& in, AltCameraOutput& out, std::int32_t yaw, std::int32_t pitch, double dt,
                       AltCameraHost& host) {
     const AltCameraOptions& o = in.options;
@@ -725,7 +731,8 @@ void AltCamera::orbit(const AltCameraInput& in, AltCameraOutput& out, std::int32
             // A wall still right behind the eye presses it: only what is well clear of it lets the wait run.
             constexpr double kClear = 0.03;
             arm_free_ = hard < 1.0 && hard - arm_frac_ < kClear ? 0.0 : arm_free_ + dt;
-            if (arm_free_ > t_.hold_time) {
+            // Pressed right up to Harry the eye waits less: that close it shows little but his back.
+            if (arm_free_ > t_.hold_time * std::min(1.0, 4.0 * arm_frac_)) {
                 arm_out_.step(hard, t_.ease_out_time, dt);
                 arm_frac_ = arm_out_.x < hard ? arm_out_.x : hard;
             }

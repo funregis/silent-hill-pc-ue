@@ -299,7 +299,7 @@
     "ui.options.smart_enemies": "Ennemis en meute",
     "ui.options.smart_enemies.help": "Les monstres se souviennent de Harry une vingtaine de secondes après l'avoir perdu et appellent les autres à moins de 12 m ; jusqu'à cinq à la fois là où il y en avait trois ou quatre. Original : non.",
     "ui.options.dodge": "Esquive",
-    "ui.options.dodge.help": "Une pression sur la touche d'esquive fait faire à Harry un petit saut en arrière ; pendant un instant, rien ne le touche. Original : non.",
+    "ui.options.dodge.help": "Deux appuis rapides sur LB font faire à Harry un petit saut à gauche, sur RB à droite ; pendant un instant, rien ne le touche. Original : non.",
     "ui.options.hit_feel": "Coups qui portent",
     "ui.options.hit_feel.help": "Un coup réussi retient le temps un instant, secoue la vue et repousse davantage le monstre. Original : non.",
     "ui.options.weapon_wheel": "Roue des armes",

@@ -63,7 +63,7 @@ constexpr std::array<ActionInfo, kActionCount> kActions = {{
      {{{"B", "NONE"}, {"B", "NONE"}}}},
     {"coop_mute", "Microphone On/Off", kPc | kFlagGlobal, "key_coop_mute", "", "pad_coop_mute", "",
      {{{"NONE", "NONE"}, {"NONE", "NONE"}}}},
-    {"dodge", "Dodge", kPcChord, "key_dodge", "", "pad_dodge", "", {{{"Left Alt", "NONE"}, {"Left Alt", "NONE"}}}},
+    {"dodge", "Dodge", kPcChord, "key_dodge", "", "pad_dodge", "", {{{"NONE", "NONE"}, {"NONE", "NONE"}}}},
     {"weapon_wheel", "Weapon Wheel", kPcChord, "key_weapon_wheel", "", "pad_weapon_wheel", "",
      {{{"G", "NONE"}, {"G", "NONE"}}}},
 }};

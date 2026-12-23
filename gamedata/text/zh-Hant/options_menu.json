@@ -299,7 +299,7 @@
     "ui.options.smart_enemies": "怪物成群狩獵",
     "ui.options.smart_enemies.help": "怪物在失去哈利蹤跡後仍會記住他約二十秒，並呼叫 12 公尺內的同伴；原本三四隻的地方最多同時五隻。原版：關。",
     "ui.options.dodge": "閃避",
-    "ui.options.dodge.help": "按下閃避鍵，哈里會向後小跳一步，片刻之內不會被擊中。原版：關。",
+    "ui.options.dodge.help": "快速按兩次LB，哈里會向左小跳一步，按RB則向右，片刻之內不會被擊中。原版：關。",
     "ui.options.hit_feel": "打擊感",
     "ui.options.hit_feel.help": "命中時時間短暫停頓、畫面震動，並將怪物推得更遠。原版：關。",
     "ui.options.weapon_wheel": "武器輪盤",

@@ -45,7 +45,7 @@ struct ModernPlayData {
     static Result<ModernPlayData> parse(std::string_view json);
 };
 
-// The way of Harry's dodge, a hop straight back: it starts fast and dies away.
+// The way of Harry's dodge, a hop back or to a side: it starts fast and dies away.
 class Dodge {
 public:
     // False while one runs or he rests from the last.

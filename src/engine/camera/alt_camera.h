@@ -34,6 +34,18 @@ struct AltVec3 {
     friend bool operator==(const AltVec3&, const AltVec3&) = default;
 };
 
+// Third person: how much of Harry is left out (0..1) with the eye `metres` from his head. Pressed up to him by a wall
+// the eye sees past him, all of him: he is never drawn without his head.
+constexpr float body_see_through(double metres) {
+    constexpr double kFrom = 0.85, kFull = 0.45, kMost = 0.7;
+    if (metres >= kFrom) return 0.0f;
+    return static_cast<float>(metres <= kFull ? kMost : kMost * (kFrom - metres) / (kFrom - kFull));
+}
+
+// A traced ray reports how far along the ground it got; this is how far along the ray itself (`dx, dy, dz` its whole
+// offset). On a steep ray the two differ by a lot, and the eye came in much nearer than the wall.
+std::int32_t along_ray(std::int32_t ground_distance, std::int32_t dx, std::int32_t dy, std::int32_t dz);
+
 // The tuning, as the data file states it (units and degrees); converted once like the game's
 // constants (single precision, truncated).
 struct AltCameraTuning {

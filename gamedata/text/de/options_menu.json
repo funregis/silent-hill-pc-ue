@@ -299,7 +299,7 @@
     "ui.options.smart_enemies": "Monster jagen im Rudel",
     "ui.options.smart_enemies.help": "Monster merken sich Harry noch etwa zwanzig Sekunden, nachdem sie ihn verloren haben, und rufen andere im Umkreis von 12 m; bis zu fünf gleichzeitig, wo es drei oder vier waren. Original: aus.",
     "ui.options.dodge": "Ausweichen",
-    "ui.options.dodge.help": "Ein Druck auf die Ausweichtaste lässt Harry einen kleinen Satz nach hinten machen; einen Moment lang trifft ihn nichts. Original: aus.",
+    "ui.options.dodge.help": "Zweimal schnell LB lässt Harry einen kleinen Satz nach links machen, RB nach rechts; einen Moment lang trifft ihn nichts. Original: aus.",
     "ui.options.hit_feel": "Wuchtige Treffer",
     "ui.options.hit_feel.help": "Ein Treffer hält die Zeit einen Augenblick an, erschüttert das Bild und stößt das Monster weiter zurück. Original: aus.",
     "ui.options.weapon_wheel": "Waffenrad",

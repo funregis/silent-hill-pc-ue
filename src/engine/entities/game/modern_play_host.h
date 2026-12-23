@@ -14,8 +14,9 @@ namespace sh::play {
 
 const ModernPlayData& data();
 
-// The dodge key went down.
-void request_dodge();
+// A dodge is asked for: back by its key, to a side by its shoulder button pressed twice.
+enum class DodgeWay { Back, Left, Right };
+void request_dodge(DodgeWay way);
 // Once before Harry's tick: starts his hop and gives it its way.
 void before_player_tick();
 // Nothing strikes him now.
