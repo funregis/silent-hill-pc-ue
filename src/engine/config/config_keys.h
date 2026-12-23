@@ -478,7 +478,7 @@ inline constexpr Setting kSettings[] = {
     keys::flag("bullet_fat_hitbox", &keys::C::bulletFatHitbox, 0, "GAMEPLAY CHANGE: bullets hit the whole body"),
     keys::flag("force_enemy_spawn", &keys::C::forceEnemySpawn, 0, "GAMEPLAY CHANGE: enemies regardless of the story"),
     keys::flag("smart_enemies", &keys::C::smartEnemies, 1, "GAMEPLAY CHANGE: enemies hunt as a pack, up to 5"),
-    keys::flag("dodge", &keys::C::dodge, 1, "GAMEPLAY CHANGE: the dodge key plunges Harry aside"),
+    keys::flag("dodge", &keys::C::dodge, 1, "GAMEPLAY CHANGE: the dodge key makes Harry hop back"),
     keys::flag("hit_feel", &keys::C::hitFeel, 1, "GAMEPLAY CHANGE: blows hold the clock, shake and push back"),
     keys::flag("weapon_wheel", &keys::C::weaponWheel, 1, "GAMEPLAY CHANGE: the wheel key slows time and offers the arms"),
     keys::flag("stealth", &keys::C::stealth, 1, "GAMEPLAY CHANGE: walking dark and silent hides Harry"),

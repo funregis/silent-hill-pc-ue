@@ -26,11 +26,11 @@ struct BlowFeel {
 };
 
 struct ModernPlayData {
-    double dodge_distance_m = 2.4;
-    double dodge_s = 0.34;
-    double dodge_safe_s = 0.28;
+    double dodge_distance_m = 1.2;
+    double dodge_s = 0.5;
+    double dodge_safe_s = 0.4;
     double dodge_rest_s = 0.45;
-    double dodge_lean_deg = 24.0;
+    double pursuit_s = 20.0;
     std::array<BlowFeel, kBlowKinds> blows;
     int sight_percent = 50;
     int noise_percent = 40;
@@ -39,30 +39,23 @@ struct ModernPlayData {
     static Result<ModernPlayData> parse(std::string_view json);
 };
 
-// Harry's dodge: a push along one heading that starts fast and dies away.
+// The way of Harry's dodge, a hop straight back: it starts fast and dies away.
 class Dodge {
 public:
-    // False while one runs or he rests from the last. `heading` in game angles (4096 a turn).
-    bool start(int heading, const ModernPlayData& data);
+    // False while one runs or he rests from the last.
+    bool start(const ModernPlayData& data);
     // The way (metres) of a frame of `seconds`, 0 when none runs.
     double step(double seconds, const ModernPlayData& data);
     void stop() { *this = Dodge{}; }
 
     bool running() const { return running_; }
     bool safe(const ModernPlayData& data) const { return running_ && time_ < data.dodge_safe_s; }
-    int heading() const { return heading_; }
-    // 0 .. 1 .. 0 over the dodge.
-    double lean(const ModernPlayData& data) const;
 
 private:
     bool running_ = false;
     double time_ = 0.0;
     double rest_ = 0.0;
-    int heading_ = 0;
 };
-
-// The heading of a dodge asked now: his way when he moves, else the side he turns to, else back.
-int dodge_heading(int facing, int travel, bool moving, bool left, bool right);
 
 // The weight of a blow: the clock held a moment and the picture shaken. Runs on real time.
 class HitFeel {

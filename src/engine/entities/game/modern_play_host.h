@@ -16,7 +16,7 @@ const ModernPlayData& data();
 
 // The dodge key went down.
 void request_dodge();
-// Once before Harry's tick: moves and leans him while he dodges.
+// Once before Harry's tick: starts his hop and gives it its way.
 void before_player_tick();
 // Nothing strikes him now.
 bool dodging();
@@ -34,5 +34,7 @@ void slow_for_wheel(bool open);
 // The share of their distance monsters see and hear Harry from.
 int sight_percent();
 int noise_percent();
+// How long a monster that lost Harry keeps hunting him (smart_enemies), in ticks of the 60 Hz frame counter.
+std::int32_t pursuit_frames();
 
 }  // namespace sh::play

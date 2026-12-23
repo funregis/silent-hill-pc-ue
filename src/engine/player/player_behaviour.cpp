@@ -40,6 +40,7 @@ constexpr std::int32_t kSlowRunSpeed = 14336, kNormalRunSpeed = 16384, kFastRunS
 constexpr std::int32_t kWalkSpeed = 6144;       // 1.5
 constexpr std::int32_t kSidestepRate = 98;      // 0.024 m per keyframe of the side step
 constexpr std::int32_t kJumpBackRate = 901;     // 0.22 m per keyframe of the jump back
+constexpr std::int32_t kJumpLift = -8192;        // 2 m/s off the ground (behavior.lua jumping_backward)
 
 constexpr std::int32_t kFpsIdleLook = 512;  // 45 degrees
 
@@ -70,6 +71,7 @@ void Player::behave() {
         r_.run_controller();
     }
 
+    settle_hop_back();
     const std::int64_t state = get(V::State);
     if (state == st::kIdle && r_.rest_idle()) {
         r_.rest_after();
@@ -85,10 +87,7 @@ void Player::behave() {
 
     // The legs' own machine unless an alternate camera or 2D control (outside aiming) takes the legs over. A
     // demo replays input recorded against that machine, so it always runs it.
-    const bool alt_camera = get(V::AltCamera) != 0;
-    const bool control_2d =
-        get(V::Control2d) != 0 && get(V::FpsCamera) == 0 && get(V::Aiming) == 0;
-    if (get(V::Demo) != 0 || (get(V::MovementOriginal) != 0 && !alt_camera && !control_2d)) {
+    if (original_legs()) {
         // The quick turn button: the legs' animated half turn, from walking, running, standing or aimed
         // movement, never while the legs hand over between walk and run (the hand-over would overwrite it).
         // Both side step taps are the original's own quick turn, which the legs' machine takes with its rules
@@ -111,7 +110,48 @@ void Player::behave() {
     } else {
         alt_control();
     }
+    settle_hop_back();
     r_.rest_after();
+}
+
+bool Player::original_legs() const {
+    const bool alt_camera = get(V::AltCamera) != 0;
+    const bool control_2d = get(V::Control2d) != 0 && get(V::FpsCamera) == 0 && get(V::Aiming) == 0;
+    return get(V::Demo) != 0 || (get(V::MovementOriginal) != 0 && !alt_camera && !control_2d);
+}
+
+void Player::hop_back() {
+    const std::int64_t upper = get(V::UpperBody);
+    hop_back_aimed_ = get(V::Aiming) != 0 || upper >= harry::upper::kFirstAim;
+    hop_back_ = true;
+    set(V::FallSpeed, kJumpLift);
+    if (!original_legs()) {
+        start_alt_jump(!hop_back_aimed_);
+        return;
+    }
+    set(V::LowerBody, lower::kJumpBackward);
+    set(V::BodyStateStep, 0);
+    set(V::BodyControlState, 1);  // off the ground already: at 0 the legs' machine lifts him once its clip plays
+    if (!hop_back_aimed_) {
+        set(V::UpperBody, harry::upper::kRunJumpBackward);
+        set(V::UpperStateStep, 0);
+        set(V::UpperControlState, 0);
+    }
+}
+
+void Player::settle_hop_back() {
+    if (get(V::State) > st::kCombat) {
+        // A blow or a scene cut the jump short.
+        hop_back_ = false;
+        alt_.jumping = false;
+        return;
+    }
+    if (!hop_back_ || alt_.jumping || get(V::LowerBody) == lower::kJumpBackward) return;
+    // The legs' machine lands him with the weapon down.
+    if (hop_back_aimed_ && get(V::LowerBody) == lower::kNone && get(V::UpperBody) >= harry::upper::kFirstAim) {
+        set(V::LowerBody, lower::kAim);
+    }
+    hop_back_ = false;
 }
 
 void Player::alt_control() {
@@ -394,17 +434,7 @@ bool Player::alt_jump_back() {
 
     const int hop = r_.clip_index("jump_backward");
     if (back_edge && run_held && !alt_.jumping) {
-        alt_.jumping = true;
-        alt_.jump_elapsed = 0;
-        alt_.jump_prev_time = -1;
-        set(V::BodyAnimStatus, status(hop, false));
-        set(V::BodyStateStep, 0);
-        set(V::UpperAnimStatus, status(hop, false));
-        set(V::UpperStateStep, 0);
-        // The upper body follows the legs' hop through its own jump-back state.
-        set(V::LowerBody, lower::kJumpBackward);
-        set(V::UpperBody, harry::upper::kRunJumpBackward);
-        set(V::UpperControlState, 0);
+        start_alt_jump(true);
     }
 
     if (alt_.jumping) {
@@ -432,9 +462,11 @@ bool Player::alt_jump_back() {
             alt_.jump_elapsed = 0;
             alt_.jump_prev_time = -1;
             set(V::LowerBody, lower::kNone);
-            set(V::UpperBody, harry::upper::kNone);
-            set(V::UpperStateStep, 0);
-            set(V::UpperControlState, 0);
+            if (!hop_back_ || !hop_back_aimed_) {
+                set(V::UpperBody, harry::upper::kNone);
+                set(V::UpperStateStep, 0);
+                set(V::UpperControlState, 0);
+            }
             set(V::BodyStateStep, 0);
             set(V::BodyControlState, 0);
         }
@@ -449,7 +481,7 @@ bool Player::alt_jump_back() {
                 played = std::max(now - alt_.jump_prev_time, 0);
             }
             alt_.jump_prev_time = now;
-            if (played > 0) {
+            if (played > 0 && !hop_back_) {
                 const std::int32_t step = pm::mul_wide(kJumpBackRate, played);
                 const std::int32_t yaw = static_cast<std::int16_t>(get(V::RotationY));
                 const std::int32_t dx = pm::mul(step, sh::world::fixed_sin(yaw));
@@ -480,6 +512,23 @@ bool Player::alt_jump_back() {
         set(V::StepSpeed, 0);
     }
     return alt_.jumping;
+}
+
+void Player::start_alt_jump(bool take_upper_body) {
+    const int hop = r_.clip_index("jump_backward");
+    alt_.jumping = true;
+    alt_.jump_elapsed = 0;
+    alt_.jump_prev_time = -1;
+    set(V::BodyAnimStatus, status(hop, false));
+    set(V::BodyStateStep, 0);
+    set(V::LowerBody, lower::kJumpBackward);
+    if (take_upper_body) {
+        // The upper body follows the legs' hop through its own jump-back state.
+        set(V::UpperAnimStatus, status(hop, false));
+        set(V::UpperStateStep, 0);
+        set(V::UpperBody, harry::upper::kRunJumpBackward);
+        set(V::UpperControlState, 0);
+    }
 }
 
 void Player::alt_quick_turn(bool jump_back) {
