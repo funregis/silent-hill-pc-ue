@@ -53,7 +53,7 @@ Either writes `~/.local/share/applications/silent-hill-pc.desktop` (with the abs
 
 ## Controls
 
-Defaults; everything can be rebound in *Options > Controls*. A controller uses the original PlayStation layout, with the buttons in the places of the PlayStation's (East is Circle, West is Square): Cross acts and confirms, Circle turns the flashlight on and off, Square runs while held, Triangle opens the map, Select the inventory, Start pauses and skips, R2 readies the weapon, L2 looks, L1 and R1 side step (both together turn round); Circle, Square and Triangle cancel on the menu screens. L3 dodges; L2 pressed together with the d-pad opens the weapon wheel (up), heals (down) or takes the next weapon (right), and with the alternate cameras the d-pad does it alone and Square's place (X) dodges.
+Defaults; everything can be rebound in *Options > Controls*. A controller uses the original PlayStation layout, with the buttons in the places of the PlayStation's (East is Circle, West is Square): Cross acts and confirms, Circle turns the flashlight on and off, Square runs while held, Triangle opens the map, Select the inventory, Start pauses and skips, R2 readies the weapon, L2 looks, L1 and R1 side step (both together turn round); Circle, Square and Triangle cancel on the menu screens. The left stick pressed in (L3) and held opens the weapon wheel, the right stick picks in it, and the right stick pressed in (R3) changes the camera. LB (L1) pressed twice quickly makes Harry hop to his left, RB (R1) to his right. L2 pressed together with the d-pad heals (down) or takes the next weapon (right); with the alternate cameras the d-pad does it alone.
 
 | Action | Keyboard and mouse |
 | --- | --- |
@@ -63,7 +63,7 @@ Defaults; everything can be rebound in *Options > Controls*. A controller uses t
 | Interact, confirm | Space, Enter |
 | Ready weapon (hold) / attack | Right mouse button or Z / left mouse button or Left Ctrl |
 | Flashlight / reload | F / R |
-| Dodge / turn round | Left Alt / C |
+| Turn round | C |
 | Heal / next weapon | H / X |
 | Weapon wheel (hold) | G |
 | Inventory / map | Tab or I / M |

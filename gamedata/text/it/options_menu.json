@@ -299,7 +299,7 @@
     "ui.options.smart_enemies": "Mostri in branco",
     "ui.options.smart_enemies.help": "I mostri ricordano Harry per circa venti secondi dopo averlo perso e chiamano gli altri entro 12 m; fino a cinque insieme dove ce n'erano tre o quattro. Originale: no.",
     "ui.options.dodge": "Schivata",
-    "ui.options.dodge.help": "Premendo il tasto di schivata Harry fa un piccolo salto all'indietro; per un attimo nulla lo colpisce. Originale: no.",
+    "ui.options.dodge.help": "Premendo LB due volte di seguito Harry fa un piccolo salto a sinistra, con RB a destra; per un attimo nulla lo colpisce. Originale: no.",
     "ui.options.hit_feel": "Colpi pesanti",
     "ui.options.hit_feel.help": "Un colpo a segno ferma il tempo per un istante, scuote la vista e respinge di più il mostro. Originale: no.",
     "ui.options.weapon_wheel": "Ruota delle armi",

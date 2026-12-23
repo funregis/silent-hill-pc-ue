@@ -299,7 +299,7 @@
     "ui.options.smart_enemies": "群れで狩る敵",
     "ui.options.smart_enemies.help": "敵はハリーを見失っても約20秒間覚えており、12 m 以内の仲間を呼びます。3〜4体だった場所で同時に最大5体まで。オリジナル: オフ。",
     "ui.options.dodge": "回避",
-    "ui.options.dodge.help": "回避キーを押すとハリーが後ろへ小さく跳び、その間は攻撃を受けません。オリジナル：オフ。",
+    "ui.options.dodge.help": "LBを素早く2回押すとハリーが左へ、RBなら右へ小さく跳び、その間は攻撃を受けません。オリジナル：オフ。",
     "ui.options.hit_feel": "重い打撃",
     "ui.options.hit_feel.help": "攻撃が当たると一瞬時間が止まり、画面が揺れ、敵をより強く押し返します。オリジナル：オフ。",
     "ui.options.weapon_wheel": "武器ホイール",

@@ -342,6 +342,26 @@ SH_TEST(player_ground_drop_limit_never_lifts_the_feet) {
     SH_CHECK(pm::clamp_ground(0, -12496, 0, dt).height == 0);
 }
 
+SH_TEST(player_hop_side_takes_the_side_stride_and_ends_by_time) {
+    namespace lower = sh::game::harry::lower;
+    sh::test::FakePlayerRecord r;
+    Player p(r);
+    r.at(V::MovementOriginal) = 1;  // the original's legs have no side hop: the layer over them plays it
+    r.at(V::DeltaTime) = 136;
+    p.hop_side(true);
+    SH_CHECK(p.hopping_back() && r.at(V::LowerBody) == lower::kRunLeft && r.at(V::FallSpeed) < 0);
+    SH_CHECK(r.at(V::BodyAnimStatus) == Player::status(7, false));
+    int ticks = 0;
+    while (p.hopping_back() && ticks < 100) {
+        p.behave();
+        ++ticks;
+    }
+    SH_CHECK(ticks > 11 && ticks < 17);  // just under half a second
+    SH_CHECK(r.at(V::LowerBody) == lower::kNone && r.at(V::FallSpeed) == 0);
+    p.hop_side(false);
+    SH_CHECK(r.at(V::LowerBody) == lower::kRunRight);
+}
+
 SH_TEST(player_hop_back_moves_by_the_push_alone_and_ends_with_a_blow) {
     sh::test::FakePlayerRecord r;
     Player p(r);

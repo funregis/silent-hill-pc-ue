@@ -174,7 +174,7 @@ public:
                        wg::TraceKind::Eye, nullptr)) {
             return false;
         }
-        *distance = trace.distance;
+        *distance = cam::along_ray(trace.distance, to.x - from.x, to.y - from.y, to.z - from.z);
         return true;
     }
     bool ceiling_over(const cam::AltVec3& at, std::int32_t* y) override {

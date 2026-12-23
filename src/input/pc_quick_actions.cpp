@@ -14,6 +14,7 @@
 #include "engine/input/frame_edge.h"
 #include "engine/items/quick_actions.h"
 #include "input/pad.h"
+#include "input/bind/double_tap.h"
 #include "input/bind/pad_chord.h"
 #include "input/camera_style.h"
 #include "input/touch/touch_controls.h"
@@ -82,8 +83,22 @@ struct Binds {
                  heal = SDL_SCANCODE_UNKNOWN, quick_turn = SDL_SCANCODE_UNKNOWN, flashlight = SDL_SCANCODE_UNKNOWN,
                  rear_look = SDL_SCANCODE_UNKNOWN, dodge = SDL_SCANCODE_UNKNOWN, wheel = SDL_SCANCODE_UNKNOWN;
     bool takes_dpad = false;  // a direction of the d-pad alone is a bind
+    // Binds that are a shoulder button alone wait for the second press that makes it a dodge: 0 left, 1 right, -1.
+    int reload_shoulder = -1, turn_shoulder = -1;
     sh::input::ChordResolver pad;
 };
+
+// The shoulder buttons pressed twice: Harry hops to that side.
+sh::input::DoubleTap (&shoulders())[2] {
+    static sh::input::DoubleTap s_taps[2];
+    return s_taps;
+}
+
+int shoulder_of(const sh::input::PadBind& p) {
+    if (p.count != 1) return -1;
+    if (p.buttons[0] == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) return 0;
+    return p.buttons[0] == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER ? 1 : -1;
+}
 
 Binds& binds(int scheme) {
     static Binds s_binds[2];
@@ -118,6 +133,8 @@ Binds& binds(int scheme) {
                 return p.count == 1 && p.buttons[0] >= SDL_GAMEPAD_BUTTON_DPAD_UP &&
                        p.buttons[0] <= SDL_GAMEPAD_BUTTON_DPAD_RIGHT;
             });
+            b.reload_shoulder = shoulder_of(pad[kPadReload]);
+            b.turn_shoulder = shoulder_of(pad[kPadQuickTurn]);
             b.pad.set_binds(std::move(pad));
         }
     }
@@ -134,6 +151,14 @@ void step_pad_binds(int scheme) {
     }
     b.pad.step(static_cast<std::uint32_t>(SDL_GetTicks()),
                [](int bind) { return sh::input::controller_bind_held(bind); });
+    const std::uint32_t now = static_cast<std::uint32_t>(SDL_GetTicks());
+    const bool left = sh::input::controller_bind_held(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+    const bool right = sh::input::controller_bind_held(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+    shoulders()[0].step(now, left);
+    shoulders()[1].step(now, right);
+    if (left && right) {  // both together turn him round
+        for (sh::input::DoubleTap& t : shoulders()) t.hold_off();
+    }
 }
 
 // The wheel through an event watch: it still reports while the window grabs the mouse.
@@ -219,13 +244,17 @@ void ShActions_UpdateExtra(void) {
 
     // The controller's binds are stepped every frame above whatever the keys do: a stale previous state there
     // produced phantom reloads on aim entry.
+    const bool dodges = sh::config::settings().dodge != 0;
     sh::items::QuickActionPresses p;
     p.cycle_weapons = key_clicked(b.cycle) || b.pad.clicked(kPadCycle);
     p.quick_heal = key_clicked(b.heal) || b.pad.clicked(kPadHeal);
-    p.quick_turn = key_clicked(b.quick_turn) || b.pad.clicked(kPadQuickTurn);
+    p.quick_turn = key_clicked(b.quick_turn) ||
+                   (dodges && b.turn_shoulder >= 0 ? shoulders()[b.turn_shoulder].tapped()
+                                                   : b.pad.clicked(kPadQuickTurn));
     p.flashlight = key_clicked(b.flashlight) || b.pad.clicked(kPadFlashlight);
     const bool reload_key = key_clicked(b.reload), reload_key2 = key_clicked(b.reload2),
-               reload_pad = b.pad.clicked(kPadReload);
+               reload_pad = dodges && b.reload_shoulder >= 0 ? shoulders()[b.reload_shoulder].once()
+                                                             : b.pad.clicked(kPadReload);
     p.reload = reload_key || reload_key2 || reload_pad;
 
     if (!s_watch) {
@@ -236,8 +265,10 @@ void ShActions_UpdateExtra(void) {
     p.wheel = SDL_SetAtomicInt(&s_wheel, 0);
     p.weapon_key = weapon_key_pressed();
     if (key_clicked(b.dodge) || b.pad.clicked(kPadDodge)) {
-        sh::play::request_dodge();
+        sh::play::request_dodge(sh::play::DodgeWay::Back);
     }
+    if (shoulders()[0].twice()) sh::play::request_dodge(sh::play::DodgeWay::Left);
+    if (shoulders()[1].twice()) sh::play::request_dodge(sh::play::DodgeWay::Right);
     sh::ui::weapon_wheel_update(key_held(b.wheel) || b.pad.held(kPadWheel), p.wheel);
     if (sh::ui::weapon_wheel_open()) {
         p.wheel = 0;

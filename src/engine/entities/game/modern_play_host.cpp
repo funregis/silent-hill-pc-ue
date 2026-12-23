@@ -36,6 +36,8 @@ struct State {
     Dodge dodge;
     HitFeel feel;
     double pressed = 0.0;
+    DodgeWay asked = DodgeWay::Back;
+    DodgeWay way = DodgeWay::Back;  // of the one that runs
     bool wheel = false;
 };
 
@@ -96,8 +98,10 @@ const ModernPlayData& data() {
     return s_data;
 }
 
-void request_dodge() {
-    if (sh::config::settings().dodge != 0) state().pressed = kPressKept;
+void request_dodge(DodgeWay way) {
+    if (sh::config::settings().dodge == 0) return;
+    state().pressed = kPressKept;
+    state().asked = way;
 }
 
 void before_player_tick() {
@@ -112,14 +116,20 @@ void before_player_tick() {
     const sh::entities::CharacterRecord& harry = session().system.characters.player;
     if (s.pressed > 0.0) {
         if (can_dodge() && s.dodge.start(data())) {
-            sh::game::player().hop_back();
+            s.way = s.asked;
+            if (s.way == DodgeWay::Back) {
+                sh::game::player().hop_back();
+            } else {
+                sh::game::player().hop_side(s.way == DodgeWay::Left);
+            }
             s.pressed = 0.0;
         } else {
             s.pressed -= seconds;
         }
     }
     if (const double way = s.dodge.step(seconds, data()); way > 0.0) {
-        const double facing = harry.rotation.y * std::numbers::pi / 2048.0;
+        const double turned = s.way == DodgeWay::Back ? 0.0 : (s.way == DodgeWay::Left ? 0.5 : -0.5);
+        const double facing = harry.rotation.y * std::numbers::pi / 2048.0 + turned * std::numbers::pi;
         sh::game::add_outside_push(static_cast<std::int32_t>(std::lround(-way * 4096.0 * std::sin(facing))),
                                    static_cast<std::int32_t>(std::lround(-way * 4096.0 * std::cos(facing))));
     }

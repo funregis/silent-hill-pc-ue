@@ -40,6 +40,8 @@ constexpr std::int32_t kSlowRunSpeed = 14336, kNormalRunSpeed = 16384, kFastRunS
 constexpr std::int32_t kWalkSpeed = 6144;       // 1.5
 constexpr std::int32_t kSidestepRate = 98;      // 0.024 m per keyframe of the side step
 constexpr std::int32_t kJumpBackRate = 901;     // 0.22 m per keyframe of the jump back
+constexpr std::int32_t kSideHopLift = -6144;    // 1.5 m/s: feet just off the ground
+constexpr std::int32_t kSideHopTime = 1843;     // 0.45 s: the way is nearly covered
 constexpr std::int32_t kJumpLift = -8192;        // 2 m/s off the ground (behavior.lua jumping_backward)
 
 constexpr std::int32_t kFpsIdleLook = 512;  // 45 degrees
@@ -87,7 +89,8 @@ void Player::behave() {
 
     // The legs' own machine unless an alternate camera or 2D control (outside aiming) takes the legs over. A
     // demo replays input recorded against that machine, so it always runs it.
-    if (original_legs()) {
+    // A side hop is this layer's whichever legs he has: the original has none.
+    if (original_legs() && hop_side_ == 0) {
         // The quick turn button: the legs' animated half turn, from walking, running, standing or aimed
         // movement, never while the legs hand over between walk and run (the hand-over would overwrite it).
         // Both side step taps are the original's own quick turn, which the legs' machine takes with its rules
@@ -120,12 +123,21 @@ bool Player::original_legs() const {
     return get(V::Demo) != 0 || (get(V::MovementOriginal) != 0 && !alt_camera && !control_2d);
 }
 
-void Player::hop_back() {
+void Player::hop_back() { start_hop(0); }
+
+void Player::hop_side(bool left) { start_hop(left ? -1 : 1); }
+
+int Player::hop_clip() const {
+    return r_.clip_index(hop_side_ == 0 ? "jump_backward" : (hop_side_ < 0 ? "run_left" : "run_right"));
+}
+
+void Player::start_hop(int side) {
+    hop_side_ = side;
     const std::int64_t upper = get(V::UpperBody);
     hop_back_aimed_ = get(V::Aiming) != 0 || upper >= harry::upper::kFirstAim;
     hop_back_ = true;
-    set(V::FallSpeed, kJumpLift);
-    if (!original_legs()) {
+    set(V::FallSpeed, side == 0 ? kJumpLift : kSideHopLift);
+    if (side != 0 || !original_legs()) {
         start_alt_jump(!hop_back_aimed_);
         return;
     }
@@ -143,6 +155,7 @@ void Player::settle_hop_back() {
     if (get(V::State) > st::kCombat) {
         // A blow or a scene cut the jump short.
         hop_back_ = false;
+        hop_side_ = 0;
         alt_.jumping = false;
         return;
     }
@@ -152,6 +165,7 @@ void Player::settle_hop_back() {
         set(V::LowerBody, lower::kAim);
     }
     hop_back_ = false;
+    hop_side_ = 0;
 }
 
 void Player::alt_control() {
@@ -432,7 +446,7 @@ bool Player::alt_jump_back() {
                    (get(V::OptionWalkRun) != 0 ? (pad & run_bind) == 0 : (pad & run_bind) != 0);
     }
 
-    const int hop = r_.clip_index("jump_backward");
+    const int hop = hop_clip();
     if (back_edge && run_held && !alt_.jumping) {
         start_alt_jump(true);
     }
@@ -448,6 +462,7 @@ bool Player::alt_jump_back() {
                 finished = true;
             }
         }
+        if (hop_side_ != 0) finished = alt_.jump_elapsed >= kSideHopTime;  // the stride is a loop: the time ends it
         // +Y is down: on or below the floor is on the ground. The hop is a real leap: it holds until he lands.
         const bool grounded = get(V::PositionY) >= get(V::GroundHeight);
         if (finished && !grounded && !timed_out) {
@@ -515,18 +530,19 @@ bool Player::alt_jump_back() {
 }
 
 void Player::start_alt_jump(bool take_upper_body) {
-    const int hop = r_.clip_index("jump_backward");
+    const int hop = hop_clip();
     alt_.jumping = true;
     alt_.jump_elapsed = 0;
     alt_.jump_prev_time = -1;
     set(V::BodyAnimStatus, status(hop, false));
     set(V::BodyStateStep, 0);
-    set(V::LowerBody, lower::kJumpBackward);
+    set(V::LowerBody, hop_side_ == 0 ? lower::kJumpBackward : (hop_side_ < 0 ? lower::kRunLeft : lower::kRunRight));
     if (take_upper_body) {
-        // The upper body follows the legs' hop through its own jump-back state.
+        // The upper body follows the legs' hop through its own state of the same clip.
         set(V::UpperAnimStatus, status(hop, false));
         set(V::UpperStateStep, 0);
-        set(V::UpperBody, harry::upper::kRunJumpBackward);
+        set(V::UpperBody, hop_side_ == 0 ? harry::upper::kRunJumpBackward
+                                         : (hop_side_ < 0 ? harry::upper::kRunLeft : harry::upper::kRunRight));
         set(V::UpperControlState, 0);
     }
 }

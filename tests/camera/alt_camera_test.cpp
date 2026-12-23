@@ -143,6 +143,21 @@ SH_TEST(camera_alt_passing_walls_do_not_pump_the_eye) {
     }
 }
 
+// The world's rays report ground distance: looking down on Harry, a wall two metres behind him leaves the eye out.
+SH_TEST(camera_alt_ray_distance_is_along_the_ray) {
+    SH_CHECK(cam::along_ray(4096, 4096, 0, 0) == 4096);
+    SH_CHECK(cam::along_ray(3000, 6000, 0, 8000) == 3000);
+    SH_CHECK(cam::along_ray(2048, 0, 4096 * 4, 4096 * 3) == 3413);  // 5/3 of the ground distance
+    SH_CHECK(cam::along_ray(100, 0, 4096, 0) == 100);
+}
+
+// Right up to Harry all of him is seen through, more the nearer; a step back shows him whole.
+SH_TEST(camera_alt_pressed_eye_sees_through_harry) {
+    SH_CHECK(cam::body_see_through(2.5) == 0.0f && cam::body_see_through(0.85) == 0.0f);
+    SH_CHECK(cam::body_see_through(0.7) > 0.0f && cam::body_see_through(0.5) > cam::body_see_through(0.7));
+    SH_CHECK(cam::body_see_through(0.1) == cam::body_see_through(0.45) && cam::body_see_through(0.1) < 1.0f);
+}
+
 SH_TEST(camera_alt_shoulder_narrows_at_a_side_wall) {
     cam::AltCamera c(shipped());
     Planes level;

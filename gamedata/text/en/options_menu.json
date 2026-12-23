@@ -299,7 +299,7 @@
     "ui.options.smart_enemies": "Pack Hunting Monsters",
     "ui.options.smart_enemies.help": "Monsters remember Harry for about twenty seconds after losing him and call the others within 12 m; up to five at once where three or four could be. Original: off.",
     "ui.options.dodge": "Dodge",
-    "ui.options.dodge.help": "A press on the dodge key makes Harry hop back a step; for a moment nothing strikes him. Original: off.",
+    "ui.options.dodge.help": "LB pressed twice quickly makes Harry hop to his left, RB to his right; for a moment nothing strikes him. Original: off.",
     "ui.options.hit_feel": "Weighty Blows",
     "ui.options.hit_feel.help": "A blow that lands holds the clock for an instant, shakes the view and pushes the monster further back. Original: off.",
     "ui.options.weapon_wheel": "Weapon Wheel",

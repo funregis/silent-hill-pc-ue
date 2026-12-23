@@ -299,7 +299,7 @@
     "ui.options.smart_enemies": "Sürü hâlinde avlanan canavarlar",
     "ui.options.smart_enemies.help": "Canavarlar Harry'yi kaybettikten sonra yaklaşık yirmi saniye hatırlar ve 12 m içindeki diğerlerini çağırır; üç ya da dört olan yerde aynı anda beşe kadar. Orijinal: kapalı.",
     "ui.options.dodge": "Kaçınma",
-    "ui.options.dodge.help": "Kaçınma tuşu Harry'yi geriye doğru küçük bir adım sıçratır; bir an için hiçbir şey ona isabet etmez. Orijinal: kapalı.",
+    "ui.options.dodge.help": "LB'ye art arda iki kez basmak Harry'yi sola, RB sağa doğru küçük bir adım sıçratır; bir an için hiçbir şey ona isabet etmez. Orijinal: kapalı.",
     "ui.options.hit_feel": "Ağır darbeler",
     "ui.options.hit_feel.help": "İsabet eden darbe zamanı bir an tutar, görüntüyü sarsar ve canavarı daha çok iter. Orijinal: kapalı.",
     "ui.options.weapon_wheel": "Silah çarkı",
