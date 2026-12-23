@@ -114,7 +114,7 @@ Status: in development. I play and test this fork on Windows; the other systems 
 2. Unpack it anywhere you can write to, and put your disc image beside the executable (or in a `data/` folder next to it).
 3. Start `SilentHillPC-ue`. The first start asks for language and graphics, then imports the disc once (from half a minute to a few minutes).
 
-**Updating:** unpack the new build over the old folder. Settings, saves, mods and the imported data stay. The game's own update notice announces the releases of the original project, which do not contain what this fork adds; it can be switched off with `check_updates = 0`.
+**Updating:** unpack the new build over the old folder. Settings, saves, mods and the imported data stay. The game no longer looks for updates by itself: its notice announced the releases of the original project, which do not contain what this fork adds. A `config.cfg` from before this change keeps `check_updates = 1`; set it to 0 there, or switch it off in *Options > Interface > Check for Updates*.
 
 macOS, Android, command-line options, the Linux menu entry and more: **[docs/PLAYING.md](docs/PLAYING.md)**.
 
