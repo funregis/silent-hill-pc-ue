@@ -4,7 +4,7 @@
   "description": "Tuning of the PC's optional cameras (config.cfg control_style tps = third person over the shoulder, fps = first person). Distances are metres with +Y pointing down (negative heights are above the floor), angles in degrees unless the key says otherwise, mouse and stick turn rates in Q12 angle units (4096 = a full turn). Player-facing options (sensitivity, zoom, shoulder offsets, wall collision, head tracking, melee swing) stay in config.cfg; this file holds the fixed numbers behind them. Every section and key is checked: an unknown key is an error. A mod changes it with a file of the same path in its own folder; objects are merged key by key, so the patch only needs the keys it changes.",
   "orbit": {
     "description": "Third person orbit. distance: orbit radius in metres; aim_distance: the radius at the default 100% aim zoom (200% goes as far in again, 2 * aim_distance - distance, which is also the nearest the orbit may come); height / look_at_height / head_height: heights above Harry's feet (negative = up); look_at_distance: how far ahead the aim ray reaches; zoom_percent_limit: highest aim zoom option.",
-    "distance": 2.5,
+    "distance": 2.3,
     "aim_distance": 1.3,
     "height": -1.4,
     "look_at_height": -0.85,
@@ -44,9 +44,10 @@
     "snap": 0.005859375
   },
   "walls": {
-    "description": "Third person wall pull-in, in metres: the eye stays margin short of a wall and never closer than min to Harry's head.",
+    "description": "Third person wall pull-in, in metres: the eye stays margin short of a wall and never closer than min to Harry's head. keep: the share of its distance the eye keeps whatever stands behind Harry (0: it comes in as far as the wall asks); past that it goes through the wall, and the map between the eye and the wall's inner side is not drawn.",
     "margin": 0.25,
-    "min": 0.35
+    "min": 0.35,
+    "keep": 0.85
   },
   "spring_arm": {
     "description": "Third person camera smoothing. Times are spring smooth times in seconds (critically damped, the same at any frame rate); distances in metres. follow_time: pivot follow at 100% of the tps_camera_smoothing option (50% halves it); vertical follow is follow_vertical_scale times softer and aiming follow is follow_aim_scale times tighter; the pivot never trails Harry by more than max_lag and a jump beyond teleport_distance snaps the camera. zoom_time eases the orbit radius and shoulder offset when aiming in and out. Walls: a cone of five rays from the shoulder point to the eye with probe_radius around it; the eye comes in at once from what stands between Harry and it, over ease_in_time from what only the rays around it touch (a door frame, a post), and goes back out over ease_out_time (a spring: it starts from rest) once nothing has pressed it in for hold_time (less when it is right up to Harry), so what passes by turns does not pump it in and out. The shoulder offset a wall beside Harry narrows comes back the same way. Aiming in and out counts as over only after aim_hold_time; the eye also, rises by up to close_lift as it comes in (so Harry's head does not fill the view; a ceiling limits it) and keeps only close_shoulder of the shoulder offset at the closest (so Harry stays in frame). While Harry moves and the view has not been turned for tps_recenter_delay seconds, the pitch levels toward recenter_pitch_deg over recenter_time.",

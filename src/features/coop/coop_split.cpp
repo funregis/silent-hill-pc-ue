@@ -68,6 +68,7 @@ void set_texture_cache(bool shared) {
     sh::scene::set_texture_cache(shared ? bytes / 3 : bytes,
                                  static_cast<std::uint32_t>(std::max(2, c.textureCacheMaps)));
     sh::scene::set_texture_side(shared ? c.splitTextureSize : 0);
+    sh::scene::share_video_memory(shared);
 }
 
 void take_half(int player) {
@@ -117,6 +118,7 @@ bool split_start_second(const std::string& text) {
     c.coopVoice = 0;
     c.textureCacheMb /= 3;
     sh::scene::set_texture_side(c.splitTextureSize);
+    sh::scene::share_video_memory(true);
     // Another player than the first game's: the host keeps his things and his place by this id.
     std::snprintf(c.coopPlayerId, sizeof c.coopPlayerId, "%s", net::room::new_password_salt().c_str());
     sh::platform::start_in_window_area(half);

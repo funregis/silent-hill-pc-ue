@@ -41,6 +41,12 @@ struct TextureEntry {
 // The longest side of the picture kept of a texture the device holds.
 constexpr int kReducedSide = 256;
 
+bool fits_reduced(const SceneTexture& t) { return t.width <= kReducedSide && t.height <= kReducedSide; }
+
+std::vector<SceneTexture>::iterator reduced_level(SceneTexture& t) {
+    return std::find_if(t.levels.begin(), t.levels.end(), fits_reduced);
+}
+
 // What a texture holds: on the GPU when its picture is there, else in memory until it goes there.
 std::size_t memory_of(const TextureEntry& e) {
     if (!e.texture) return 0;
@@ -106,6 +112,8 @@ struct Store {
     std::array<std::size_t, 3> warm_listed{};
     std::size_t warm_limit = 0;  // set_texture_warmup
     bool warm_room = false;      // allow_texture_warmup
+    float view_cut = 0;          // set_view_cut
+    bool shared_device = false;  // share_video_memory
     bool resize_textures = false;  // set_texture_side changed: the next map reads the loaded ones again
 };
 
@@ -204,6 +212,9 @@ ViewerOverrides& viewer_overrides() {
     static ViewerOverrides overrides;
     return overrides;
 }
+
+void set_view_cut(float depth) { store().view_cut = depth; }
+float view_cut() { return store().view_cut; }
 
 const std::vector<CellRef>& placed_cells() { return store().placed_cells; }
 const std::vector<ObjectRef>& placed_objects() { return store().placed_objects; }
@@ -476,6 +487,8 @@ void prepare_levels(SceneTexture& t) {
     t.blocks.push_back(encode_bc7(t.rgba, t.width, t.height));
     for (const SceneTexture& level : t.levels)
         t.blocks.push_back(encode_bc7(level.rgba, level.width, level.height));
+    // The picture kept once the device has it (texture_uploaded): made there from a large one it held the frame.
+    if (const auto small = reduced_level(t); small != t.levels.end()) t.reduced_picture.push_back(std::move(*small));
     t.levels = {};
 }
 
@@ -666,10 +679,9 @@ void texture_uploaded(const std::string& path, int palette) {
     if (whole.mipmapped && whole.levels.empty() && whole.blocks.empty()) bytes += bytes / 3;
     SceneTexture small;
     // One of the picture's own levels when it has them; its blocks are the device's alone.
-    const auto level = std::find_if(whole.levels.begin(), whole.levels.end(), [](const SceneTexture& l) {
-        return l.width <= kReducedSide && l.height <= kReducedSide;
-    });
-    if (level != whole.levels.end()) {
+    const std::vector<SceneTexture>& ready = whole.reduced_picture.empty() ? whole.levels : whole.reduced_picture;
+    const auto level = std::find_if(ready.begin(), ready.end(), fits_reduced);
+    if (level != ready.end()) {
         small.width = level->width;
         small.height = level->height;
         small.rgba = level->rgba;
@@ -677,6 +689,7 @@ void texture_uploaded(const std::string& path, int palette) {
         small = fit_texture(whole, kReducedSide);
         small.levels = {};
         small.blocks = {};
+        small.reduced_picture = {};
     }
     small.mipmapped = whole.mipmapped;
     small.reduced = true;
@@ -689,6 +702,17 @@ void reread_texture(const std::string& path, int palette) {
     const auto it = s.textures.find(std::make_pair(path, palette));
     if (it != s.textures.end() && it->second.texture && it->second.texture->reduced) s.textures.erase(it);
 }
+
+void drop_texture(const std::string& path, int palette) { store().textures.erase(std::make_pair(path, palette)); }
+
+std::size_t texture_bytes_held(const std::string& path, int palette) {
+    const auto it = store().textures.find(std::make_pair(path, palette));
+    return it == store().textures.end() ? 0 : memory_of(it->second);
+}
+
+void share_video_memory(bool shared) { store().shared_device = shared; }
+
+bool video_memory_shared() { return store().shared_device; }
 
 void add_prelit_texture(std::uint64_t key, std::shared_ptr<const SceneTexture> texture) {
     Store& s = store();

@@ -78,6 +78,7 @@ struct AltCameraTuning {
     float swing_snap = 0.0f;           // the dolly snaps home within this distance
     float wall_margin = 0.0f;          // third person eye stays this far from a wall
     float wall_min = 0.0f;             // ... and never closer to the head than this
+    float wall_keep = 0.0f;            // the share of its distance the eye keeps, past the wall if need be
     // Third person spring arm (times are smooth times in seconds: about the time to close the gap).
     float follow_time = 0.0f;          // pivot follow at 100% camera smoothing (scaled by the option)
     float follow_vertical_scale = 1.0f;  // vertical follow is this much softer (stairs, slopes)
@@ -203,6 +204,7 @@ struct AltCameraOutput {
     AltVec3 eye, look_at;              // the view
     AltVec3 aim_origin, aim_forward;   // the free-aim ray: from the eye through the screen centre
     int aim_device = -1;               // -1 unchanged, 0 mouse, 1 pad
+    std::int32_t cut = 0;              // third person: the wall between the eye and Harry ends at this depth (0: none)
     // First person only (valid when first_person is true).
     bool first_person = false;
     AltVec3 view_forward;              // for the head-mounted flashlight

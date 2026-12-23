@@ -31,6 +31,7 @@
 #include "input/camera_style.h"
 #include "input/touch/touch_controls.h"
 #include "platform/sh_platform.h"
+#include "render/scene/scene.h"
 #include "engine/mods/data_reload.h"
 #include "ui/hud/weapon_wheel.h"
 
@@ -284,6 +285,7 @@ bool only_bars_closing(const sh::game::Session& s) {
 extern "C" void ShThirdPerson_Apply(void) {
     sh::game::Session& s = session();
     g_PcAltCamApplied = 0;
+    sh::scene::set_view_cut(0.0f);
     // An attract demo is a recording of the stock game: nothing to steer.
     if (s.sys_flag(sh::game::sys_flag::kDemo)) {
         stand_down();
@@ -397,6 +399,7 @@ extern "C" void ShThirdPerson_Apply(void) {
     sh::app::view::view_look_at(eye, at);
     field_of_view(false);
     g_PcAltCamApplied = 1;
+    sh::scene::set_view_cut(static_cast<float>(out.cut) / 16.0f);
 
     s_view_now.valid = out.basis.valid;
     s_view_now.fresh = in.reset;

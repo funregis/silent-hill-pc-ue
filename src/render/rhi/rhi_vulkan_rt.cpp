@@ -118,7 +118,7 @@ struct FrameBlock {
     float sky[4];
     float ceilingInfo[4];  // x: roofs
     float ceilings[3 * kMaxRayCeilings][4];
-    float history[4];  // x: 1 = the last frame's results can be read, y: the relief's strength
+    float history[4];  // x: 1 = the last frame's results can be read, y: the relief's strength, z: View::cut
 };
 
 // rt_trace.comp Light, scalar layout.
@@ -958,6 +958,7 @@ Result<RayTracer::Results> RayTracer::Impl::trace(const View& view) {
     }
     fb.history[0] = reset ? 0.0f : 1.0f;
     fb.history[1] = view.relief;
+    fb.history[2] = view.cut;
     std::array<LightRecord, kMaxRayLights> lightRecs{};
     for (LightRecord& r : lightRecs) r.now = -1;
     for (std::size_t i = 0; i < lightCount; ++i) {

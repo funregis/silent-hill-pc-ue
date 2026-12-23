@@ -2925,7 +2925,11 @@ void Session::player_hit_hook(int slot, int attack, const std::int32_t* point, s
     if (!s.playing() || slot < 1 || slot > gs::kNpcSlots) return;
     const int chara = gs::chara_id(slot);
     const auto it = s.enemies_.find(slot);
-    if (chara <= 0 || it == s.enemies_.end() || it->second.chara != chara_name(chara)) return;
+    if (chara <= 0 || it == s.enemies_.end() || it->second.chara != chara_name(chara)) {
+        SH_LOG_WARN(GAME, "[COOP] this player hit slot %d (%s), which no other game knows: it counts here alone", slot,
+                    chara > 0 ? chara_name(chara).c_str() : "empty");
+        return;
+    }
     net::EnemyHit h;
     h.slot = static_cast<std::uint8_t>(slot);
     h.id = it->second.id;

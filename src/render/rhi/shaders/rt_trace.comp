@@ -33,7 +33,8 @@ layout(set = 0, binding = 1, std140) uniform RtFrame {
     vec4 u_sky;        // rgb: the sky's light on surfaces open to it
     vec4 u_ceilingInfo;   // x: roofs the cells do not draw (lights.json "ceilings")
     vec4 u_ceilings[24];  // per roof: a corner and the two edges from it (view space)
-    vec4 u_history;       // x: 1 = the last frame's results can be read, y: the relief's strength
+    vec4 u_history;       // x: 1 = the last frame's results can be read, y: the relief's strength,
+                          // z: the view depth the drawn world starts at (0: at the eye)
 };
 
 // A ray from o along d meets one of the roofs the cells do not draw: the sun and the sky do not reach o that way.
@@ -654,7 +655,7 @@ void main() {
     vec2 c = vec2(px) + 0.5;
     vec3 dir = normalize(vec3(c.x * u_pixelRay.x + u_pixelRay.y, c.y * u_pixelRay.z + u_pixelRay.w, 1.0));
     Hit h;
-    if (!Closest(vec3(0.0), dir, 1.0, 1.0e6, h)) {
+    if (!Closest(vec3(0.0), dir, max(u_history.z / dir.z, 1.0), 1.0e6, h)) {
         imageStore(o_gbuf, px, vec4(0.0));
         imageStore(o_shadow, px, vec4(1.0, 1.0, 1.0, 0.0));
         imageStore(o_reflect, px, vec4(0.0));
