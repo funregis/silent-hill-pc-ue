@@ -376,6 +376,14 @@ local function sq6(x)
     return s32(v * v)
 end
 
+-- The length of (dx, dz). The original's square leaves 32 bits past 11 m, where a gun's longer reach still aims.
+local function flat_length(dx, dz)
+    if abs(dx) < 32768 and abs(dz) < 32768 then
+        return sh.math.sqrt(dx * dx + dz * dz)
+    end
+    return sh.math.sqrt(sq6(dx) + sq6(dz)) << 6
+end
+
 -- Combat_TargetNpcSearch: the NPC (index, -1 none) Harry aims at from the weapon, and the up-down angle
 -- to it. mode 0: nearest in angle, 1/2: the next one to the right/left of the current aim, 3: in a circle
 -- `span` ahead, 4: weighted by distance and angle, 5: nearest. In modes 0-2 `span` is the half angle and
@@ -385,7 +393,9 @@ local function target_search(span, range, mode)
     local ox, oy, oz = h.attack_x, h.attack_y, h.attack_z
     local found, angles, pitches, dists = {}, {}, {}, {}
     local yaw = c.rot_y
-    span = s16(span)
+    if mode < 3 then
+        span = s16(span)
+    end
     for i = 0, NPC_LAST do
         local n = npc(i)
         if n.chara_id ~= 0 and n.health >= 0 then
@@ -505,7 +515,7 @@ local function target_angles(i, cone)
     local ox, oy, oz = h.attack_x, h.attack_y, h.attack_z
     local x, y, z = npc_centre(npc(i))
     local dx, dy, dz = s32(x - ox), s32(y - oy), s32(z - oz)
-    local mag0 = sh.math.sqrt(s32(s32(dx * dx) + s32(dz * dz)))
+    local mag0 = flat_length(dx, dz)
     local yaw0 = s16(sh.math.atan2(dx, dz))
     local pitch0 = s16(sh.math.atan2(mag0, dy))
     local target, pitch, yaw = i, pitch0, yaw0
@@ -516,7 +526,7 @@ local function target_angles(i, cone)
             local ex, ey, ez = s32(kx - ox), s32(ky - oy), s32(kz - oz)
             local yaw2 = s16(sh.math.atan2(ex, ez))
             if not (cone < abs(angle_signed(s16(yaw0 - yaw2)))) then
-                local mag1 = sh.math.sqrt(s32(s32(ex * ex) + s32(ez * ez)))
+                local mag1 = flat_length(ex, ez)
                 if not (mag0 < mag1) then
                     local pitch3 = s16(sh.math.atan2(mag1, ey))
                     if not (cone < abs(angle_signed(s16(pitch0 - pitch3)))) then
@@ -822,6 +832,19 @@ local function search_ranges(lit, dark)
     return dark[1], dark[2]
 end
 
+-- The same for a gun, whose reach may be longer (GAMEPLAY CHANGE gun_reach).
+local function gun_ranges(lit, dark)
+    local span, range = search_ranges(lit, dark)
+    return span, sh.entity.gun_lock_range(range)
+end
+
+-- The same for the circle ahead of modes 3 to 5: it grows forward only, or it would take what stands far behind him.
+local function gun_circle(lit, dark)
+    local span, range = search_ranges(lit, dark)
+    local more = (sh.entity.gun_lock_range(span + range) - span - range) // 2
+    return span + more, range + more
+end
+
 local function attack_end_to_aim(gun)
     if flag(TARGET_ATTACK) then
         h.state = STATE_COMBAT
@@ -917,7 +940,7 @@ local function combat_anim()
             if map_light() & 1 ~= 0 then
                 range = 12288
             end
-            enemy_hit = search_into(0x238, range, 0)
+            enemy_hit = search_into(0x238, sh.entity.gun_lock_range(range), 0)
             local target, pitch, yaw = target_angles(enemy_hit, 227)
             if target ~= nil then
                 h.locked_target = target
@@ -1250,7 +1273,7 @@ local function target_lock()
     if turn ~= 0 then
         flags_clear(LOCK_ATTACK)
         c.player_flex_angle_x = h.flex_x
-        local span, range = search_ranges({ 2730, 40960 }, { 1365, 12288 })
+        local span, range = gun_ranges({ 2730, 40960 }, { 1365, 12288 })
         h.locked_target = search_into(span, range, turn)
         if h.locked_target == -1 then
             lock_lost()
@@ -1279,7 +1302,7 @@ local function target_lock()
             local n = npc(target)
             if h.target_enemy_x ~= n.pos_x or h.target_enemy_y ~= n.pos_y or h.target_enemy_z ~= n.pos_z or
                 h.prev_x ~= c.pos_x or h.prev_y ~= c.pos_y or h.prev_z ~= c.pos_z then
-                local span, range = search_ranges({ 0x238, 40960 }, { 0x11C, 12288 })
+                local span, range = gun_ranges({ 0x238, 40960 }, { 0x11C, 12288 })
                 enemy_hit = search_into(span, range, 0)
                 n = npc(h.target_npc)
                 h.target_enemy_x, h.target_enemy_y, h.target_enemy_z = n.pos_x, n.pos_y, n.pos_z
@@ -1408,10 +1431,10 @@ local function lock_start()
     local start_lock = h.upper_body == U_AIM_START_TARGET_LOCK
     if start_lock then
         if h.option_auto_aim ~= 0 then
-            local span, range = search_ranges({ 0x238, 40960 }, { 0x238, 12288 })
+            local span, range = gun_ranges({ 0x238, 40960 }, { 0x238, 12288 })
             h.locked_target = search_into(span, range, 0)
         else
-            local span, range = search_ranges({ 12288, 28672 }, { 3686, 8601 })
+            local span, range = gun_circle({ 12288, 28672 }, { 3686, 8601 })
             h.locked_target = search_into(span, range, 4)
         end
         h.target_npc = h.locked_target
@@ -1847,10 +1870,10 @@ local function combat_state()
         if not gun(wa()) then
             h.locked_target = -1
         elseif h.option_auto_aim ~= 0 then
-            local span, range = search_ranges({ 0x238, 40960 }, { 0x238, 12288 })
+            local span, range = gun_ranges({ 0x238, 40960 }, { 0x238, 12288 })
             h.locked_target = search_into(span, range, 0)
         else
-            local span, range = search_ranges({ 12288, 28672 }, { 3686, 8601 })
+            local span, range = gun_circle({ 12288, 28672 }, { 3686, 8601 })
             h.locked_target = search_into(span, range, 4)
         end
         if h.alt_camera ~= 0 and gun(wa()) then
@@ -1966,7 +1989,7 @@ local function combat_state()
         h.locked_target = search_into(span, range, 5)
         h.target_npc = h.locked_target
     else
-        local span, range = search_ranges({ 28672, 28672 }, { 8601, 8601 })
+        local span, range = gun_circle({ 28672, 28672 }, { 8601, 8601 })
         h.locked_target = search_into(span, range, 5)
     end
     local locked = h.locked_target

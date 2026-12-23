@@ -93,6 +93,7 @@ struct Partner {
 
 // One monster as the peers agree on it: its slot and type on the map, and who simulates it.
 struct SharedEnemy {
+    std::uint32_t id = 0;  // the same in every game (sh::entities::game::shared_monster_id); its slot is not
     std::string chara;
     int owner = 0;
     std::uint64_t owner_since_ms = 0;  // (host) when it last changed hands
@@ -109,6 +110,19 @@ struct SharedEnemy {
     std::uint64_t apart_ms = 0;       // (copy) since when its behaviour state differs from the owner's report
     std::uint64_t changed_ms = 0;     // (copy) when the owner's reports last changed its behaviour state
     std::uint64_t died_here_ms = 0;   // (copy) since when it is dead here while the owner's still lives
+    std::int32_t inherit = 0;         // the health it had in the game it came from, until its behaviour set it up here
+    // (host) The player who went silent about it, and when: it is not given to him again for a while.
+    int silent = -1;
+    std::uint64_t silent_ms = 0;
+};
+
+// A monster of a partner's game that this game does not have (its player was too far away when it came).
+struct HeardEnemy {
+    sh::net::EnemyState state;
+    int from = 0;  // who reports it
+    std::uint64_t first_ms = 0;
+    std::uint64_t at_ms = 0;
+    std::uint64_t tried_ms = 0;  // when this game last tried to bring it
 };
 
 struct DebugCommands;
@@ -282,6 +296,10 @@ public:
     bool stand_in_of(int slot, sh::coop::StandIn* out) const;
     // A copy's behaviour state that stays apart from its owner's report takes the owner's (copy_follow_s).
     void follow_owner(int slot, SharedEnemy& e, std::uint64_t now);
+    // The slot of the monster `id` in this game, 0 when it has none.
+    int enemy_slot(std::uint32_t id, const std::string& chara) const;
+    void hear_enemy(int peer, const sh::net::EnemyState& s, std::uint64_t now);
+    void bring_enemies(std::uint64_t now);
     // Every frame: each copy's behaviour against its owner's (follow_owner), not only when the reports go out.
     void follow_frame(std::uint64_t now);
     // A monster this game runs is in another state or clip than its last report said.
@@ -725,6 +743,7 @@ private:
     std::uint64_t helping_ms_ = 0;        // since when
     std::uint64_t help_hint_ms_ = 0;      // when he was last told how
     std::map<int, SharedEnemy> enemies_;  // by NPC slot
+    std::map<std::uint32_t, HeardEnemy> heard_enemies_;  // by SharedEnemy::id
     // A partner's blow this player takes now (friendly fire): his facing and when, until Harry's script reacts.
     int blow_yaw_ = -1;
     std::uint64_t blow_ms_ = 0;

@@ -981,6 +981,10 @@
       "signature": "sh.entity.ground_kind(x, z) -> kind",
       "description": "The kind of the collision cell under a point."
     },
+    "sh.entity.gun_lock_range": {
+      "signature": "sh.entity.gun_lock_range(range) -> range",
+      "description": "How far the aim looks for a target with a gun: `range` (Q12) times what the option gun_reach gives Harry's guns, in thick fog no farther than monsters are drawn. Internal: the base game's Harry behaviour."
+    },
     "sh.entity.harry": {
       "signature": "sh.entity.harry(name) -> value",
       "description": "A value of Harry's state outside his record (lower_body, upper_body, state, aiming, weapon_attack, ammo, ...)."

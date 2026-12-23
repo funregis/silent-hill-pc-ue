@@ -4,6 +4,7 @@
 // sound of an area change. The storage is the engine's (map_event_state, the session, the player); the rest of the
 // game is reached through game_link.h.
 
+#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <span>
@@ -11,8 +12,10 @@
 #include <vector>
 
 #include "engine/app/pc_paths.h"
+#include "engine/config/pc_config.h"
 #include "engine/coop/coop_link.h"
 #include "engine/devtools/tool_mode.h"
+#include "engine/entities/game/modern_play_host.h"
 #include "engine/game_state/game_state.h"
 #include "engine/game_state/game_state_world.h"
 #include "engine/game_state/session.h"
@@ -104,6 +107,11 @@ gf::TriggerFrame make_frame(bool disable_button_events, std::size_t count) {
     f.player_busy = player.busy();
     f.dark_without_light = dark_without_light();
     f.facing_reach = link::fps_camera() ? 11468 : 3276;  // Q12 2.8 m / 0.8 m
+    if (sh::config::settings().easyInteract != 0) {
+        const sh::play::ModernPlayData& d = sh::play::data();
+        f.easy_reach = std::max(f.facing_reach, static_cast<std::int32_t>(d.interact_reach_m * 4096.0));
+        f.easy_cone = static_cast<std::int32_t>(d.interact_half_angle_deg * 4096.0 / 360.0);
+    }
     return f;
 }
 
@@ -311,7 +319,9 @@ extern "C" void Event_Update(unsigned int disableButtonEvents) {
                                             gf::TriggerPoint p;
                                             p.x = x;
                                             p.z = z;
-                                            return triggers().facing_point(frame, p);
+                                            return triggers().facing_point(frame, p) ||
+                                                   (frame.easy_reach > 0 &&
+                                                    gf::EventTriggers::easy_facing_point(frame, p));
                                         });
     }
     // A pickup a script takes up for the player (sh.world.pickup_take), when nothing else runs.

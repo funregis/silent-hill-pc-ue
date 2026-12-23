@@ -75,6 +75,8 @@ struct AltCameraTuning {
     float zoom_time = 0.0f;            // orbit radius and shoulder offset
     float probe_radius = 0.0f;         // half size of the ray cone at the eye
     float ease_out_time = 0.0f;        // back out after a wall let go
+    float hold_time = 0.0f;            // ... once nothing has pressed the eye in for this long
+    float aim_hold_time = 0.0f;        // the aim's place is kept this long after it ended
     float ease_in_time = 0.0f;         // in from what only the rays around the eye touch
     float close_lift = 0.0f;           // the eye rises this much when a wall presses it fully in
     float close_shoulder = 1.0f;       // ... and keeps this share of the shoulder offset
@@ -254,6 +256,10 @@ private:
     Spring distance_;                  // orbit radius
     Spring shoulder_x_, shoulder_y_;
     double arm_frac_ = 1.0;            // the wall-limited share of the arm in use
+    double arm_free_ = 0.0;            // since when nothing presses it in (seconds)
+    Spring side_share_;                // the wall-limited share of the shoulder offset
+    double side_free_ = 0.0;
+    double aim_left_ = 0.0;            // the aim's place kept after it ended
     Spring arm_out_;                   // ... on its way back out
     double pending_yaw_ = 0.0, pending_pitch_ = 0.0;  // smoothed look input not applied yet
     double carry_yaw_ = 0.0, carry_pitch_ = 0.0;      // fractions of an angle unit

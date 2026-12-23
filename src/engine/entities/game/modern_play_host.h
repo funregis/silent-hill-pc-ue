@@ -36,5 +36,7 @@ int sight_percent();
 int noise_percent();
 // How long a monster that lost Harry keeps hunting him (smart_enemies), in ticks of the 60 Hz frame counter.
 std::int32_t pursuit_frames();
+// How many times their own reach Harry's guns have (gun_reach).
+int gun_reach_times();
 
 }  // namespace sh::play

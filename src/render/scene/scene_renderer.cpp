@@ -749,7 +749,11 @@ struct SceneRenderer::Impl {
             waits = true;
             return {};
         }
-        const std::shared_ptr<const SceneTexture> t = find_texture(m.texture, m.palette);
+        std::shared_ptr<const SceneTexture> t = find_texture(m.texture, m.palette);
+        if (t && t->reduced) {  // it went to another renderer's device
+            reread_texture(m.texture, m.palette);
+            t = find_texture(m.texture, m.palette);
+        }
         if (!t) {
             textures.emplace(key, TextureH{});
             return {};
@@ -764,6 +768,7 @@ struct SceneRenderer::Impl {
         waits = false;
         texture_retry.erase(key);
         textures.emplace(key, up.value());
+        texture_uploaded(m.texture, m.palette);
         return up.value();
     }
 
@@ -794,10 +799,11 @@ struct SceneRenderer::Impl {
             const auto key = next_decoded_texture();
             if (!key) break;
             const auto t = find_texture(key->first, key->second);
-            if (!t || textures.count(*key)) continue;
+            if (!t || t->reduced || textures.count(*key)) continue;
             auto up = upload_texture(cmd, *t, "scene texture");
             if (!up) break;  // its first mesh tries again
             textures.emplace(*key, up.value());
+            texture_uploaded(key->first, key->second);
         }
     }
 

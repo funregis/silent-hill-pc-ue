@@ -242,7 +242,7 @@ SH_TEST(net_every_message_reads_back) {
     SH_CHECK(!net::decode(net::encode(no_door)));
 
     // A partner's hit on a monster and on a player, with where it struck and its knock-back.
-    net::EnemyHit eh{4, "Groaner", 40960, 1, 2, {100, -200, 300}, {-4, 5, 6}, "map2_s00"};
+    net::EnemyHit eh{4, 0x80001234, "Groaner", 40960, 1, 2, {100, -200, 300}, {-4, 5, 6}, "map2_s00"};
     SH_CHECK(std::get<net::EnemyHit>(round_trip(eh).body) == eh);
     net::PlayerHit ph{1, 8192, 0, 2, {7, -8, 9}};
     SH_CHECK(std::get<net::PlayerHit>(round_trip(ph).body) == ph);
@@ -326,10 +326,10 @@ SH_TEST(net_every_message_reads_back) {
              (net::Give{0, 2, "Ampoule", 1, true}));
     net::EnemyStates es;
     es.map = "map0_s01";
-    es.enemies.push_back({3, "AirScreamer", 1, 2, 3, 4, 409600, 7, 3, 9, 4096, 1, false});
-    es.enemies.push_back({4, "Groaner", -5, 0, 7, -8, 1000, 0, 0, 0, 0, 2, true});
+    es.enemies.push_back({3, 7, "AirScreamer", 1, 2, 3, 4, 409600, 7, 3, 9, 4096, 3, 1, false});
+    es.enemies.push_back({4, 0xFFFFFFFF, "Groaner", -5, 0, 7, -8, 1000, 0, 0, 0, 0, 0, 2, true});
     // The owner's behaviour state a copy may take: a Romper pinning its target (control 10, its clip 34 starting).
-    es.enemies.push_back({5, "Romper", 9, -1, 9, 2048, 2048000, 10, 255, 34, 81920, 3, true});
+    es.enemies.push_back({5, 32, "Romper", 9, -1, 9, 2048, 2048000, 10, 255, 34, 81920, 15, 3, true});
     SH_CHECK(std::get<net::EnemyStates>(round_trip(es).body) == es);
     {
         const net::EnemyStates back = std::get<net::EnemyStates>(round_trip(es).body);
@@ -425,13 +425,15 @@ SH_TEST(net_malformed_messages_are_refused) {
     SH_CHECK(!net::decode(net::encode(bad)));
     bad.body = net::Give{0, 1, "HealthDrink", 0};
     SH_CHECK(!net::decode(net::encode(bad)));
-    bad.body = net::EnemyHit{0, "Groaner", 10, 0};  // slot 0 is a player
+    bad.body = net::EnemyHit{0, 5, "Groaner", 10, 0};  // slot 0 is a player
     SH_CHECK(!net::decode(net::encode(bad)));
     bad.body = net::EventStart{"map7_s03", 8, "", net::kMaxPlayers};  // no such player, and not a scene's sequel
     SH_CHECK(!net::decode(net::encode(bad)));
-    bad.body = net::EnemyHit{3, "Groaner", -10, 0};
+    bad.body = net::EnemyHit{3, 0, "Groaner", 10, 0};  // no monster has the id 0
     SH_CHECK(!net::decode(net::encode(bad)));
-    bad.body = net::EnemyHit{3, "Groaner", 10, 0, net::kMaxPlayers};  // no such player
+    bad.body = net::EnemyHit{3, 5, "Groaner", -10, 0};
+    SH_CHECK(!net::decode(net::encode(bad)));
+    bad.body = net::EnemyHit{3, 5, "Groaner", 10, 0, net::kMaxPlayers};  // no such player
     SH_CHECK(!net::decode(net::encode(bad)));
     bad.body = net::RepairRequest{0};
     SH_CHECK(!net::decode(net::encode(bad)));

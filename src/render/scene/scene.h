@@ -537,6 +537,11 @@ void begin_map();
 // the GPU, while it was drawn within the last `maps` maps and the kept textures fit in `bytes`; the longest unused go
 // first. 0 bytes keeps only what begin_map() keeps.
 void set_texture_cache(std::size_t bytes, std::uint32_t maps);
+// The device has the texture (path, palette): of a large one the store keeps a small picture for the queries that look
+// at its texels. Whole, the pictures of a mod's town filled the machine's memory a second time.
+void texture_uploaded(const std::string& path, int palette);
+// Lets a reduced texture go, so that it is read again whole: a renderer without a GPU copy needs it.
+void reread_texture(const std::string& path, int palette);
 // The texture (path, palette) is in memory: a renderer keeps its GPU copy while it is.
 bool texture_resident(const std::string& path, int palette);
 // Counts the begin_map() calls that released something: the renderers then drop GPU copies of meshes that are no

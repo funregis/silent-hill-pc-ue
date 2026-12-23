@@ -88,6 +88,9 @@ struct SceneTexture {
     // The picture and its levels as BC7 blocks, the largest first, for a device that takes them (set_texture_blocks);
     // `levels` is empty then.
     std::vector<std::vector<std::uint8_t>> blocks;
+    // The device holds the whole picture and this is a small one of it (texture_uploaded): enough for what reads
+    // texels at places of the picture, not for another upload (reread_texture).
+    bool reduced = false;
 };
 
 // The levels below `t` for a mip chain: each half the one before (sides rounded down, at least 1), colour averaged

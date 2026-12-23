@@ -124,6 +124,21 @@ void set_chara_behaviour(int slot, int state, int step, int status) {
     r->model.anim.status = static_cast<std::uint8_t>(status & ~1);
 }
 
+void stop_chara(int slot) {
+    if (ent::CharacterRecord* r = record(slot); r != nullptr) r->move_speed = 0;
+}
+
+int chara_collision_state(int slot) {
+    const ent::CharacterRecord* r = record(slot);
+    return r != nullptr ? r->collision.state() : 0;
+}
+
+void set_chara_collision_state(int slot, int state) {
+    if (ent::CharacterRecord* r = record(slot); r != nullptr && r->model.chara_id != 0) {
+        r->collision.set_state(state);
+    }
+}
+
 PlayerAnimDebug player_anim_debug() {
     const ent::UpperBodyRecord& u = slots().player_upper;
     PlayerAnimDebug d;

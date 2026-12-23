@@ -42,6 +42,11 @@ public:
     int copy_slot = -1;
     bool player_evades() const override { return evades; }
     bool evades = false;
+    int gun_reach_times() const override { return gun_times; }
+    int gun_times = 1;
+    MeleeAssist melee_assist() const override { return assist; }
+    MeleeAssist assist;
+    std::vector<Vec3> rays;
     int extra_push_percent(const sh::items::WeaponAttack&) const override { return extra_push; }
     int extra_push = 0;
     bool alternate_camera() const override { return false; }
@@ -71,7 +76,10 @@ public:
     int attack_received(int slot) const override { return received[static_cast<std::size_t>(slot)]; }
     void set_attack_received(int slot, int a) override { received[static_cast<std::size_t>(slot)] = a; }
     void set_attacker(int, int) override {}
-    ShotTrace trace_shot(const Vec3&, const Vec3&, int, bool) override { return {}; }
+    ShotTrace trace_shot(const Vec3&, const Vec3& offset, int, bool) override {
+        rays.push_back(offset);
+        return {};
+    }
     bool line_blocked(const Vec3&, const Vec3&) override { return false; }
     void rumble(int pattern) override { log.push_back("rumble " + std::to_string(pattern)); }
     void motor_rumble(bool) override { log.push_back("motor"); }
@@ -235,6 +243,51 @@ SH_TEST(combat_player_blow_pushes_harder) {
     }
     SH_CHECK(length[0] > 0 && std::abs(length[1] - length[0] * 3 / 2) <= 4);
     SH_CHECK(damage[0] == damage[1]);
+}
+
+// melee_assist: the pipe's box stands at its tip, so its swing passes over a monster pressed against the player; with the
+// option the swing takes it at its end, but neither one behind him nor one out of reach.
+SH_TEST(combat_melee_assist_takes_what_the_tip_passed_over) {
+    const auto damage = [](std::int32_t z, bool on) {
+        FakeView v;
+        v.chars[0] = body(0, 0, 1);
+        v.chars[1] = body(0, z, 4);
+        v.chars[1].traits.enemy = true;
+        v.row.hit_type = sh::items::WeaponAttack::kHitHeavySweep;
+        v.row.reach_start_q12 = 3 * 2048;  // the box 1.5 m ahead, past the monster
+        v.row.reach_q12 = 3 * 2048;
+        v.row.power = 70;
+        v.row.keyframe_length = 5;
+        v.assist = {on, 1433, 600};
+        v.clocks[0] = SwingClock{3, 2 * 4096};
+        request_attack(v, 1, 1, kPlayerSlot, Vec3{0, -4096, 0}, 1, 0, 1024);
+        const std::int32_t during = v.damage[1];
+        v.clocks[0].time = 5 * 4096;
+        request_attack(v, 1, 1, kPlayerSlot, Vec3{0, -4096, 0}, 1, 0, 1024);
+        SH_CHECK(during == 0);
+        return v.damage[1];
+    };
+    SH_CHECK(damage(2048, false) == 0);
+    SH_CHECK(damage(2048, true) > 0);
+    SH_CHECK(damage(-2048, true) == 0);
+    SH_CHECK(damage(3 * 4096, true) == 0);
+}
+
+// gun_reach: the shot's ray is that much longer and scatters no wider at its end than the gun's own did.
+SH_TEST(combat_gun_reach_lengthens_the_ray) {
+    for (const int times : {1, 3}) {
+        FakeView v;
+        v.chars[0] = body(0, 0, 1);
+        v.row.hit_type = sh::items::WeaponAttack::kHitRay;
+        v.row.gun_shot = true;
+        v.row.reach_q12 = 12 * 4096;
+        v.row.shape[3] = 1;  // one ray per shot
+        v.row.keyframe_length = 5;
+        v.gun_times = times;
+        v.clocks[0] = SwingClock{3, 2 * 4096};
+        request_attack(v, 1, 32, kPlayerSlot, Vec3{0, -4096, 0}, 1, 0, 1024);
+        SH_CHECK(!v.rays.empty() && std::abs(v.rays.back().z - times * 12 * 4096) < 64);
+    }
 }
 
 // dodge: nothing reaches a player who evades, and the same swing still can once he does not.

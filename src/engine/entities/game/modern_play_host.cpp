@@ -154,6 +154,8 @@ void slow_for_wheel(bool open) { state().wheel = open; }
 
 std::int32_t pursuit_frames() { return static_cast<std::int32_t>(std::lround(data().pursuit_s * 60.0)); }
 
+int gun_reach_times() { return sh::config::settings().gunReach != 0 ? data().gun_reach_times : 1; }
+
 int sight_percent() { return sneaking() ? data().sight_percent : 100; }
 int noise_percent() { return sneaking() ? data().noise_percent : 100; }
 

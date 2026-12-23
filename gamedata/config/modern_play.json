@@ -1,5 +1,5 @@
 {
-  "description": "The modern play options of config.cfg in numbers; each part is off when its key there is 0. dodge (key dodge): a press makes Harry hop straight back, distance_m over seconds, whichever way he moves; for the first safe_s nothing strikes or grabs him; rest_s passes before the next. pursuit (key smart_enemies): a monster that lost Harry keeps hunting him for seconds. hit_feel (key hit_feel): how a blow of Harry's that lands is felt: the clock runs at slow_percent for hold_s, the picture shakes by shake_px (pixels of a 240 line picture) for shake_s, and push_percent more knock-back; by the kind of the blow (light and heavy: melee; gun; blast: shots of several pellets), struck: a blow Harry takes. stealth (key stealth): with the radio off and the flashlight off or not carried, and not running, monsters see Harry from sight_percent of their distance and hear him at noise_percent. weapon_wheel (key weapon_wheel): the clock runs at slow_percent while the wheel is held; in a multiplayer game no clock is slowed.",
+  "description": "The modern play options of config.cfg in numbers; each part is off when its key there is 0. dodge (key dodge): a press makes Harry hop straight back, distance_m over seconds, whichever way he moves; for the first safe_s nothing strikes or grabs him; rest_s passes before the next. pursuit (key smart_enemies): a monster that lost Harry keeps hunting him for seconds. hit_feel (key hit_feel): how a blow of Harry's that lands is felt: the clock runs at slow_percent for hold_s, the picture shakes by shake_px (pixels of a 240 line picture) for shake_s, and push_percent more knock-back; by the kind of the blow (light and heavy: melee; gun; blast: shots of several pellets), struck: a blow Harry takes. stealth (key stealth): with the radio off and the flashlight off or not carried, and not running, monsters see Harry from sight_percent of their distance and hear him at noise_percent. guns (key gun_reach): Harry's guns reach reach_times as far as their weapons/<Name>.json says, and the aim finds a target that much farther; past the row's own reach a shot scatters no wider than at it. melee (key melee_assist): a swing that struck nothing takes the nearest standing monster within near_m past the weapon's reach and half_angle_deg to either side of Harry's front, as the weapon's own box is only at its tip. interact (key easy_interact): when the action button finds nothing by the original's rules, what lies within reach_m and half_angle_deg of Harry's front answers. weapon_wheel (key weapon_wheel): the clock runs at slow_percent while the wheel is held; in a multiplayer game no clock is slowed.",
   "dodge": {"distance_m": 1.2, "seconds": 0.5, "safe_s": 0.4, "rest_s": 0.45},
   "pursuit": {"seconds": 20},
   "hit_feel": {
@@ -10,5 +10,8 @@
     "struck": {"hold_s": 0.05, "slow_percent": 10, "shake_px": 3, "shake_s": 0.2, "push_percent": 0}
   },
   "stealth": {"sight_percent": 50, "noise_percent": 40},
+  "guns": {"reach_times": 3},
+  "melee": {"near_m": 0.35, "half_angle_deg": 55},
+  "interact": {"reach_m": 1.4, "half_angle_deg": 70},
   "weapon_wheel": {"slow_percent": 10}
 }

@@ -55,6 +55,8 @@ int Pc_Chara_Spawnable(int charaId);
  * carries no savegame identity. Pc_Spawn_Character asks for PcSpawnAi_Auto. */
 int Pc_Spawn_CharacterAi(int charaId, int state, int x, int z, int yaw, int ai);
 int Pc_Spawn_Character(int charaId, int state, int x, int z, int yaw);
+/* A character of a partner's game with its own behaviour, under that game's number (EntityWorld::bring). */
+int Pc_Spawn_CharacterBring(int charaId, int x, int z, int yaw, unsigned int id);
 
 #ifdef __cplusplus
 }

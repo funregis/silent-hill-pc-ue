@@ -12,10 +12,14 @@
 
 #include "engine/app/pc_paths.h"
 #include "engine/chara/chara_library.h"
+#include "engine/chara/runtime/chara_spawn.h"
 #include "engine/effects/effects_file.h"
 #include "engine/entities/character_record.h"
 #include "engine/entities/game/radio_state.h"
+#include "engine/entities/entity_world.h"
+#include "engine/entities/game/entity_host.h"
 #include "engine/entities/game/remains_host.h"
+#include "engine/entities/game/shared_monsters.h"
 #include "engine/entities/npc_director.h"
 #include "engine/game_state/game_state.h"
 #include "engine/config/pc_config.h"
@@ -385,6 +389,47 @@ private:
 };
 
 }  // namespace
+
+std::uint32_t sh::entities::game::shared_monster_id(int slot) {
+    const int npc = slot - 1;
+    if (npc < 0 || npc >= kSlotCount || link::npc_chara(npc) == kNoChara || remains::is_statue(npc)) {
+        return 0;
+    }
+    if (link::npc_debug_spawned(npc)) {
+        return world().spawn_id(slot);
+    }
+    // A map's event may number its own spawns past the table's rows.
+    return 1u + (static_cast<std::uint32_t>(link::npc_group(npc)) & 0xFFu);
+}
+
+int sh::entities::game::bring_shared_monster(std::uint32_t id, int chara, std::int32_t x, std::int32_t z,
+                                             std::int16_t yaw) {
+    if (id >= EntityWorld::kFirstSpawnId) {
+        return Pc_Spawn_CharacterBring(chara, x, z, yaw, id);
+    }
+    const int row = static_cast<int>(id) - 1;
+    GameNpcHost host;
+    if (row < 0 || row >= NpcDirector::kRowCount || !host.row_enabled(row) || host.row_occupied(row) ||
+        link::chara_anim_data_index(chara) < 0) {
+        return -1;
+    }
+    const std::uint32_t taken = host.npc_slots_taken();
+    SpawnRequest request;
+    while (request.slot < NpcDirector::kSlotCapacity && (taken >> request.slot & 1u) != 0) {
+        ++request.slot;
+    }
+    if (request.slot >= NpcDirector::kSlotCapacity) {
+        return -1;
+    }
+    request.row = row;
+    request.chara = chara;
+    request.data.flags = sh::maps::map_runtime().spawn(row).flags;
+    request.data.x = x;
+    request.data.z = z;
+    host.spawn(request);
+    gs::set_chara_rotation_y(request.slot + 1, yaw);
+    return request.slot + 1;
+}
 
 sh::entities::game::RadioState sh::entities::game::radio_state() {
     RadioState out;

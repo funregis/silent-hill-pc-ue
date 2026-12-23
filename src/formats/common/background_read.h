@@ -13,6 +13,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <optional>
 #include <span>
 #include <string>
@@ -86,7 +87,14 @@ private:
             if (started_) return;
             started_ = true;
         }
-        std::optional<T> result = work_();
+        // Without memory for it the work has no result, as with a file that cannot be read: on a worker the failure
+        // would end the game.
+        std::optional<T> result;
+        try {
+            result = work_();
+        } catch (const std::bad_alloc&) {
+            result.reset();
+        }
         {
             std::lock_guard<std::mutex> lock(mutex_);
             result_ = std::move(result);

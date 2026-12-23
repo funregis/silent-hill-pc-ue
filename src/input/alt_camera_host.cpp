@@ -168,14 +168,14 @@ cam::AltCamera* camera() {
 class LevelRays final : public cam::AltCameraHost {
 public:
     bool ray_hit(const cam::AltVec3& from, const cam::AltVec3& to, std::int32_t* distance) override {
-        const Vec3 a{from.x, from.y, from.z};
-        const Vec3 b{to.x, to.y, to.z};
-        RayTrace trace;
-        if (Ray_TraceQuery(&trace, &a, &b) && trace.hit) {
-            *distance = trace.hit_distance;
-            return true;
+        namespace wg = sh::world::game;
+        wg::RayTraceRecord trace{};
+        if (!wg::trace(trace, {from.x, from.y, from.z}, {to.x - from.x, to.y - from.y, to.z - from.z},
+                       wg::TraceKind::Eye, nullptr)) {
+            return false;
         }
-        return false;
+        *distance = trace.distance;
+        return true;
     }
     bool ceiling_over(const cam::AltVec3& at, std::int32_t* y) override {
         return sh::world::game::added_ceiling_at(at.x, at.z, y);

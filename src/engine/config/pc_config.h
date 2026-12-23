@@ -318,6 +318,9 @@ struct Settings {
     int hitFeel;
     int weaponWheel;
     int stealth;
+    int gunReach;
+    int meleeAssist;
+    int easyInteract;
 };
 
 // The values in force; constinit from the built-in defaults, then config.cfg (load).

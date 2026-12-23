@@ -750,6 +750,7 @@ Result<void> Session::open_join(std::shared_ptr<net::SignalRoute> route, const s
 // ends and when a game everyone lost goes back to the room's lobby.
 void Session::clear_game() {
     enemies_.clear();
+    heard_enemies_.clear();
     pending_events_.clear();
     passed_doors_.clear();
     allowed_events_.clear();
