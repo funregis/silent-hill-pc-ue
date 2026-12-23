@@ -77,16 +77,20 @@ The last three are made from the pictures and models of the game, which belong t
 
 ## Screenshots
 
-Vulkan renderer with ray tracing, 1920x1080, taken by the author of the original project from their own disc.
+This version with its four mods (Open Houses, Textures 2026, Characters 2026, Trees and awnings 2026), Vulkan renderer with ray tracing, 1920x1080. The views were framed with the free camera, in the clearest of the mod's changing fogs, with volumetric fog off and the textures at half their size.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/boss-fire.jpg" alt="School boss fight lit by fire"><br>The school boss fight: the fire is a light source, with soft ray-traced shadows on the grate floor.</td>
-    <td width="50%"><img src="docs/images/foggy-street.jpg" alt="Foggy town street by day"><br>The foggy town by day: the fog and snow are kept, soft sun shadows fall through the fog.</td>
+    <td width="50%"><img src="docs/images/mods-cafe.jpg" alt="Shop front under torn red awnings behind a street tree"><br>A street of the old town: the 3D trees, the rebuilt awnings and the 2026 textures on the shop fronts.</td>
+    <td width="50%"><img src="docs/images/mods-street.jpg" alt="Street corner with trees and a boarded building in the fog"><br>The same corner from further away: every tree has a real trunk and crown, and the fog still closes the street.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/alley-match.jpg" alt="Opening alley lit by a match"><br>The opening alley lit only by Harry's match: warm flickering light and soft shadows.</td>
-    <td width="50%"><img src="docs/images/sewer-reflection.jpg" alt="Flashlight in the dark by a wire fence"><br>In the dark only the flashlight shows the way, its light picked up by the wet floor.</td>
+    <td width="50%"><img src="docs/images/mods-trees.jpg" alt="Street trees along a pavement in the fog"><br>Trees along the pavement: bark, leaves and grass at the foot, in place of the flat pictures of 1999.</td>
+    <td width="50%"><img src="docs/images/mods-kitchen.jpg" alt="Kitchen of an added house"><br>Open Houses: the kitchen of one of the 97 houses that can now be entered.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/images/mods-diner.jpg" alt="Bar with tables and a counter in an added building"><br>Open Houses: a bar, one of the 116 shops and public places added behind doors that used to stay shut.</td>
+    <td width="50%"><img src="docs/images/mods-shop.jpg" alt="Grocery shelves in an added shop"><br>Open Houses: a grocery with its shelves, where supplies, notes and monsters may wait.</td>
   </tr>
 </table>
 
@@ -114,7 +118,7 @@ Status: in development. I play and test this fork on Windows; the other systems 
 2. Unpack it anywhere you can write to, and put your disc image beside the executable (or in a `data/` folder next to it).
 3. Start `SilentHillPC-ue`. The first start asks for language and graphics, then imports the disc once (from half a minute to a few minutes).
 
-**Updating:** unpack the new build over the old folder. Settings, saves, mods and the imported data stay. The game's own update notice announces the releases of the original project, which do not contain what this fork adds; it can be switched off with `check_updates = 0`.
+**Updating:** unpack the new build over the old folder. Settings, saves, mods and the imported data stay. The game no longer looks for updates by itself: its notice announced the releases of the original project, which do not contain what this fork adds. A `config.cfg` from before this change keeps `check_updates = 1`; set it to 0 there, or switch it off in *Options > Interface > Check for Updates*.
 
 macOS, Android, command-line options, the Linux menu entry and more: **[docs/PLAYING.md](docs/PLAYING.md)**.
 

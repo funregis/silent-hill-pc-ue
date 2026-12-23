@@ -374,7 +374,7 @@ inline constexpr Setting kSettings[] = {
     keys::whole("console_scale", &keys::C::consoleScale, 0, 0, 8, "console glyph scale, 0 = from the window"),
     keys::flag("script_raw_api", &keys::C::scriptRawApi, 0, "scripts also get the raw bridge"),
     keys::flag("modding_tools", &keys::C::moddingTools, 0, "F2 opens the modding tools"),
-    keys::flag("check_updates", &keys::C::checkUpdates, 1, "ask GitHub for a newer release at start"),
+    keys::flag("check_updates", &keys::C::checkUpdates, 0, "ask GitHub for a newer release at start"),
     keys::whole("split_screen", &keys::C::splitScreen, 0, 0, 1, "split screen: 0 side by side, 1 one above the other"),
     keys::whole("split_texture_size", &keys::C::splitTextureSize, 2048, 0, 16384, "split screen: longest side of a texture, 0 = any"),
     keys::flag("show_multiplayer", &keys::C::showMultiplayer, 1, "the title shows MULTIPLAYER"),
