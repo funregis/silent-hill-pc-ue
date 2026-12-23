@@ -52,6 +52,13 @@ Result<ModernPlayData> ModernPlayData::parse(std::string_view json) {
     d.sight_percent = percent(stealth, "sight_percent", d.sight_percent, 5, 100);
     d.noise_percent = percent(stealth, "noise_percent", d.noise_percent, 0, 100);
     d.wheel_slow_percent = percent(doc.value().find("weapon_wheel"), "slow_percent", d.wheel_slow_percent, 1, 100);
+    d.gun_reach_times = percent(doc.value().find("guns"), "reach_times", d.gun_reach_times, 1, 5);
+    const Value* melee = doc.value().find("melee");
+    d.melee_near_m = number(melee, "near_m", d.melee_near_m, 0.0, 2.0);
+    d.melee_half_angle_deg = number(melee, "half_angle_deg", d.melee_half_angle_deg, 0.0, 180.0);
+    const Value* interact = doc.value().find("interact");
+    d.interact_reach_m = number(interact, "reach_m", d.interact_reach_m, 0.0, 4.0);
+    d.interact_half_angle_deg = number(interact, "half_angle_deg", d.interact_half_angle_deg, 0.0, 180.0);
     return Result<ModernPlayData>::ok(std::move(d));
 }
 

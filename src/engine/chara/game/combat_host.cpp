@@ -162,6 +162,13 @@ public:
     int extra_push_percent(const sh::items::WeaponAttack& row) const override {
         return sh::play::push_percent(blow_of(row));
     }
+    int gun_reach_times() const override { return sh::play::gun_reach_times(); }
+    MeleeAssist melee_assist() const override {
+        const sh::play::ModernPlayData& d = sh::play::data();
+        return {sh::config::settings().meleeAssist != 0, static_cast<std::int32_t>(d.melee_near_m * 4096.0),
+                static_cast<std::int32_t>(d.melee_half_angle_deg * 4096.0 / 360.0)};
+    }
+    std::int32_t player_yaw() const override { return cg::slots().player.rotation.y; }
     bool alternate_camera() const override { return g_thirdPersonCameraOn != 0; }
     bool bullet_fat_hitbox() const override { return sh::config::settings().bulletFatHitbox != 0; }
     bool melee_once_per_swing() const override { return sh::config::settings().meleeOncePerSwing != 0; }

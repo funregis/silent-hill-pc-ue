@@ -201,6 +201,9 @@ constexpr std::pair<const char*, int sh::config::Settings::*> kModernPlay[] = {
     {"hit_feel", &sh::config::Settings::hitFeel},
     {"weapon_wheel", &sh::config::Settings::weaponWheel},
     {"stealth", &sh::config::Settings::stealth},
+    {"gun_reach", &sh::config::Settings::gunReach},
+    {"melee_assist", &sh::config::Settings::meleeAssist},
+    {"easy_interact", &sh::config::Settings::easyInteract},
 };
 
 void save_int(std::string_view key, int v)

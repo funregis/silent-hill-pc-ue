@@ -2,6 +2,7 @@
 // clip and attack rows, the inventory counts, the weapon's motor, rays, the alternate camera's aim and the weapon
 // effects. The rays, effects and attack table belong to other modules (plain-type declarations below).
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -13,6 +14,7 @@
 #include "engine/coop/coop_link.h"
 #include "engine/effects/combat_effects.h"
 #include "engine/entities/character_record.h"
+#include "engine/entities/game/modern_play_host.h"
 #include "engine/game_state/save_record.h"
 #include "engine/game_state/session.h"
 #include "engine/ids/game_numbers.h"
@@ -24,6 +26,7 @@
 extern "C" {
 extern std::int32_t g_TpsCamPos[3];
 extern std::int32_t g_TpsCamFwd[3];
+int ShView_LongViewOn(void);
 int HarryAttack_Info(int attack, int* reach, int* hit_start, int* hit_length);
 void Player_WeaponModelStateSet(std::int32_t state, std::int8_t weapon_attack);
 bool Ray_CharaTraceQuery(sh::game::RayHit* trace, const std::int32_t* from, std::int32_t* offset, void* excluded);
@@ -68,7 +71,7 @@ const char* const kNames[] = {
     "entity.tps_camera",       "entity.aim_assist_find",    "entity.harry_bone_world",
     "entity.harry_weapon_effect", "entity.weapon_beam",     "entity.hyper_blaster_beam",
     "entity.mod_attack",       "entity.weapon_data",       "entity.weapon_keyframes",
-    "entity.weapon_reload_on_raise", "entity.weapon_muzzle",
+    "entity.weapon_reload_on_raise", "entity.weapon_muzzle", "entity.gun_lock_range",
 };
 
 struct Vec {
@@ -117,6 +120,15 @@ int call(std::string_view fn, const Args& a, long long* out, char* err, int errC
         out[0] = row[0], out[1] = row[1], out[2] = row[2];
         out[3] = sh::inventory::item_catalog().gun_clip(static_cast<int>(i));
         return 4;
+    }
+    if (fn == "gun_lock_range") {
+        // gun_lock_range(range) -> how far the aim's lock looks with a gun: `range` (Q12) with the guns' longer reach
+        // (gun_reach), but no farther than monsters are drawn in the thick fog.
+        const std::int64_t range = a.integer(0, 0);
+        std::int64_t longer = range * sh::play::gun_reach_times();
+        if (!ShView_LongViewOn()) longer = std::max(range, std::min<std::int64_t>(longer, 15 * 4096));
+        out[0] = static_cast<std::int32_t>(longer);
+        return 1;
     }
     if (fn == "mod_attack") {
         // mod_attack(attack) -> the weapon number a mod's weapon row belongs to (-1: an attack of the original,

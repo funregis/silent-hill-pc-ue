@@ -6,7 +6,7 @@ Every function a script can call, by table. The same text is what the in-game Lu
 
 **Units.** Positions and lengths are Q12 integers (4096 = 1 m, Y grows downwards), angles Q12 (4096 = a full turn), times Q12 seconds, health Q12 (409600 = 100), unless a line says otherwise. A character is its slot number: 0 the player, 1 and up the others. Items, flags, characters, sounds and messages are given by name.
 
-**Coverage.** 1193 functions are listed, 1193 of them described. A description that ends with "Internal: ..." names a helper of one of the base game's own scripts (`gamedata/maps/*/events.lua`, `gamedata/chara/*/behavior.lua`): it assumes that script's state, and a mod should not rely on it.
+**Coverage.** 1194 functions are listed, 1194 of them described. A description that ends with "Internal: ..." names a helper of one of the base game's own scripts (`gamedata/maps/*/events.lua`, `gamedata/chara/*/behavior.lua`): it assumes that script's state, and a mod should not rely on it.
 
 ## Contents
 
@@ -26,7 +26,7 @@ Every function a script can call, by table. The same text is what the in-game Lu
 - [`sh.cutscene`](#shcutscene) — 14 of 14 described
 - [`sh.effects`](#sheffects) — 23 of 23 described
 - [`sh.engine`](#shengine) — 1 of 1 described
-- [`sh.entity`](#shentity) — 244 of 244 described
+- [`sh.entity`](#shentity) — 245 of 245 described
 - [`sh.event`](#shevent) — 34 of 34 described
 - [`sh.flag`](#shflag) — 4 of 4 described
 - [`sh.game`](#shgame) — 33 of 33 described
@@ -649,6 +649,7 @@ Characters as the behaviour scripts of `gamedata/chara/` see them: spawning, bon
 | `sh.entity.ground_at(x, z) -> y` | The ground under a point. |
 | `sh.entity.ground_height(x, z) -> y` | The height of the ground under a point. |
 | `sh.entity.ground_kind(x, z) -> kind` | The kind of the collision cell under a point. |
+| `sh.entity.gun_lock_range(range) -> range` | How far the aim looks for a target with a gun: `range` (Q12) times what the option gun_reach gives Harry's guns, in thick fog no farther than monsters are drawn. Internal: the base game's Harry behaviour. |
 | `sh.entity.harry(name) -> value` | A value of Harry's state outside his record (lower_body, upper_body, state, aiming, weapon_attack, ammo, ...). |
 | `sh.entity.harry_anim_flags_set(flags)` | ORs the animation flags into both halves of Harry's model (legs and upper body); bit 0 is the unlocked flag that lets the clips advance. Harry only. |
 | `sh.entity.harry_anim_playback_state() -> state` | How Harry's current clip plays, as answered by anim_playback_state of gamedata/chara/Harry/scripted.lua (1: it plays once, so a scene can wait for it); 0 when that script cannot run. Internal: part of Harry's script; mods should not rely on it. |

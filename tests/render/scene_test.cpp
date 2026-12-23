@@ -438,6 +438,39 @@ SH_TEST(scene_texture_cache_keeps_recent_textures_within_its_size) {
     sc::set_file_reader(nullptr);
 }
 
+// Once the device has a large texture, memory keeps a small picture of it, which another device's upload reads whole
+// again; a small texture stays as it is.
+SH_TEST(scene_texture_on_the_device_leaves_a_small_picture) {
+    sh::png::Image im;
+    im.width = 1024;
+    im.height = 512;
+    im.color_type = sh::png::ColorType::Rgba;
+    im.pixels.assign(1024 * 512 * 4, 200);
+    const auto large = sh::png::encode(im);
+    im.width = im.height = 64;
+    im.pixels.assign(64 * 64 * 4, 100);
+    const auto small = sh::png::encode(im);
+    SH_CHECK(large && small);
+    if (!large || !small) return;
+    sc::set_file_reader([&](std::string_view path) -> std::optional<std::vector<std::uint8_t>> {
+        return path == "tex/large.png" ? large.value() : small.value();
+    });
+    SH_CHECK(sc::find_texture("tex/large.png", 0) && sc::find_texture("tex/small.png", 0));
+    sc::texture_uploaded("tex/large.png", 0);
+    sc::texture_uploaded("tex/small.png", 0);
+    const auto kept = sc::find_texture("tex/large.png", 0);
+    SH_CHECK(kept && kept->reduced && kept->width == 256 && kept->height == 128);
+    SH_CHECK(kept && kept->rgba.size() == 256 * 128 * 4 && kept->rgba[0] == 200);
+    const auto as_is = sc::find_texture("tex/small.png", 0);
+    SH_CHECK(as_is && !as_is->reduced && as_is->width == 64);
+
+    sc::reread_texture("tex/large.png", 0);
+    const auto whole = sc::find_texture("tex/large.png", 0);
+    SH_CHECK(whole && !whole->reduced && whole->width == 1024);
+    sc::forget_assets();
+    sc::set_file_reader(nullptr);
+}
+
 SH_TEST(scene_texture_stp_from_palette) {
     // 2x2 indexed: 0 transparent (word 0000), 1 solid, 2 STP set, 3 solid.
     sh::png::Image im;

@@ -2,6 +2,9 @@
 
 #include "engine/world/fixed_trig.h"
 
+#include <algorithm>
+#include <cmath>
+
 namespace sh::gameflow {
 
 namespace {
@@ -111,6 +114,81 @@ bool EventTriggers::facing_segment(const TriggerFrame& frame, const TriggerPoint
     return wrap_sub(wrap_mul(wrap_sub(ray_x, ax), seg_z), wrap_mul(seg_x, wrap_sub(ray_z, az))) < 1;
 }
 
+namespace {
+
+// How far the player stands from the point (Q12), and whether he faces it within `cone`.
+bool faces(const TriggerFrame& frame, double x, double z, double reach, double* distance) {
+    const double dx = x - frame.player_x, dz = z - frame.player_z;
+    *distance = std::sqrt(dx * dx + dz * dz);
+    if (*distance > reach) return false;
+    if (*distance < kQuarterMetre) return true;  // he stands on it: no direction to speak of
+    const std::int32_t turn = frame.player_heading - sh::world::fixed_atan2(static_cast<std::int32_t>(dx),
+                                                                             static_cast<std::int32_t>(dz));
+    const std::int32_t shortest = ((turn + kHalfTurn) & (kFullTurn - 1)) - kHalfTurn;
+    return abs32(shortest) <= frame.easy_cone;
+}
+
+// The easy forms of the facing shapes; `distance` (Q12) to choose the nearest by.
+bool easy_shape(const TriggerFrame& frame, TriggerShape shape, const TriggerPoint& p, double* distance) {
+    if (shape == TriggerShape::FacingPoint) return faces(frame, p.x, p.z, frame.easy_reach, distance);
+    if (shape != TriggerShape::FacingSegment) return false;
+    // The segment of facing_segment(), seen from its front only: its nearest place counts, a little nearer than a point
+    // (doors stand side by side).
+    const double half_x = (-sh::world::fixed_cos(q8_angle(p.param0)) * p.param1) >> 4;
+    const double half_z = (sh::world::fixed_sin(q8_angle(p.param0)) * p.param1) >> 4;
+    const double ax = p.x - half_x, az = p.z - half_z;
+    const double seg_x = 2 * half_x, seg_z = 2 * half_z;
+    const double from_x = frame.player_x - ax, from_z = frame.player_z - az;
+    if (from_x * seg_z - seg_x * from_z < 0) return false;
+    const double length_sq = seg_x * seg_x + seg_z * seg_z;
+    const double t = length_sq > 0 ? std::clamp((from_x * seg_x + from_z * seg_z) / length_sq, 0.0, 1.0) : 0.0;
+    return faces(frame, ax + seg_x * t, az + seg_z * t, frame.easy_reach * 0.75, distance);
+}
+
+}  // namespace
+
+bool EventTriggers::easy_facing_point(const TriggerFrame& frame, const TriggerPoint& p) {
+    double distance = 0;
+    return easy_shape(frame, TriggerShape::FacingPoint, p, &distance);
+}
+
+bool EventTriggers::easy_facing_segment(const TriggerFrame& frame, const TriggerPoint& p) {
+    double distance = 0;
+    return easy_shape(frame, TriggerShape::FacingSegment, p, &distance);
+}
+
+int EventTriggers::easy_button_event(const TriggerFrame& frame, std::span<const EventTrigger> events,
+                                     const EventHost& host) const {
+    if (frame.easy_reach <= 0 || frame.buttons_disabled || frame.player_busy) return -1;
+    int nearest = -1;
+    double best = 0;
+    for (std::size_t i = 0; i < events.size() && i < static_cast<std::size_t>(kMaxEvents); ++i) {
+        const EventTrigger& ev = events[i];
+        double distance = 0;
+        if (ev.held || ev.activation != Activation::Button || !gates_open(ev, host) || hidden_by_dark(frame, ev) ||
+            !easy_shape(frame, ev.shape, host.point(ev.point), &distance)) {
+            continue;
+        }
+        if (nearest < 0 || distance < best) {
+            nearest = static_cast<int>(i);
+            best = distance;
+        }
+    }
+    return nearest;
+}
+
+bool EventTriggers::gates_open(const EventTrigger& ev, const EventHost& host) const {
+    if (ev.required_flag != 0 && !host.flag(ev.required_flag)) return false;
+    return ev.blocking_flag == 0 || !host.flag(ev.blocking_flag) ||
+           (rules_.soft_blocking && rules_.soft_blocking(ev.blocking_flag) && ev.activation != Activation::Exclusive &&
+            ev.state != static_cast<std::uint8_t>(GameState::EventSetFlag));
+}
+
+bool EventTriggers::hidden_by_dark(const TriggerFrame& frame, const EventTrigger& ev) {
+    return frame.dark_without_light && ev.state != static_cast<std::uint8_t>(GameState::LoadMap) &&
+           ev.state != static_cast<std::uint8_t>(GameState::LoadRoom) && ev.param > 1;
+}
+
 bool EventTriggers::box(const TriggerFrame& frame, const TriggerPoint& p) {
     return abs32(frame.player_x - p.x) <= p.param0 * kQuarterMetre &&
            abs32(frame.player_z - p.z) <= p.param1 * kQuarterMetre;
@@ -185,12 +263,7 @@ TriggerResult EventTriggers::update(const TriggerFrame& frame, std::span<const E
         if (ev.held) {
             continue;
         }
-        if (ev.required_flag != 0 && !host.flag(ev.required_flag)) {
-            continue;
-        }
-        if (ev.blocking_flag != 0 && host.flag(ev.blocking_flag) &&
-            (!rules_.soft_blocking || !rules_.soft_blocking(ev.blocking_flag) || ev.activation == Activation::Exclusive ||
-             ev.state == static_cast<std::uint8_t>(GameState::EventSetFlag))) {
+        if (!gates_open(ev, host)) {
             continue;
         }
 
@@ -226,6 +299,10 @@ TriggerResult EventTriggers::update(const TriggerFrame& frame, std::span<const E
             default:
                 break;
         }
+        if (!inside && ev.activation == Activation::Item && frame.easy_reach > 0) {
+            double distance = 0;
+            inside = easy_shape(frame, ev.shape, host.point(ev.point), &distance);
+        }
         if (!inside) {
             continue;
         }
@@ -251,9 +328,7 @@ TriggerResult EventTriggers::update(const TriggerFrame& frame, std::span<const E
             continue;
         }
 
-        if (ev.activation == Activation::Button && frame.dark_without_light &&
-            ev.state != static_cast<std::uint8_t>(GameState::LoadMap) &&
-            ev.state != static_cast<std::uint8_t>(GameState::LoadRoom) && ev.param > 1) {
+        if (ev.activation == Activation::Button && hidden_by_dark(frame, ev)) {
             continue;
         }
 
@@ -270,6 +345,24 @@ TriggerResult EventTriggers::update(const TriggerFrame& frame, std::span<const E
         out.has_param = true;
         out.param = ev.param;
         return out;
+    }
+
+    if (frame.action_pressed && out.flag_set == 0) {
+        if (const int easy = easy_button_event(frame, events, host); easy >= 0) {
+            const EventTrigger& ev = events[static_cast<std::size_t>(easy)];
+            if (ev.state == static_cast<std::uint8_t>(GameState::EventSetFlag)) {
+                host.set_flag(ev.blocking_flag);
+                out.flag_set = ev.blocking_flag;
+            } else {
+                out.has_event = true;
+                out.event = easy;
+                out.has_state = true;
+                out.state = ev.state;
+                out.has_param = true;
+                out.param = ev.param;
+                return out;
+            }
+        }
     }
 
     out.has_event = true;
@@ -293,12 +386,7 @@ int EventTriggers::button_event_in_reach(const TriggerFrame& frame, std::span<co
         if (ev.activation != Activation::Button || ev.shape == TriggerShape::Always) {
             continue;
         }
-        if (ev.required_flag != 0 && !host.flag(ev.required_flag)) {
-            continue;
-        }
-        if (ev.blocking_flag != 0 && host.flag(ev.blocking_flag) &&
-            (!rules_.soft_blocking || !rules_.soft_blocking(ev.blocking_flag) ||
-             ev.state == static_cast<std::uint8_t>(GameState::EventSetFlag))) {
+        if (!gates_open(ev, host)) {
             continue;
         }
         bool inside = false;
@@ -322,13 +410,12 @@ int EventTriggers::button_event_in_reach(const TriggerFrame& frame, std::span<co
         if (!inside) {
             continue;
         }
-        if (frame.dark_without_light && ev.state != static_cast<std::uint8_t>(GameState::LoadMap) &&
-            ev.state != static_cast<std::uint8_t>(GameState::LoadRoom) && ev.param > 1) {
+        if (hidden_by_dark(frame, ev)) {
             continue;
         }
         return static_cast<int>(i);
     }
-    return -1;
+    return easy_button_event(frame, events, host);
 }
 
 }  // namespace sh::gameflow

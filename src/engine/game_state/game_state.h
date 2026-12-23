@@ -223,6 +223,10 @@ void chara_anim(int slot, int* status, std::int32_t* time);
 // Its behaviour put into another state, step and clip (`status` started as a new clip: its blend from the pose
 // now, then the clip from its first keyframe).
 void set_chara_behaviour(int slot, int state, int step, int status);
+void stop_chara(int slot);  // no pace of its own any more
+// Its collision state (0: nothing touches or strikes it).
+int chara_collision_state(int slot);
+void set_chara_collision_state(int slot, int state);
 
 // The ground under (x, z) through the world's ground query (Q12 height, +Y down).
 std::int32_t ground_height(std::int32_t x, std::int32_t z);

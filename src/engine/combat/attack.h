@@ -142,6 +142,17 @@ public:
     virtual bool player_evades() const { return false; }
     // Knock-back added to the player's blow with `row`, percent of the row's own.
     virtual int extra_push_percent(const sh::items::WeaponAttack& /*row*/) const { return 0; }
+    // The player's guns reach this many times their row's reach (GAMEPLAY CHANGE gun_reach).
+    virtual int gun_reach_times() const { return 1; }
+    // A swing of the player's that struck nothing takes the nearest monster within `reach` (Q12) past the weapon's and
+    // `half_angle` (Q12 turns) of his front (GAMEPLAY CHANGE melee_assist).
+    struct MeleeAssist {
+        bool on = false;
+        std::int32_t reach = 0;
+        std::int32_t half_angle = 0;
+    };
+    virtual MeleeAssist melee_assist() const { return {}; }
+    virtual std::int32_t player_yaw() const { return 0; }
     virtual bool alternate_camera() const = 0;       // a third/first person camera (shots are capped)
     virtual bool bullet_fat_hitbox() const = 0;      // options
     virtual bool melee_once_per_swing() const = 0;   // GAMEPLAY CHANGE option

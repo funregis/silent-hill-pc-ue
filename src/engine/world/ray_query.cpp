@@ -16,7 +16,9 @@ constexpr CellIndex kNone = kNoCellIndex;
 constexpr std::uint8_t kGroundDefault = 0;
 constexpr std::uint8_t kGroundNothing = 12;
 constexpr std::uint8_t kLedgerWrap = 252;
-constexpr int kMaxSquares = 20;  // the walk stops once this many grid squares are collected
+// The walk stops once this many grid squares are collected. The original's 20 end a ray within its 15 m; the longer
+// rays of the PC (guns, the alternate cameras) would pass through what lies past them.
+constexpr int kMaxSquares = 80;
 
 // The ray in the 1/256 units of the collision data, as the game sets it up.
 struct Ray {

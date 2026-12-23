@@ -109,6 +109,10 @@ struct TriggerFrame {
     // a parameter above 1 are skipped.
     bool dark_without_light = false;
     std::int32_t facing_reach = 0;    // Q12 reach of FacingPoint triggers
+    // GAMEPLAY CHANGE (easy_interact): when it is not 0, a press that no button event answers by the rules above is
+    // tried again with this reach (Q12) and this half angle (Q12 turns) to the facing shapes; item events always are.
+    std::int32_t easy_reach = 0;
+    std::int32_t easy_cone = 0;
 };
 
 // What the scan decided. Fields left empty keep the host's previous value.
@@ -159,9 +163,16 @@ public:
     static bool facing_segment(const TriggerFrame& frame, const TriggerPoint& p);
     static bool box(const TriggerFrame& frame, const TriggerPoint& p);
     static bool oriented_box(const TriggerFrame& frame, const TriggerPoint& p);
+    // The facing shapes with easy_reach and easy_cone.
+    static bool easy_facing_point(const TriggerFrame& frame, const TriggerPoint& p);
+    static bool easy_facing_segment(const TriggerFrame& frame, const TriggerPoint& p);
 
 private:
     void clear_slots();
+    bool gates_open(const EventTrigger& ev, const EventHost& host) const;
+    static bool hidden_by_dark(const TriggerFrame& frame, const EventTrigger& ev);
+    // The nearest button event the easy forms reach, -1 none.
+    int easy_button_event(const TriggerFrame& frame, std::span<const EventTrigger> events, const EventHost& host) const;
 
     EventRules rules_{};
     std::array<ItemSlot, kItemSlots> slots_{};

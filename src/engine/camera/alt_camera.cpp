@@ -179,7 +179,8 @@ Result<AltCameraTuning> parse_alt_camera_tuning(std::string_view json_text) try 
 
     const Value& arm = member(root, "spring_arm");
     reject_unknown(arm, {"follow_time", "follow_vertical_scale", "follow_aim_scale", "max_lag", "teleport_distance",
-                         "zoom_time", "probe_radius", "ease_out_time", "ease_in_time", "close_lift", "close_shoulder",
+                         "zoom_time", "probe_radius", "ease_out_time", "ease_in_time", "hold_time",
+                         "aim_hold_time", "close_lift", "close_shoulder",
                          "recenter_time",
                          "recenter_pitch_deg"});
     t.follow_time = number_of(arm, "follow_time", 0.0, 2.0);
@@ -191,6 +192,8 @@ Result<AltCameraTuning> parse_alt_camera_tuning(std::string_view json_text) try 
     t.probe_radius = number_of(arm, "probe_radius", 0.0, 2.0);
     t.ease_out_time = number_of(arm, "ease_out_time", 0.0, 4.0);
     t.ease_in_time = number_or(arm, "ease_in_time", 0.0, 4.0, 0.1f);
+    t.hold_time = number_or(arm, "hold_time", 0.0, 4.0, 0.0f);
+    t.aim_hold_time = number_or(arm, "aim_hold_time", 0.0, 4.0, 0.0f);
     t.close_lift = number_of(arm, "close_lift", 0.0, 4.0);
     t.close_shoulder = number_of(arm, "close_shoulder", 0.0, 1.0);
     t.recenter_time = number_of(arm, "recenter_time", 0.01, 8.0);
@@ -572,11 +575,14 @@ void AltCamera::orbit(const AltCameraInput& in, AltCameraOutput& out, std::int32
     std::int32_t aimed = rest - ((travel * round_percent(o.aim_zoom_percent)) / 200);
     if (rest < closest) rest = closest;
     if (aimed < closest) aimed = closest;
-    const double target_distance = in.aiming ? aimed : rest;
+    // A state lost for a moment between two blows does not throw the eye out and in again.
+    aim_left_ = in.aiming ? t_.aim_hold_time : std::max(0.0, aim_left_ - dt);
+    const bool aiming = in.aiming || (!snap && aim_left_ > 0.0);
+    const double target_distance = aiming ? aimed : rest;
     // Shoulder offset (third person, at rest and while aiming): along the right vector,
     // flipped by the shoulder side, and up or down.
-    const double target_sx = double((in.aiming ? o.aim_x : o.rest_x) * in.shoulder_side);
-    const double target_sy = double(in.aiming ? o.aim_y : o.rest_y);
+    const double target_sx = double((aiming ? o.aim_x : o.rest_x) * in.shoulder_side);
+    const double target_sy = double(aiming ? o.aim_y : o.rest_y);
 
     // The pivot follows Harry's root through the spring; a jump (a room or map change) snaps it.
     const DVec harry = to_d(in.harry);
@@ -586,7 +592,7 @@ void AltCamera::orbit(const AltCameraInput& in, AltCameraOutput& out, std::int32
         follow_[1].snap(harry.y);
         follow_[2].snap(harry.z);
     } else {
-        const double time = t_.follow_time * clamp01(o.follow_smoothing) * (in.aiming ? t_.follow_aim_scale : 1.0);
+        const double time = t_.follow_time * clamp01(o.follow_smoothing) * (aiming ? t_.follow_aim_scale : 1.0);
         follow_[0].step(harry.x, time, dt);
         follow_[2].step(harry.z, time, dt);
         follow_[1].step(harry.y, time * t_.follow_vertical_scale, dt);
@@ -639,6 +645,7 @@ void AltCamera::orbit(const AltCameraInput& in, AltCameraOutput& out, std::int32
     // The shoulder offset first: a wall beside Harry narrows it instead of collapsing the whole arm.
     double sx = shoulder_x_.x;
     double syo = shoulder_y_.x;
+    double side_share = 1.0;
     if (o.wall_collision && (std::abs(sx) >= 1.0 || std::abs(syo) >= 1.0)) {
         const DVec side{right.x * sx, syo, right.z * sx};
         const double len = length(side);
@@ -646,12 +653,17 @@ void AltCamera::orbit(const AltCameraInput& in, AltCameraOutput& out, std::int32
         const DVec to{head.x + side.x * k, head.y + side.y * k, head.z + side.z * k};
         std::int32_t hit = 0;
         if (host.ray_hit(to_alt(head), to_alt(to), &hit) && hit < len + probe) {
-            double share = (hit - probe) / len;
-            share = share < 0.0 ? 0.0 : share;
-            sx *= share;
-            syo *= share;
+            side_share = std::max(0.0, (hit - probe) / len);
         }
     }
+    if (snap || side_share <= side_share_.x) {
+        side_share_.snap(side_share);
+        side_free_ = 0.0;
+    } else if ((side_free_ += dt) > t_.hold_time) {
+        side_share_.step(side_share, t_.ease_out_time, dt);
+    }
+    sx *= side_share_.x;
+    syo *= side_share_.x;
     const DVec offset{right.x * sx, syo, right.z * sx};
     eye.x += round_i(offset.x);
     eye.y += round_i(offset.y);
@@ -704,10 +716,19 @@ void AltCamera::orbit(const AltCameraInput& in, AltCameraOutput& out, std::int32
         if (hard < arm_frac_) {
             arm_frac_ += (hard - arm_frac_) * ease_share(t_.ease_in_time, dt);
             arm_out_.snap(arm_frac_);
+            arm_free_ = 0.0;
         } else {
-            if (blocked) arm_out_.snap(arm_frac_);
-            arm_out_.step(hard, t_.ease_out_time, dt);
-            arm_frac_ = arm_out_.x < hard ? arm_out_.x : hard;
+            if (blocked) {
+                arm_out_.snap(arm_frac_);
+                arm_free_ = 0.0;
+            }
+            // A wall still right behind the eye presses it: only what is well clear of it lets the wait run.
+            constexpr double kClear = 0.03;
+            arm_free_ = hard < 1.0 && hard - arm_frac_ < kClear ? 0.0 : arm_free_ + dt;
+            if (arm_free_ > t_.hold_time) {
+                arm_out_.step(hard, t_.ease_out_time, dt);
+                arm_frac_ = arm_out_.x < hard ? arm_out_.x : hard;
+            }
         }
     }
     arm_valid_ = true;

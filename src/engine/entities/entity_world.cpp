@@ -7,7 +7,9 @@
 #include "engine/entities/console_character.h"
 #include "engine/game_state/session.h"
 
+#include <algorithm>
 #include <span>
+#include <utility>
 
 namespace sh::entities {
 
@@ -45,10 +47,43 @@ Character* EntityWorld::character(int slot) {
     return &c;
 }
 
+std::uint32_t EntityWorld::spawn_id(int slot) const {
+    return slot > 0 && slot < kSlotCount ? spawn_ids_[static_cast<std::size_t>(slot)] : 0;
+}
+
 int EntityWorld::create(int chara_id, const Vec3& position, const Angles& rotation, int spawn_state) {
+    std::uint32_t id = 2166136261u;
+    for (const std::int32_t part : {chara_id, position.x, position.z}) {
+        id = (id ^ static_cast<std::uint32_t>(part)) * 16777619u;
+        id ^= id >> 15;
+    }
+    id = std::max(id, kFirstSpawnId);
+    // Two of a kind at one place: the second takes the next number, in every game alike.
+    for (int s = 1; s < kSlotCount; ++s) {
+        const auto at = static_cast<std::size_t>(s);
+        if (spawn_ids_[at] != id || !live(s)) {
+            continue;
+        }
+        if (std::exchange(brought_[at], false)) {
+            return s;
+        }
+        id = std::max(id + 1, kFirstSpawnId);
+        s = 0;
+    }
+    const int slot = bring(chara_id, position, rotation, spawn_state, id);
+    if (slot > 0 && slot < kSlotCount) {
+        brought_[static_cast<std::size_t>(slot)] = false;
+    }
+    return slot;
+}
+
+int EntityWorld::bring(int chara_id, const Vec3& position, const Angles& rotation, int spawn_state, std::uint32_t id) {
     const int slot = host_ == nullptr ? -1 : host_->create(chara_id, position, rotation, spawn_state);
     if (slot >= 0 && slot < kSlotCount) {
-        ++generations_[static_cast<std::size_t>(slot)];
+        const auto at = static_cast<std::size_t>(slot);
+        ++generations_[at];
+        spawn_ids_[at] = id;
+        brought_[at] = true;
     }
     return slot;
 }

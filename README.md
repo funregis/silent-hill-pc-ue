@@ -30,6 +30,9 @@ Everything below is on by default unless it says otherwise. What changes the rul
 | **Quick keys** | Turn round, heal and take the next weapon without opening the inventory. | their keys |
 | **Weapon wheel** | Hold a key: time slows down, and weapons and healing items are picked with the mouse or the stick. | `weapon_wheel` |
 | **Stealth** | Flashlight off, radio off and walking, Harry is noticed from much nearer. | `stealth` |
+| **Guns that reach** | Harry's guns strike, and his aim finds a target, three times as far. | `gun_reach` |
+| **Blows that land** | A swing that misses strikes the monster pressed against Harry. | `melee_assist` |
+| **Easier to pick up and open** | The action button reaches a little farther and wider. | `easy_interact` |
 | **Monsters that hunt as a pack** | One that sees or hears Harry remembers where he is for a while and brings the others nearby with it. | `smart_enemies` |
 | **Two players on one screen** | *Multiplayer > Split Screen*, side by side or one above the other. Both play Harry, the second in other clothes; scenes and ways out wait for both. [How it works](docs/coop/split-screen.md). | `split_screen` |
 | **Helping a partner up** | In a shared game, hold the action button beside a fallen partner to bring them back on the spot. | |

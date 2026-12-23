@@ -109,8 +109,10 @@ SH_TEST(camera_alt_wall_pull_in_and_ease_out) {
     // The wall goes: the eye eases back out, not in one frame.
     level.planes.clear();
     out = c.update(in, level);
+    SH_CHECK(out.eye.z == pulled);  // it waits a moment first
+    for (int i = 0; i < 45; i++) out = c.update(in, level);
     SH_CHECK(out.eye.z < pulled && out.eye.z > -10240 + 1000);
-    for (int i = 0; i < 120; i++) out = c.update(in, level);
+    for (int i = 0; i < 240; i++) out = c.update(in, level);
     SH_CHECK(out.eye.z <= -10240 + 4 && out.eye.z >= -10240);
     // It comes back: in again at once.
     level.planes.push_back({2, -4096});
@@ -122,6 +124,23 @@ SH_TEST(camera_alt_wall_pull_in_and_ease_out) {
     out = c2.update(in, level);
     SH_CHECK(out.eye.z == -10240);
     SH_CHECK(out.aim_origin.z > -4096);
+}
+
+// Walls that come and go behind Harry faster than hold_time (posts, door frames) leave the eye in: it does not pump.
+SH_TEST(camera_alt_passing_walls_do_not_pump_the_eye) {
+    cam::AltCamera c(shipped());
+    Planes level;
+    cam::AltCameraInput in = rigid();
+    in.delta_time = kFrame60;
+    level.planes.push_back({2, -4096});
+    cam::AltCameraOutput out = c.update(in, level);
+    const std::int32_t pulled = out.eye.z;
+    for (int i = 0; i < 180; i++) {
+        level.planes.clear();
+        if (i % 30 < 5) level.planes.push_back({2, -4096});
+        out = c.update(in, level);
+        SH_CHECK(out.eye.z == pulled);
+    }
 }
 
 SH_TEST(camera_alt_shoulder_narrows_at_a_side_wall) {

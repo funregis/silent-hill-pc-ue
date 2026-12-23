@@ -35,15 +35,23 @@ struct AreaEntry {
 struct TextureEntry {
     std::shared_ptr<const SceneTexture> texture;
     std::uint32_t used = 0;
+    std::size_t device_bytes = 0;  // what its GPU copy takes, once the picture here is reduced
 };
 
-// What a decoded texture holds in memory, its levels included; its GPU copy is about as big, or a quarter of it in
-// blocks.
+// The longest side of the picture kept of a texture the device holds.
+constexpr int kReducedSide = 256;
+
+// What a texture holds: on the GPU when its picture is there, else in memory until it goes there.
 std::size_t memory_of(const TextureEntry& e) {
     if (!e.texture) return 0;
+    if (e.device_bytes > 0) return e.device_bytes;
+    if (!e.texture->blocks.empty()) {
+        std::size_t packed = 0;
+        for (const std::vector<std::uint8_t>& level : e.texture->blocks) packed += level.size();
+        return packed;
+    }
     std::size_t bytes = e.texture->rgba.size();
     for (const SceneTexture& level : e.texture->levels) bytes += level.rgba.size();
-    for (const std::vector<std::uint8_t>& level : e.texture->blocks) bytes += level.size();
     return bytes;
 }
 struct ModelFile {
@@ -645,6 +653,41 @@ std::shared_ptr<const SceneTexture> find_texture(const std::string& path, int pa
     }
     s.textures.emplace(key, TextureEntry{tex, s.map});
     return tex;
+}
+
+void texture_uploaded(const std::string& path, int palette) {
+    Store& s = store();
+    const auto it = s.textures.find(std::make_pair(path, palette));
+    if (it == s.textures.end() || !it->second.texture) return;
+    const SceneTexture& whole = *it->second.texture;
+    if (whole.reduced || (whole.width <= kReducedSide && whole.height <= kReducedSide)) return;
+    std::size_t bytes = memory_of(it->second);
+    // Levels the renderer made itself: a third of the picture again.
+    if (whole.mipmapped && whole.levels.empty() && whole.blocks.empty()) bytes += bytes / 3;
+    SceneTexture small;
+    // One of the picture's own levels when it has them; its blocks are the device's alone.
+    const auto level = std::find_if(whole.levels.begin(), whole.levels.end(), [](const SceneTexture& l) {
+        return l.width <= kReducedSide && l.height <= kReducedSide;
+    });
+    if (level != whole.levels.end()) {
+        small.width = level->width;
+        small.height = level->height;
+        small.rgba = level->rgba;
+    } else {
+        small = fit_texture(whole, kReducedSide);
+        small.levels = {};
+        small.blocks = {};
+    }
+    small.mipmapped = whole.mipmapped;
+    small.reduced = true;
+    it->second.device_bytes = bytes;
+    it->second.texture = std::make_shared<const SceneTexture>(std::move(small));
+}
+
+void reread_texture(const std::string& path, int palette) {
+    Store& s = store();
+    const auto it = s.textures.find(std::make_pair(path, palette));
+    if (it != s.textures.end() && it->second.texture && it->second.texture->reduced) s.textures.erase(it);
 }
 
 void add_prelit_texture(std::uint64_t key, std::shared_ptr<const SceneTexture> texture) {
