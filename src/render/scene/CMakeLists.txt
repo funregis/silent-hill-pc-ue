@@ -70,6 +70,8 @@ target_compile_options(sh_scene PRIVATE
 set_target_properties(sh_scene PROPERTIES POSITION_INDEPENDENT_CODE ON)
 # cgltf's header for the area reader; its implementation (renamed symbols) is sh_gltf's (cgltf_prefixed.h).
 target_include_directories(sh_scene PRIVATE ${PROJECT_SOURCE_DIR}/third_party/cgltf/include)
+# bc7_encode.cpp reads its blocks back with the vendored decoder ("bcdec/include/bcdec.h").
+set_property(SOURCE bc7_encode.cpp APPEND PROPERTY INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/third_party")
 
 # tests/render/ builds against sh_render (tests/CMakeLists.txt: one target per tests/<module>).
 add_library(sh_render INTERFACE)

@@ -2,6 +2,8 @@
 
 #include "formats/common/background_read.h"
 
+#include "formats/common/parallel.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <deque>
@@ -33,6 +35,7 @@ public:
 
 private:
     void loop() {
+        work_behind_the_game();
         for (;;) {
             std::function<void()> work;
             {

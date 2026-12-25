@@ -9,13 +9,14 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
-#include <iterator>
+#include <system_error>
 
 namespace sh::audio {
 namespace {
 
 constexpr std::uint64_t kTickPeriod = static_cast<std::uint64_t>(kOutputRate) * kTimerDenominator;
 constexpr std::size_t kStreamCacheSize = 6;
+constexpr std::size_t kFileCacheSamples = 32u << 20;  // 64 MB of decoded sound files
 
 std::int16_t level_of(int library_volume) {
     return static_cast<std::int16_t>(std::clamp(library_volume, -0x4000, 0x3FFF) * 2);
@@ -500,29 +501,55 @@ void AudioEngine::timer_tick() {
 
 bool AudioEngine::play_file(const std::filesystem::path& path, int tag, int left, int right, float semitones,
                             bool loop) {
-    std::lock_guard<std::mutex> lock(mutex_);
     const std::string key = path.string();
-    auto it = file_cache_.find(key);
-    if (it == file_cache_.end()) {
+    FilePcm sound;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (auto it = file_cache_.find(key); it != file_cache_.end()) {
+            sound = it->second;
+        }
+    }
+    if (!sound.pcm) {
+        // Read and decoded without the lock: the device's thread waits on it, and a long file would be heard as a gap.
+        std::error_code failed;
+        const std::uintmax_t size = std::filesystem::file_size(path, failed);
         std::ifstream in(path, std::ios::binary);
-        if (!in) {
+        if (failed || !in) {
             return false;
         }
-        const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        std::vector<std::uint8_t> bytes(static_cast<std::size_t>(size));
+        if (!in.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(size))) {
+            return false;
+        }
         auto decoded = convert::audio::read_sound(bytes);
         if (!decoded) {
             return false;
         }
-        FilePcm entry;
-        entry.channels = decoded.value().channels;
-        entry.rate = decoded.value().sample_rate;
-        entry.pcm = std::make_shared<const std::vector<std::int16_t>>(std::move(decoded.value().samples));
-        it = file_cache_.emplace(key, std::move(entry)).first;
+        sound.channels = decoded.value().channels;
+        sound.rate = decoded.value().sample_rate;
+        sound.pcm = std::make_shared<const std::vector<std::int16_t>>(std::move(decoded.value().samples));
     }
-    files_.play(it->second.pcm, it->second.channels, it->second.rate, std::exp2(semitones / 12.0), left, right, loop,
-                tag);
+    std::lock_guard<std::mutex> lock(mutex_);
     ++files_started_;
+    sound.used = files_started_;
+    file_cache_[key] = sound;
+    trim_file_cache();
+    files_.play(std::move(sound.pcm), sound.channels, sound.rate, std::exp2(semitones / 12.0), left, right, loop, tag);
     return true;
+}
+
+void AudioEngine::trim_file_cache() {
+    std::size_t samples = 0;
+    for (const auto& [key, sound] : file_cache_) {
+        samples += sound.pcm->size();
+    }
+    while (samples > kFileCacheSamples && file_cache_.size() > 1) {
+        const auto oldest = std::min_element(file_cache_.begin(), file_cache_.end(), [](const auto& a, const auto& b) {
+            return a.second.used < b.second.used;
+        });
+        samples -= oldest->second.pcm->size();
+        file_cache_.erase(oldest);
+    }
 }
 
 void AudioEngine::stop_file(int tag) {

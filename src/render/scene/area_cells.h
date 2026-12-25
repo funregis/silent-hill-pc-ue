@@ -86,7 +86,7 @@ struct SceneTexture {
     // Its mip_levels() when they were made ahead of the upload (prefetch_textures); empty: made at the upload.
     std::vector<SceneTexture> levels;
     // The picture and its levels as BC7 blocks, the largest first, for a device that takes them (set_texture_blocks);
-    // `levels` is empty then.
+    // `levels` is empty then, and so may `rgba` be (keep_blocks_only).
     std::vector<std::vector<std::uint8_t>> blocks;
     // With `blocks`: the one level that is kept once the device has them (at most one entry).
     std::vector<SceneTexture> reduced_picture;
