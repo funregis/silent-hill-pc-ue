@@ -401,6 +401,8 @@ public:
     struct MemoryUse {
         std::uint64_t used = 0;
         std::uint64_t budget = 0;
+        std::uint64_t total = 0;  // the adapter's own, whoever uses it
+        std::uint64_t spare = 0;  // of `used`: free room in blocks held, which new textures fill first
     };
     virtual MemoryUse memoryUse() const { return {}; }
 

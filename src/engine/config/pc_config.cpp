@@ -327,6 +327,16 @@ void migrate(int from) {
             sh::config::save_value(key, "1");
         }
     }
+    // A bullet at the legs or the head of a monster went through it.
+    if (from < 16 && c.bulletFatHitbox == 0) {
+        c.bulletFatHitbox = 1;
+        sh::config::save_value("bullet_fat_hitbox", "1");
+    }
+    // Each time a gun came up the third-person eye went half the way in to Harry.
+    if (from < 16 && c.tpsAimZoom == 100.0f) {
+        c.tpsAimZoom = 15.0f;
+        sh::config::save_value("tps_aim_zoom_amount", "15");
+    }
     ControlScheme* const schemes[2] = {&c.classic, &c.altcam};
     const auto save_slot = [](const char* key, int scheme, const char* value) {
         const std::string full = std::string(key) + (scheme ? "_altcam" : "");

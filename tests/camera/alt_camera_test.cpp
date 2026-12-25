@@ -28,6 +28,14 @@ cam::AltCameraTuning shipped() {
     return parsed.value();
 }
 
+// The arm without wall_keep: the eye comes in as far as a wall asks, from 2.5 m.
+cam::AltCameraTuning pressed() {
+    cam::AltCameraTuning t = shipped();
+    t.orbit_distance = 2.5f;
+    t.wall_keep = 0.0f;
+    return t;
+}
+
 class Walls : public cam::AltCameraHost {
 public:
     std::int32_t hit = -1;  // distance of a hit on every ray, -1 = open space
@@ -81,7 +89,7 @@ cam::AltCameraInput rigid() {
 }  // namespace
 
 SH_TEST(camera_alt_third_person_orbit) {
-    cam::AltCamera c(shipped());
+    cam::AltCamera c(pressed());
     Walls walls;
     cam::AltCameraInput in = rigid();
     const cam::AltCameraOutput out = c.update(in, walls);
@@ -95,7 +103,7 @@ SH_TEST(camera_alt_third_person_orbit) {
 }
 
 SH_TEST(camera_alt_wall_pull_in_and_ease_out) {
-    cam::AltCamera c(shipped());
+    cam::AltCamera c(pressed());
     Planes level;
     level.planes.push_back({2, -4096});  // a wall one unit behind Harry
     cam::AltCameraInput in = rigid();
@@ -119,7 +127,7 @@ SH_TEST(camera_alt_wall_pull_in_and_ease_out) {
     out = c.update(in, level);
     SH_CHECK(out.eye.z > -4096);
     // With wall collision off the eye stays, the aim ray starts in front of the wall.
-    cam::AltCamera c2(shipped());
+    cam::AltCamera c2(pressed());
     in.options.wall_collision = false;
     out = c2.update(in, level);
     SH_CHECK(out.eye.z == -10240);
@@ -274,7 +282,7 @@ SH_TEST(camera_alt_frame_rate_independent) {
 }
 
 SH_TEST(camera_alt_follow_lag_limit_and_teleport) {
-    cam::AltCamera c(shipped());
+    cam::AltCamera c(pressed());
     Walls walls;
     cam::AltCameraInput in;
     in.options.recenter = false;
@@ -417,7 +425,7 @@ SH_TEST(camera_alt_third_person_returns_behind_harry_after_a_scene) {
 
 // A corridor 1 m wide: the eye never leaves it, comes in on the same frame and does not pump.
 SH_TEST(camera_alt_corridor_keeps_the_eye_inside) {
-    const cam::AltCameraTuning t = shipped();
+    const cam::AltCameraTuning t = pressed();
     cam::AltCamera c(t);
     Planes level;
     level.planes = {{0, -2048}, {0, 2048}};

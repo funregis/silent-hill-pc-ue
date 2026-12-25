@@ -300,6 +300,7 @@ struct GpuCell {
     std::vector<TextureH> textures;  // per material; empty handle = white
     bool ok = false;
     bool textures_pending = false;   // a material's upload failed: retried by later frames
+    std::uint64_t drawn = 0;         // the last frame that had it (make_room)
     // Per material without a picture (CellMaterial::unpictured): the mean height of its vertices (view units), the
     // plane of a water surface. Empty when the mesh has no such material.
     std::vector<std::optional<float>> surface_y;
@@ -366,6 +367,12 @@ struct UploadRetry {
 // of them in one frame held it for up to 75 ms.
 constexpr std::int64_t kFrameUploadBytes = std::int64_t{32} << 20;
 constexpr std::uint64_t kWarmupBudgetPercent = 75;
+// The part of the driver's budget the game keeps to, and that of the whole adapter while two games share it (split
+// screen): over the budget the driver keeps what the upscaler works on in system memory, and each frame takes 40 ms.
+constexpr std::uint64_t kBudgetPercent = 90;
+constexpr std::uint64_t kSharedBudgetPercent = 38;
+// A texture nothing drew with for this many frames may go when the memory is short (make_room).
+constexpr std::uint64_t kStaleFrames = 600;
 constexpr std::uint64_t kRetryMaxWait = 120;  // frames between attempts, at most
 
 struct PrelitDraw {
@@ -442,6 +449,7 @@ struct SceneRenderer::Impl {
     std::map<const CellMesh*, GpuCell> models;  // library models of ObjectRef (the store keeps each mesh for good)
     std::map<std::pair<std::string, int>, TextureH> textures;
     std::map<decltype(TextureH::raw), std::uint32_t> mip_levels;  // the textures with a mip chain, by handle
+    std::map<decltype(TextureH::raw), std::uint64_t> uploaded_at;  // `textures`: the frame each was made in
     std::map<std::uint64_t, TextureH> prelit_textures;
     // The water's mirrored picture (SceneRenderer::reflect) and the frame it was drawn for.
     TextureH reflect_color, reflect_depth;
@@ -545,6 +553,7 @@ struct SceneRenderer::Impl {
         cells.clear();
         models.clear();
         textures.clear();
+        uploaded_at.clear();
         mip_levels.clear();
         prelit_textures.clear();
         texture_retry.clear();
@@ -562,6 +571,7 @@ struct SceneRenderer::Impl {
             if (it->second) {
                 gone.insert(it->second.raw);
                 mip_levels.erase(it->second.raw);
+                uploaded_at.erase(it->second.raw);
                 device.destroy(it->second);
             }
             textures.erase(it);
@@ -622,10 +632,77 @@ struct SceneRenderer::Impl {
                 continue;
             }
             mip_levels.erase(it->second.raw);
+            uploaded_at.erase(it->second.raw);
             device.destroy(it->second);
             texture_retry.erase(it->first);
             it = textures.erase(it);
         }
+    }
+
+    // What the game may take of the video memory; 0 where the driver does not tell.
+    static std::uint64_t memory_limit(const Device::MemoryUse& memory) {
+        const std::uint64_t own = memory.budget / 100 * kBudgetPercent;
+        return video_memory_shared() ? std::min(own, memory.total / 100 * kSharedBudgetPercent) : own;
+    }
+
+    // Lets textures of at least `excess` bytes go, those longest undrawn first, with the copies of the meshes that draw
+    // with them: such a mesh comes back as a new one does, its pictures read ahead of it. What stands in the world now
+    // stays, in view or not, so that nothing is missing when the camera turns.
+    void make_room(std::uint64_t excess) {
+        std::map<decltype(TextureH::raw), std::uint64_t> used = uploaded_at;
+        // The pictures of what is placed stay too while its mesh still waits for the rest of them.
+        auto keep = [&](const CellMesh& mesh) {
+            for (const CellMaterial& m : mesh.materials)
+                if (auto it = textures.find({m.texture, m.palette}); it != textures.end() && it->second)
+                    used[it->second.raw] = frame_no;
+        };
+        for (const CellRef& ref : placed_cells()) {
+            if (auto it = cells.find(ref.stem); it != cells.end()) it->second.drawn = frame_no;
+            if (const auto mesh = find_cell(ref.stem)) keep(*mesh);
+        }
+        for (const ObjectRef& o : placed_objects()) {
+            if (auto it = models.find(o.mesh.get()); it != models.end()) it->second.drawn = frame_no;
+            if (o.mesh) keep(*o.mesh);
+        }
+        auto note = [&used](const auto& gpu) {
+            for (const auto& [k, c] : gpu)
+                for (TextureH t : c.textures)
+                    if (t) used[t.raw] = std::max(used[t.raw], c.drawn);
+        };
+        note(cells);
+        note(models);
+        std::vector<std::pair<std::uint64_t, decltype(textures)::iterator>> stale;
+        for (auto it = textures.begin(); it != textures.end(); ++it)
+            if (it->second && used[it->second.raw] + kStaleFrames < frame_no)
+                stale.emplace_back(used[it->second.raw], it);
+        std::stable_sort(stale.begin(), stale.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        std::uint64_t freed = 0;
+        std::unordered_set<std::uint64_t> gone;
+        for (const auto& [frame, it] : stale) {
+            if (freed >= excess) break;
+            freed += texture_bytes_held(it->first.first, it->first.second);
+            drop_texture(it->first.first, it->first.second);
+            gone.insert(it->second.raw);
+            mip_levels.erase(it->second.raw);
+            uploaded_at.erase(it->second.raw);
+            device.destroy(it->second);
+            texture_retry.erase(it->first);
+            textures.erase(it);
+        }
+        if (gone.empty()) return;
+        auto prune = [&](auto& gpu) {
+            std::erase_if(gpu, [&](auto& entry) {
+                GpuCell& c = entry.second;
+                if (std::none_of(c.textures.begin(), c.textures.end(), [&](TextureH t) { return gone.count(t.raw); }))
+                    return false;
+                release(c);
+                return true;
+            });
+        };
+        prune(cells);
+        prune(models);
+        log(0, "[SCENE] video memory short: " + std::to_string(gone.size()) + " textures (" +
+                   std::to_string(freed >> 20) + " MB) not drawn for a while released");
     }
 
     ~Impl() {
@@ -768,6 +845,7 @@ struct SceneRenderer::Impl {
         waits = false;
         texture_retry.erase(key);
         textures.emplace(key, up.value());
+        uploaded_at[up.value().raw] = frame_no;
         texture_uploaded(m.texture, m.palette);
         return up.value();
     }
@@ -803,6 +881,7 @@ struct SceneRenderer::Impl {
             auto up = upload_texture(cmd, *t, "scene texture");
             if (!up) break;  // its first mesh tries again
             textures.emplace(*key, up.value());
+            uploaded_at[up.value().raw] = frame_no;
             texture_uploaded(key->first, key->second);
         }
     }
@@ -1531,7 +1610,11 @@ Result<void> SceneRenderer::prepare(CommandList& cmd, const Frame& frame) {
     // Textures ahead of their use only while the video memory has room to spare, and only where the driver tells.
     if (im.frame_no % 32 == 1) {
         const Device::MemoryUse memory = im.device.memoryUse();
-        allow_texture_warmup(memory.used < memory.budget / 100 * kWarmupBudgetPercent);
+        const std::uint64_t limit = Impl::memory_limit(memory);
+        allow_texture_warmup(memory.used < limit / 100 * kWarmupBudgetPercent);
+        // A tenth more than needed, so that it is not done again at once.
+        const std::uint64_t held = memory.used - std::min(memory.spare, memory.used);
+        if (limit > 0 && memory.used > limit && held > limit / 10 * 9) im.make_room(held - limit / 10 * 9);
     }
     if (im.asset_generation != asset_generation()) {
         im.drop_assets();
@@ -1644,6 +1727,11 @@ Result<void> SceneRenderer::prepare(CommandList& cmd, const Frame& frame) {
         if (upscale != UpscaleMode::Off && it->second.ok && !it->second.patch_tried)
             im.make_patch_normals(cmd, it->second);
     }
+
+    for (const CellRef& ref : frame.cells)
+        if (auto it = im.cells.find(ref.stem); it != im.cells.end()) it->second.drawn = im.frame_no;
+    for (const ObjectRef& o : frame.objects)
+        if (auto it = im.models.find(o.mesh.get()); it != im.models.end()) it->second.drawn = im.frame_no;
 
     im.upload_spare(cmd);
 
@@ -1815,6 +1903,8 @@ Result<void> SceneRenderer::draw(RenderPass& pass, const Frame& frame, const Vie
     // wholly outside the light's frustum (RENDER.md 7.7). The fog as this draw shades it, the viewer's included.
     DrawCull cull;
     if (!casters) cull.cut_z = fog_draw_cutoff(fog_ramp, fs.fog[3], fs.modes[1] > 0.5f);
+    // A thing seen for itself (previews) is no part of the world the camera stands in.
+    const float cut = layer == Layer::Color && frame.world ? view_cut() : 0.0f;
     cull.near_z = kNearPlane;
     cull.sides = {view.ortho[0] * frame.h, view.ortho[0] * (frame.geom_ofs_x + view.draw_ofs_x) + view.ortho[12],
                   view.ortho[5] * frame.h, view.ortho[5] * (frame.geom_ofs_y + view.draw_ofs_y) + view.ortho[13]};
@@ -1965,6 +2055,11 @@ Result<void> SceneRenderer::draw(RenderPass& pass, const Frame& frame, const Vie
         return false;
     };
 
+    if (item < 0) {
+        rt[3] = -cut;
+        cull.near_z = std::max(cull.near_z, cut);
+    }
+
     // Cells: modelView = R * (p + placement) + T, composed in double so far cells keep their precision.
     auto cell_matrix = [&](const CellRef& ref, std::array<float, 16>& mv) {
         const double o[3] = {static_cast<double>(ref.cell_x) * kCellUnits, 0.0, static_cast<double>(ref.cell_z) * kCellUnits};
@@ -2001,7 +2096,8 @@ Result<void> SceneRenderer::draw(RenderPass& pass, const Frame& frame, const Vie
         auto it = o.mesh ? im.models.find(o.mesh.get()) : im.models.end();
         if (it == im.models.end() || !it->second.ok) return Result<void>::ok();
         const GpuCell& g = it->second;
-        rt[3] = o.see_through;
+        rt[3] = o.see_through > 0.0f ? o.see_through : -cut;
+        cull.near_z = std::max(cull.near_z, cut);
         // modelView = R * (W * p + t) + T, composed in double.
         for (int r = 0; r < 3; ++r) {
             double t = cam.trans[static_cast<std::size_t>(r)];

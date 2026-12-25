@@ -18,7 +18,8 @@ namespace sh::config {
 //   13: control_style ots -> tps; crosshair, crosshair_fps_aim_only, crosshair_hide_melee 0 -> 1
 //   14: pad_cycle_weapons and pad_quick_heal NONE -> d-pad binds
 //   15: pad_weapon_wheel -> leftstick, pad_dodge -> NONE
-inline constexpr int kConfigVersion = 15;
+//   16: bullet_fat_hitbox 0 -> 1, tps_aim_zoom_amount 100 -> 15
+inline constexpr int kConfigVersion = 16;
 
 // Bytes of one bind slot: a name, or two joined by '+' ("leftshoulder+rightshoulder").
 inline constexpr int kBindSlotLength = 32;

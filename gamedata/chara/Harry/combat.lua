@@ -2142,7 +2142,14 @@ end
 local function camera_aim(hand_x, hand_y, hand_z)
     local px, py, pz, fx, fy, fz = sh.entity.tps_camera()
     local ox, oy, oz = fx * 60, fy * 60, fz * 60
-    local hit, _, tx, ty, tz = sh.entity.ray_trace_slot(0, px, py, pz, ox, oy, oz)
+    if h.fps_camera == 0 then
+        -- From beside Harry on: what stands between the eye and him is no target, and he fired backwards at it.
+        local along = ((hand_x - px) * fx + (hand_y - py) * fy + (hand_z - pz) * fz) // 4096 - 1229
+        if along > 0 then
+            px, py, pz = s32(px + along * fx // 4096), s32(py + along * fy // 4096), s32(pz + along * fz // 4096)
+        end
+    end
+    local hit, _, tx, ty, tz = sh.entity.ray_trace_slot(0, px, py, pz, ox, oy, oz, 1)
     if hit == 0 then
         local _, wx, wy, wz = sh.entity.ray_world(px, py, pz, s32(px + ox), s32(py + oy), s32(pz + oz))
         tx, ty, tz = wx, wy, wz

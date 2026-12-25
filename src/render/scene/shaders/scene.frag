@@ -85,7 +85,8 @@ SH_UBO(2) uniform SceneMaterial {
                      // w: texels drawn (0 all, 1 solid only, 2 STP only, 3 all as STP), plus 4 for an isolated
                      // model (item preview: no world fog, no flashlight)
     vec4 u_rt;       // ray-traced results bound (native Vulkan): x flashlight shadow, y reflection (2: mirror rays,
-                     // not only highlights), z bounce light; w: the share of the draw's pixels left out (a ghost)
+                     // not only highlights), z bounce light; w: the share of the draw's pixels left out (a ghost);
+                     // below 0: what is nearer than -w is left out (scene.h set_view_cut)
     vec4 u_mat2;     // x: mip levels of the texture (above 1 only for a large one of a mod), y and z: the
                      // low and high 16 bits of the mask of the map lights that can reach the draw, w: the water's
                      // mirrored picture under it (1), or a flashlight holder's own body (2: of the frame's own
@@ -1043,7 +1044,7 @@ void main() {
     int texels = isolated ? matW - 4 : matW;
     // A see-through multiplayer ghost leaves out the share u_rt.w of its pixels in an ordered 8x8 pattern: the
     // passes stay opaque, so its depth and order are those of the solid thing.
-    bool ghostOut = u_rt.w > 0.0 && ScreenDoorThreshold() < u_rt.w;
+    bool ghostOut = u_rt.w > 0.0 ? ScreenDoorThreshold() < u_rt.w : v_viewpos.z < -u_rt.w;
 #ifdef SH_SCENE_QUAD
     // The quad's pixels share their light below, so a cut-out pixel stays until the end unless its whole quad goes.
     bool killed = ghostOut || tex.a < 0.25 || (texels == 1 && tex.a < 0.75) || (texels == 2 && tex.a >= 0.75);

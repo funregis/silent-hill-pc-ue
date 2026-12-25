@@ -526,6 +526,8 @@ public:
             if (!(mem->memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT)) continue;
             out.used += budgets[i].usage;
             out.budget += budgets[i].budget;
+            out.total += mem->memoryHeaps[i].size;
+            out.spare += budgets[i].statistics.blockBytes - budgets[i].statistics.allocationBytes;
         }
         return out;
     }
@@ -1352,6 +1354,8 @@ Result<void> VulkanDevice::createLogicalDevice() {
     a.device = device_;
     a.instance = instance_;
     a.vulkanApiVersion = apiVersion_;
+    // Of the default 256 MB a block is seldom empty again, and textures let go free nothing for a second game.
+    a.preferredLargeHeapBlockSize = VkDeviceSize{64} << 20;
     if (VkResult r = vmaImportVulkanFunctionsFromVolk(&a, &functions); r != VK_SUCCESS)
         return Result<void>::fail(vkError("vmaImportVulkanFunctionsFromVolk", r));
     a.pVulkanFunctions = &functions;

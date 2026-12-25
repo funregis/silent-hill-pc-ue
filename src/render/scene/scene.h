@@ -365,6 +365,10 @@ struct LibraryModel;
 
 // The frame being described by the game (one per process; the game is single threaded).
 Frame& current_frame();
+// The map and its objects are left undrawn nearer to the eye than this view depth (view units; 0: all is drawn): the
+// third-person camera keeps its distance to Harry with a wall between them, and looks past it.
+void set_view_cut(float depth);
+float view_cut();
 // The cells and world objects of the last frame that drew the world: what stands in the world between frames.
 const std::vector<CellRef>& placed_cells();
 const std::vector<ObjectRef>& placed_objects();
@@ -542,6 +546,13 @@ void set_texture_cache(std::size_t bytes, std::uint32_t maps);
 void texture_uploaded(const std::string& path, int palette);
 // Lets a reduced texture go, so that it is read again whole: a renderer without a GPU copy needs it.
 void reread_texture(const std::string& path, int palette);
+// A renderer short of video memory let its copy go: the texture is read again at its next use.
+void drop_texture(const std::string& path, int palette);
+// What the texture takes on the device, in bytes; 0 for one not in memory.
+std::size_t texture_bytes_held(const std::string& path, int palette);
+// Another game draws on the same adapter (split screen): each keeps to a part of the video memory.
+void share_video_memory(bool shared);
+bool video_memory_shared();
 // The texture (path, palette) is in memory: a renderer keeps its GPU copy while it is.
 bool texture_resident(const std::string& path, int palette);
 // Counts the begin_map() calls that released something: the renderers then drop GPU copies of meshes that are no

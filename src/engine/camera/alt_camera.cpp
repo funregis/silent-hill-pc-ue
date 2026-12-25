@@ -173,9 +173,10 @@ Result<AltCameraTuning> parse_alt_camera_tuning(std::string_view json_text) try 
     t.swing_snap = number_of(swing, "snap", 0.0, 64.0);
 
     const Value& walls = member(root, "walls");
-    reject_unknown(walls, {"margin", "min"});
+    reject_unknown(walls, {"margin", "min", "keep"});
     t.wall_margin = number_of(walls, "margin", 0.0, 64.0);
     t.wall_min = number_of(walls, "min", 0.0, 64.0);
+    t.wall_keep = number_or(walls, "keep", 0.0, 1.0, 0.0f);
 
     const Value& arm = member(root, "spring_arm");
     reject_unknown(arm, {"follow_time", "follow_vertical_scale", "follow_aim_scale", "max_lag", "teleport_distance",
@@ -709,6 +710,13 @@ void AltCamera::orbit(const AltCameraInput& in, AltCameraOutput& out, std::int32
         if (hard > 1.0) hard = 1.0;
         if (block < least) block = least;
     }
+    // GAMEPLAY CHANGE: Harry stays about as large on the screen. A near wall brings the eye in no farther than
+    // wall_keep of its distance; past that the eye goes through it, and what lies up to it is left undrawn (cut).
+    const double wall = block;
+    if (o.wall_collision && t_.wall_keep > 0.0f) {
+        hard = std::max(hard, double(t_.wall_keep));
+        block = std::max(block, double(t_.wall_keep));
+    }
     if (snap) {
         arm_frac_ = hard;
         arm_out_.snap(hard);
@@ -745,7 +753,7 @@ void AltCamera::orbit(const AltCameraInput& in, AltCameraOutput& out, std::int32
                        round_i(pivot.z + arm.z * share)};
     };
     // The aim ray always starts in front of the wall, whatever the render eye does.
-    const AltVec3 aim_eye = hard < 1.0 ? along(hard) : eye;
+    const AltVec3 aim_eye = std::min(hard, wall) < 1.0 ? along(std::min(hard, wall)) : eye;
     std::int32_t close_lift = 0;
     if (o.wall_collision && arm_frac_ < 1.0) {
         eye = along(arm_frac_);
@@ -782,9 +790,20 @@ void AltCamera::orbit(const AltCameraInput& in, AltCameraOutput& out, std::int32
     }
 
     aim_ray(eye, at, fwd, out);
+    const bool through = o.wall_collision && wall < arm_frac_ - 0.005;
+    if (through) {
+        // Up to the wall, but never into Harry.
+        const DVec view{out.aim_forward.x / 4096.0, out.aim_forward.y / 4096.0, out.aim_forward.z / 4096.0};
+        const auto depth = [&](const DVec& p) {
+            return (p.x - eye.x) * view.x + (p.y - eye.y) * view.y + (p.z - eye.z) * view.z;
+        };
+        const double at_wall = depth({pivot.x + arm.x * wall, pivot.y + arm.y * wall, pivot.z + arm.z * wall});
+        const double at_harry = depth({harry.x, double(anchor_y), harry.z}) - q(0.4);
+        out.cut = std::max(0, round_i(std::min(at_wall, at_harry)));
+    }
     // Eye allowed through walls: the shot must not start behind one, so slide its origin along the
     // view line by as far as the pull-in would have moved the eye.
-    if (!o.wall_collision) {
+    if (!o.wall_collision || through) {
         const std::int32_t dx = aim_eye.x - eye.x;
         const std::int32_t dy = aim_eye.y - eye.y;
         const std::int32_t dz = aim_eye.z - eye.z;
