@@ -7,11 +7,11 @@ Windows, DT_NEEDED on Linux, the load commands of a Mach-O file on macOS), and e
 the package or belong to the operating system. tools/ci/package.sh uses the same walk to decide what to copy, and runs the full check on the archive it
 has written.
 
-  check_package.py missing <dir> <linux|windows|macos>
+  check_package.py missing <dir> <linux|windows|macos|ps5>
       print the libraries the binaries of <dir> import that are neither in <dir> nor the system's, one per line
       ("<library>\t<imported by>")
 
-  check_package.py check <archive or dir> <linux|windows|macos> [--run]
+  check_package.py check <archive or dir> <linux|windows|macos|ps5> [--run]
       the full check: required files, no disc-derived content, the import walk, on Linux run paths that are
       $ORIGIN only, on macOS libraries of the package named by @loader_path or @executable_path only. --run also starts the game from the unpacked package with --version and --help (Windows:
       under wine) in a directory that holds nothing else. Exit code 0 only when everything holds.
@@ -48,6 +48,8 @@ LINUX_SYSTEM = re.compile(
 # user's Mac.
 MACOS_SYSTEM = re.compile(r"^(/usr/lib/|/System/Library/)")
 MACOS_RELATIVE = ("@loader_path/", "@executable_path/")
+# PlayStation 5: the console's own modules, which the SDK's run-time linker finds.
+PS5_SYSTEM = re.compile(r"^lib(Sce\w+|kernel\w*)\.sprx$")
 MACHO_MAGICS = {b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xfe\xed\xfa\xcf"}
 
 # What the first run writes into gamedata/ from a disc image, and the formats of the disc: never in a package.
@@ -62,8 +64,9 @@ REQUIRED = {
                 "licenses/LICENSE-Mesa-MIT.txt"],
     "linux": ["SilentHillPC-ue", "sh-import", "install-desktop.sh", "silent-hill-pc.desktop.in"],
     "macos": ["SilentHillPC-ue", "sh-import", "libMoltenVK.dylib", "licenses/LICENSE-MoltenVK.txt"],
+    "ps5": ["eboot.elf", "libvulkan.so.1", "homebrew.js", "sce_sys/icon0.png", "licenses/NOTICE-ps5-runtime.txt"],
 }
-PLATFORMS = ("linux", "windows", "macos")
+PLATFORMS = ("linux", "windows", "macos", "ps5")
 
 
 def fail(message):
@@ -179,6 +182,8 @@ def is_system(name, platform):
         return base in WINDOWS_SYSTEM or base.startswith(WINDOWS_SYSTEM_PREFIXES)
     if platform == "macos":
         return bool(MACOS_SYSTEM.match(name))
+    if platform == "ps5":
+        return bool(PS5_SYSTEM.match(name))
     return bool(LINUX_SYSTEM.match(name))
 
 

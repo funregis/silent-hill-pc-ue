@@ -1,0 +1,21 @@
+Libraries in the PlayStation 5 package
+======================================
+
+Nothing in this package comes from Sony's development kit. The console's own modules (lib*.sprx) are used where they
+are, on the console.
+
+eboot.elf holds, linked statically (tools/ps5-deps/fetch.sh names the exact versions):
+
+- the start-up code and run-time linker of ps5-payload-dev's SDK, Copyright (C) John Törnblom and contributors:
+  GPL-3.0-or-later. https://github.com/ps5-payload-dev/sdk
+- the platform layer of PS5_PayloadSDK, Copyright (C) 2026 Mihawk: GPL-3.0-or-later; the allocator in it is dlmalloc
+  by Doug Lea, MIT-0. https://github.com/mihawk-99/PS5_PayloadSDK
+- LLVM libc++, libc++abi, libunwind and compiler-rt: Apache-2.0 WITH LLVM-exception. https://llvm.org/LICENSE.txt
+- openlibm: MIT, BSD-2-Clause and ISC. https://github.com/JuliaMath/openlibm/blob/master/LICENSE.md
+- SDL3 with PlayStation 5 drivers of this project and of PS5_Dusklight: zlib (LICENSE-SDL3.txt)
+- libjpeg-turbo: IJG, BSD-3-Clause and zlib (LICENSE-libjpeg-turbo.md)
+- Opus: BSD-3-Clause (LICENSE-opus.txt)
+
+libvulkan.so.1 is Mesa 26.2.0's RADV driver with the PlayStation 5 patches of ps5-payload-dev's pacbrew-repo:
+MIT, with parts under BSD-3-Clause and the SGI Free Software License B 2.0 (LICENSE-Mesa-MIT.txt).
+https://github.com/ps5-payload-dev/pacbrew-repo/tree/master/mesa

@@ -10,7 +10,7 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 #include <windows.h>
-#elif !defined(__ANDROID__)
+#elif !defined(__ANDROID__) && !defined(__PROSPERO__)
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -56,7 +56,7 @@ std::wstring wide(const std::string& text) {
     return out;
 }
 
-#elif !defined(__ANDROID__)
+#elif !defined(__ANDROID__) && !defined(__PROSPERO__)
 
 pid_t g_game = 0;
 
@@ -99,9 +99,9 @@ Result<void> start_partner_game(const std::string& start) {
 
 bool partner_game_running() { return g_game != nullptr && WaitForSingleObject(g_game, 0) == WAIT_TIMEOUT; }
 
-#elif defined(__ANDROID__)
+#elif defined(__ANDROID__) || defined(__PROSPERO__)
 
-Result<void> start_partner_game(const std::string&) { return Result<void>::fail("a phone runs one game at a time"); }
+Result<void> start_partner_game(const std::string&) { return Result<void>::fail("this device runs one game at a time"); }
 
 bool partner_game_running() { return false; }
 

@@ -449,6 +449,13 @@ extern "C" void RenderPreset_PlatformLimits(sh::config::Settings* cfg) {
     cfg->rtLights = 0;
     if (cfg->textureFilter > kPhoneTextureFilterMax) cfg->textureFilter = kPhoneTextureFilterMax;
     if (cfg->legacyDitherFilter > kPhoneTextureFilterMax + 1) cfg->legacyDitherFilter = kPhoneTextureFilterMax + 1;
+#elif defined(__PROSPERO__)
+    // PlayStation 5: the driver there says it traces rays, but the game's ray tracing has not been seen on a console.
+    cfg->rayTracing = 0;
+    cfg->rtShadows = 0;
+    cfg->rtReflections = 0;
+    cfg->rtGi = 0;
+    cfg->rtLights = 0;
 #else
     (void)cfg;
 #endif
