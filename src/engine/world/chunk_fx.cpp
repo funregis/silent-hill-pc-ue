@@ -18,14 +18,14 @@ std::uint16_t chunk_fx_clock_step(std::uint16_t clock, std::int32_t dt_q12, bool
 }
 
 bool chunk_fx_a_visible(std::int32_t sx, std::int32_t sy, std::int32_t sz, std::int32_t z_bias,
-                        int ot_size) {
+                        int ot_size, std::int32_t half_width) {
     const std::int32_t depth = sz - z_bias;
     if (depth <= 0 || (depth >> 3) >= ot_size) {
         return false;
     }
     const std::int32_t abs_sx = sx < 0 ? -sx : sx;
     const std::int32_t abs_sy = sy < 0 ? -sy : sy;
-    return abs_sx <= 200 && abs_sy <= 160;
+    return abs_sx <= half_width && abs_sy <= 160;
 }
 
 ChunkFxHalfSize chunk_fx_a_half_size(std::int32_t sz, std::int32_t h, std::int32_t size_byte,

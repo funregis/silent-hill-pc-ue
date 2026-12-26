@@ -39,10 +39,18 @@ Everything below is on by default unless it says otherwise. What changes the rul
 
 In a multiplayer game the weapon wheel and the blows never slow the clock down, so the players stay together.
 
+### PlayStation 5 controller
+
+- **The controller's speaker**: the pocket radio's static, Harry's breath, the crying and meowing in the distance, the telephone, his shots, the siren of the nightmare and his heartbeat when he is hurt come out of the DualSense in your hands (`pad_speaker`).
+- **Haptics**: steps, blows, shots, doors and machines are felt as waves of their own, on the side they come from, instead of two motors turning (`pad_haptics`).
+
+It works over USB and Bluetooth, both are in *Options > Controls*, and mods choose the sounds (`gamedata/config/pad_audio.json`). See [docs/PLAYING.md](docs/PLAYING.md#playstation-5-controller).
+
 ### Picture
 
 - **Ray tracing**: a new denoiser that follows moving objects, steadier light from the lamps of the map, relief on surfaces and damp ground.
 - **NVIDIA DLSS and DLAA, AMD FSR**, chosen in the quick setup, which downloads their files from NVIDIA and AMD (Windows, Vulkan). See [docs/PLAYING.md](docs/PLAYING.md#nvidia-dlss-and-amd-fsr).
+- **Sharp text**: messages, memos and menus are written with smooth letters at the screen's resolution, each in the place of the original's, instead of letters of 12 by 16 pixels (`sharp_text`).
 - **Ground relief**: the floors get real depth from their pictures.
 - **Large replacement textures and detailed character models** of mods stay sharp and calm in the distance.
 

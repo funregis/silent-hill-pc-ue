@@ -248,4 +248,79 @@ CellGlyph render_cell_glyph(const OutlineFont& font, char32_t cp, const FaceFit&
     return out;
 }
 
+CellGlyph render_letter(const OutlineFont& font, char32_t cp, const LetterSpace& space, const CellStyle& style) {
+    // How far a letter may be narrowed or widened towards the cell font's before its strokes look wrong.
+    constexpr float kNarrowest = 0.8f;
+    constexpr float kWidest = 1.25f;
+    // The shadow falls this far right and down, in game pixels: a little less than the cell font's whole pixel, as
+    // the strokes are thinner.
+    constexpr float kShadowStep = 0.75f;
+
+    CellGlyph out;
+    const OutlineFont::Box box = font.ink_box(cp);
+    if (!font.has(cp) || box.empty) {
+        return out;
+    }
+    const float unit = static_cast<float>(style.cap_height) / static_cast<float>(std::max(1, font.cap_height()));
+    const float ink = static_cast<float>(box.x1 - box.x0) * unit;
+    const float widest = static_cast<float>(style.max_cells * style.cell_width) - kShadowStep;
+    float stretch = 1.0f;
+    float left = std::max(0.0f, static_cast<float>(box.x0) * unit);
+    if (space.advance > 0) {
+        stretch = std::clamp((space.ink_right - space.ink_left) / ink, kNarrowest, kWidest);
+        out.advance = space.advance;
+    } else {
+        out.advance = std::max(1, static_cast<int>(std::lround(static_cast<float>(font.advance(cp)) * unit)));
+    }
+    stretch = std::min(stretch, widest / ink);
+    const float width_px = ink * stretch;
+    if (space.advance > 0) {
+        left = (space.ink_left + space.ink_right - width_px) * 0.5f;
+    }
+    left = std::clamp(left, 0.0f, widest - width_px);
+    out.cells = left + width_px + kShadowStep > static_cast<float>(style.cell_width) ? 2 : 1;
+
+    const int s = style.scale;
+    const int width = out.cells * style.cell_width * s;
+    const int height = style.cell_height * s;
+    const float raster = static_cast<float>(s);
+    const auto pixels = static_cast<std::size_t>(width) * static_cast<std::size_t>(height);
+    std::vector<std::uint8_t> letter(pixels, 0);
+    font.draw(cp, unit * stretch * raster, unit * raster, (left - static_cast<float>(box.x0) * unit * stretch) * raster,
+              static_cast<float>(style.baseline) * raster, letter.data(), width, height);
+
+    const int shadow_step = static_cast<int>(std::lround(kShadowStep * raster));
+    const int last_row = static_cast<int>(style.row_color.size()) - 1;
+    out.rgba.assign(pixels * 4, 0);
+    for (int y = 0; y < height; ++y) {
+        const float row = (static_cast<float>(y) + 0.5f) / raster - 0.5f - static_cast<float>(style.row_offset);
+        const int r0 = std::clamp(static_cast<int>(std::floor(row)), 0, last_row);
+        const int r1 = std::min(r0 + 1, last_row);
+        const float t = std::clamp(row - static_cast<float>(r0), 0.0f, 1.0f);
+        for (int x = 0; x < width; ++x) {
+            const auto at = static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x);
+            const float a = static_cast<float>(letter[at]) / 255.0f;
+            float under = 0.0f;
+            if (x >= shadow_step && y >= shadow_step) {
+                const auto from = at - static_cast<std::size_t>(shadow_step) * (static_cast<std::size_t>(width) + 1);
+                under = static_cast<float>(letter[from]) / 255.0f * (1.0f - a);
+            }
+            const float alpha = a + under;
+            if (alpha <= 0.0f) {
+                continue;
+            }
+            std::uint8_t* px = &out.rgba[at * 4];
+            for (std::size_t c = 0; c < 3; ++c) {
+                const float top = static_cast<float>(style.row_color[static_cast<std::size_t>(r0)][c]);
+                const float bottom = static_cast<float>(style.row_color[static_cast<std::size_t>(r1)][c]);
+                const float shade = top + (bottom - top) * t;
+                px[c] = static_cast<std::uint8_t>(
+                    std::lround((shade * a + static_cast<float>(style.shadow_color[c]) * under) / alpha));
+            }
+            px[3] = static_cast<std::uint8_t>(std::lround(alpha * 255.0f));
+        }
+    }
+    return out;
+}
+
 }  // namespace sh::i18n

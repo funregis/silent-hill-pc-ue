@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "i18n/game_font.h"
 
+#include "engine/config/pc_config.h"
 #include "engine/log/sh_log.h"
 #include "engine/mods/asset_files_c.h"
 #include "engine/vfs/vfs_c.h"
@@ -11,6 +12,7 @@
 #include "i18n/core/outline_font.h"
 #include "i18n/core/text_prepare.h"
 #include "i18n/core/unicode.h"
+#include "render/gpu/render_state.h"
 #include "render/textures/replacements.h"
 
 #include <algorithm>
@@ -44,7 +46,11 @@ constexpr int kKeyColumns = 4;
 constexpr int kKeyFirstX = 816;
 constexpr int kKeyStepX = 16;
 constexpr int kKeyFirstY = 255;
-constexpr int kMaxPages = 16;  // the cell font's page and fifteen of drawn glyphs
+constexpr int kPageKeys = 16;
+// The last keys are the text font's: the letters of western Europe on one page, the rest of Latin and Cyrillic on the
+// other.
+constexpr int kTextPages = 2;
+constexpr int kMaxPages = kPageKeys - kTextPages;  // the cell font's page and those of drawn glyphs
 
 // The disc's strip, where the disc's own cells are drawn from: 21 cells a texture page from page 16, row 240.
 constexpr int kDiscTpage = 0x10;
@@ -53,6 +59,13 @@ constexpr int kDiscClut = 0x7FD3;
 
 // Raster pixels per game pixel of the drawn glyphs' pages.
 constexpr int kDrawnScale = 4;
+
+// The cells of the text font: as wide as the game font's, with room for the accents of capitals above it and for the
+// cedillas under it, at a size that is still sharp on a 4K screen.
+constexpr int kTextScale = 8;
+constexpr int kTextRowsAbove = 4;
+constexpr int kTextCellHeight = 22;
+constexpr int kTextCellsPerPage = fnt::kColumns * (fnt::kAtlasHeight / kTextCellHeight);
 
 // The full-width forms stand for the ASCII character itself, whatever its byte means to the game's text.
 constexpr char32_t kFullwidthFirst = 0xFF01;
@@ -93,6 +106,30 @@ bool converted_file(const char* relative, fs::path& out) {
     out = buf;
     return true;
 }
+
+// Whether the letters are to be drawn from the text font: at the console's own resolution they would only blur.
+bool sharp_text_wanted() {
+    return sh::config::settings().sharpText != 0 && !sh::render::picture().native_render;
+}
+
+// The character behind a byte of the disc's text above 0x7F, which stands for its Windows-1252 letter.
+char32_t text_character(char32_t cp) {
+    switch (cp) {
+        case 0x85: return 0x2026;
+        case 0x8C: return 0x0152;
+        case 0x91: return 0x2018;
+        case 0x92: return 0x2019;
+        case 0x93: return 0x201C;
+        case 0x94: return 0x201D;
+        case 0x96: return 0x2013;
+        case 0x97: return 0x2014;
+        case 0x9C: return 0x0153;
+        default: return cp;
+    }
+}
+
+// The text page a character's letter goes to.
+int text_page_of(char32_t cp) { return cp >= 0x0100 && cp < 0x2000 && cp != 0x0152 && cp != 0x0153 ? 1 : 0; }
 
 // The active mods' folders of one name, the first loaded mod first.
 std::vector<fs::path> mod_dirs(const char* name) {
@@ -157,6 +194,20 @@ struct GameFont::Impl {
     std::vector<Page> pages;  // pages[0] is the cell font's and holds no pixels here
     std::unordered_map<char32_t, Drawn> drawn;
     std::unordered_set<char32_t> warned;
+    // The text font (`sharp_text`): every letter of a page is drawn when the first of them is asked for, so a page
+    // goes to the graphics card once and not in the middle of play.
+    struct TextPage {
+        Page page;
+        bool filled = false;
+    };
+    bool sharp = false;  // what the setting said when the font was loaded
+    std::unique_ptr<OutlineFont> text_font;
+    CellStyle text_style;
+    std::array<TextPage, kTextPages> text_pages;
+    std::unordered_map<char32_t, Drawn> letters;
+    std::unordered_set<char32_t> mod_letters;  // drawn by a mod's sheet: the mod's stay
+    bool mod_fonts = false;                    // a mod brings fonts for what the game font lacks
+
     int blank_page = -1;  // a transparent cell, for marks and spaces
     int blank_cell = 0;
     int last_advance = 0;  // of the last character that was not a mark
@@ -244,6 +295,7 @@ struct GameFont::Impl {
             SH_WARN("[FONT] the game font has no glyph for U+FFFD: a character no font has draws nothing");
         }
         read_style();
+        load_text_font(mod_font);
         SH_LOG("[FONT] game font: %zu glyphs in %zu cells%s", cells.glyphs.size(), cells.cells.size(),
                mod_font ? " (a mod's whole font)" : "");
         return true;
@@ -267,10 +319,174 @@ struct GameFont::Impl {
                 continue;
             }
             if (is_mod) {
+                note_mod_letters(sheet.value());
                 SH_LOG("[FONT] mod glyphs %s: %zu glyphs, %zu compositions", label.c_str(),
                        sheet.value().glyphs.size(), sheet.value().composes.size());
             }
         }
+    }
+
+    // ---- the text font ----
+
+    void note_mod_letters(const fnt::GlyphSheet& sheet) {
+        for (const fnt::SheetGlyph& g : sheet.glyphs) mod_letters.insert(g.cp);
+        for (const auto& [cp, from] : sheet.aliases) mod_letters.insert(cp);
+        for (const fnt::SheetCompose& c : sheet.composes) mod_letters.insert(c.cp);
+        for (const auto& [cp, from] : sheet.flips) mod_letters.insert(cp);
+    }
+
+    // The last loaded mod that names a text font, else the game's own. A mod's whole cell font is a look of its own
+    // and is drawn as it is, unless a mod names a text font too.
+    void load_text_font(bool mod_cells) {
+        sharp = sharp_text_wanted();
+        if (!sharp) {
+            return;
+        }
+        fs::path file;
+        for (const fs::path& dir : mod_dirs("font")) {
+            if (const fs::path named = fnt::text_font_file(dir); !named.empty()) {
+                file = named;
+            }
+            for (const char* extension : {".ttf", ".otf", ".ttc", ".shbf"}) {
+                mod_fonts = mod_fonts || !files_with_extension(dir, extension).empty();
+            }
+        }
+        if (file.empty() && !mod_cells) {
+            file = fnt::text_font_file(fs::path(ShGameData_Path()) / "font");
+        }
+        if (file.empty()) {
+            return;
+        }
+        text_font = OutlineFont::from_bytes(read_bytes(file));
+        if (text_font == nullptr) {
+            SH_WARN("[FONT] %s could not be read as a font: the letters stay the game font's", file.string().c_str());
+            return;
+        }
+        text_style = style;
+        text_style.scale = kTextScale;
+        text_style.cell_height = kTextCellHeight;
+        text_style.baseline = style.baseline - style.row_offset + kTextRowsAbove;
+        text_style.row_offset = kTextRowsAbove;
+        SH_LOG("[FONT] letters are drawn with %s", file.string().c_str());
+    }
+
+    // The place of a cell font letter: its cursor step and the span of its ink.
+    LetterSpace letter_space(const fnt::Glyph& g) const {
+        LetterSpace space;
+        space.advance = g.advance;
+        if (g.parts.empty()) {
+            return space;
+        }
+        const fnt::Cell& cell = cells.cells[static_cast<std::size_t>(g.parts.back().cell)];
+        int left = fnt::kCellWidth;
+        int right = 0;
+        for (int y = 0; y < fnt::kCellHeight; ++y) {
+            for (int x = 0; x < fnt::kCellWidth; ++x) {
+                if (cell.at(x, y) > 1) {  // ink, not the shadow
+                    left = std::min(left, x);
+                    right = std::max(right, x + 1);
+                }
+            }
+        }
+        if (right > left) {
+            space.ink_left = static_cast<float>(left);
+            space.ink_right = static_cast<float>(right);
+        } else {
+            space.ink_right = static_cast<float>(g.advance);
+        }
+        return space;
+    }
+
+    void draw_letter(char32_t cp, const LetterSpace& space) {
+        const int number = text_page_of(cp);
+        Page& page = text_pages[static_cast<std::size_t>(number)].page;
+        const CellGlyph glyph = render_letter(*text_font, cp, space, text_style);
+        if (glyph.cells == 0) {
+            return;
+        }
+        if (page.used % fnt::kColumns + glyph.cells > fnt::kColumns) {
+            page.used += fnt::kColumns - page.used % fnt::kColumns;
+        }
+        if (page.used + glyph.cells > kTextCellsPerPage) {
+            return;  // no room: the cell font's own letter stands in
+        }
+        const std::size_t side = static_cast<std::size_t>(fnt::kAtlasWidth) * kTextScale;
+        const std::size_t row = static_cast<std::size_t>(glyph.cells * fnt::kCellWidth * kTextScale) * 4;
+        const std::size_t x0 = static_cast<std::size_t>(fnt::cell_u(page.used)) * kTextScale;
+        const std::size_t y0 = static_cast<std::size_t>(text_v(page.used)) * kTextScale;
+        for (std::size_t y = 0; y < static_cast<std::size_t>(kTextCellHeight) * kTextScale; ++y) {
+            std::copy_n(glyph.rgba.data() + y * row, row, page.rgba.data() + ((y0 + y) * side + x0) * 4);
+        }
+        letters.emplace(cp, Drawn{glyph.advance, glyph.cells, number, page.used, false});
+        page.used += glyph.cells;
+        page.dirty = true;
+    }
+
+    static int text_v(int cell) { return (cell / fnt::kColumns) * kTextCellHeight; }
+
+    void fill_text_page(int number) {
+        TextPage& target = text_pages[static_cast<std::size_t>(number)];
+        if (target.filled) {
+            return;
+        }
+        target.filled = true;
+        const auto started = std::chrono::steady_clock::now();
+        const std::size_t side = static_cast<std::size_t>(kTextScale);
+        target.page.rgba.assign(fnt::kAtlasWidth * side * fnt::kAtlasHeight * side * 4, 0);
+        for (const auto& [cp, glyph] : cells.glyphs) {
+            if (text_page_of(cp) == number && mod_letters.count(cp) == 0 && text_font->has(cp)) {
+                draw_letter(cp, letter_space(glyph));
+            }
+        }
+        const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started);
+        SH_LOG("[FONT] letters page %d: %d of %d cells (%lld ms)", number, target.page.used, kTextCellsPerPage,
+               static_cast<long long>(ms.count()));
+    }
+
+    // The text font's letter for a character; null leaves it to the cell font and the fonts after it.
+    const Drawn* letter(char32_t cp) {
+        if (text_font == nullptr) {
+            return nullptr;
+        }
+        if (cp >= kFullwidthFirst && cp <= kFullwidthLast && cells.find(cp) == nullptr) {
+            cp -= kFullwidthOffset;
+        }
+        if (mod_letters.count(cp) == 0) {
+            cp = text_character(cp);
+        }
+        if (const auto it = letters.find(cp); it != letters.end()) {
+            return &it->second;
+        }
+        if (mod_letters.count(cp) != 0 || script_group(cp) != ScriptGroup::General || is_mark(cp) ||
+            !text_font->has(cp)) {
+            return nullptr;
+        }
+        fill_text_page(text_page_of(cp));
+        if (letters.find(cp) == letters.end() && cells.find(cp) == nullptr && !mod_fonts) {
+            draw_letter(cp, LetterSpace{});  // a letter the cell font lacks, in the face of the others
+        }
+        const auto it = letters.find(cp);
+        return it != letters.end() ? &it->second : nullptr;
+    }
+
+    void place_letter(sh::text::GlyphEmit& e, int page, int cell) const {
+        e.located = true;
+        e.cell = cell;
+        e.page = kPageTpage;
+        e.u = fnt::cell_u(cell);
+        e.v = text_v(cell);
+        e.clut = page_key(kMaxPages + page).packed();
+        e.height = kTextCellHeight;
+        e.dy = -kTextRowsAbove;
+    }
+
+    int emit_letter(const Drawn& d, sh::text::GlyphEmit out[2]) const {
+        for (int i = 0; i < d.cells; ++i) {
+            out[i] = sh::text::GlyphEmit{};
+            place_letter(out[i], d.page, d.cell + i);
+            out[i].advance = i + 1 < d.cells ? style.cell_width : d.advance - i * style.cell_width;
+        }
+        return d.cells;
     }
 
     // The look drawn glyphs copy: the shading by row, the shadow, and where the capitals of the cell font stand.
@@ -340,7 +556,8 @@ struct GameFont::Impl {
             add_bitmaps(dir, true);
         }
         const fs::path game = fs::path(ShGameData_Path()) / "font";
-        const std::size_t game_faces = catalog.add_directory(game, FontTier::GameData);
+        // Its subdirectory holds the text font, which is not one of these.
+        const std::size_t game_faces = catalog.add_directory(game, FontTier::GameData, false);
         add_bitmaps(game, false);
         std::size_t system_faces = 0;
         for (const fs::path& dir : system_font_directories()) {
@@ -597,6 +814,10 @@ struct GameFont::Impl {
             }
             cp = drawn_character(static_cast<unsigned char>(code));
         }
+        if (const Drawn* l = letter(cp)) {
+            last_advance = l->advance;
+            return emit_letter(*l, out);
+        }
         if (const fnt::Glyph* g = cell_glyph(cp)) {
             last_advance = g->advance;
             return emit_cells(*g, out);
@@ -639,13 +860,17 @@ struct GameFont::Impl {
 
     // ---- the renderer ----
 
-    static bool register_page(const char* label, int page, const std::uint8_t* rgba, int w, int h, bool point_sampled) {
+    static sh::textures::PictureKey picture_key(int page) {
         const PageKey key = page_key(page);
+        return {kPageX, kPageY, kPageW, kPageH, key.clut_x, key.clut_y, 4};
+    }
+
+    static bool register_page(const char* label, int page, const std::uint8_t* rgba, int w, int h, bool point_sampled) {
         (void)label;
         // Point sampling for gutterless pixel art: neighbours must not bleed in. Pinned: the page's cells in video
         // memory hold other art, whose rewriting is no reason to drop the page.
         sh::textures::ReplacementStore& store = sh::textures::replacements();
-        const sh::textures::PictureKey place{kPageX, kPageY, kPageW, kPageH, key.clut_x, key.clut_y, 4};
+        const sh::textures::PictureKey place = picture_key(page);
         const std::size_t bytes = static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4;
         return store.put(place, {rgba, bytes}, w, h, point_sampled) && store.pin(place, true);
     }
@@ -661,6 +886,19 @@ struct GameFont::Impl {
                 SH_LOG("[FONT] game font page registered (%zu cells)", cells.cells.size());
             } else {
                 SH_WARN("[FONT] the game font page could not be registered - only the disc's letters will show");
+            }
+        }
+        for (int i = 0; i < kTextPages; ++i) {
+            Page& p = text_pages[static_cast<std::size_t>(i)].page;
+            if (!p.dirty) {
+                continue;
+            }
+            p.dirty = false;
+            const int number = kMaxPages + i;
+            if (!register_page("letters", number, p.rgba.data(), fnt::kAtlasWidth * kTextScale,
+                               fnt::kAtlasHeight * kTextScale, false) ||
+                !sh::textures::replacements().set_soft(picture_key(number), true)) {
+                SH_WARN("[FONT] a page of letters could not be registered - some characters will not show");
             }
         }
         for (std::size_t i = 1; i < pages.size(); ++i) {
@@ -752,10 +990,14 @@ bool GameFont::has(char32_t cp) {
     if (!active()) {
         return false;
     }
-    return impl_->cell_glyph(cp) != nullptr || impl_->drawn_glyph(cp).cells > 0;
+    return impl_->cell_glyph(cp) != nullptr || impl_->letter(cp) != nullptr || impl_->drawn_glyph(cp).cells > 0;
 }
 
 sh::text::FontAtlas GameFont::atlas() {
+    // Asked at the start of every string: a change of the setting shows with the next one.
+    if (impl_->loaded && impl_->sharp != sharp_text_wanted()) {
+        reload();
+    }
     sh::text::FontAtlas f;
     f.columns = fnt::kColumns;
     f.cell_width = fnt::kCellWidth;
@@ -792,6 +1034,8 @@ void GameFont::describe(void (*out)(const char*, ...)) {
         s.drawn.size(), s.pages.empty() ? std::size_t{0} : s.pages.size() - 1,
         counted > 0 ? static_cast<double>(steps) / static_cast<double>(counted) : 0.0, s.style.cap_height,
         s.style.baseline);
+    out("font: %zu letters drawn sharp from the text font%s", s.letters.size(),
+        s.text_font != nullptr ? "" : s.sharp ? " (none could be loaded)" : " (sharp_text = 0)");
     if (s.catalog_built) {
         out("font: catalogue of %zu faces, %zu bitmap font(s)", s.catalog.entries().size(), s.bitmaps.size());
     } else {

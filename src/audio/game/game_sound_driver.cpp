@@ -17,17 +17,23 @@
 #include <vector>
 
 #include "audio/bridge/sound_bridge.h"
+#include "audio/pad/dualsense_output.h"
 #include "audio/voice/voice_line_player.h"
+#include "engine/app/pc_paths.h"
 #include "engine/audio/disc_drive.h"
+#include "engine/audio/pad_bus.h"
 #include "engine/audio/sound_api.h"
 #include "engine/audio/world_fade.h"
+#include "engine/chara/runtime/chara_data.h"
 #include "engine/config/pc_config.h"
 #include "engine/game_state/game_state.h"
 #include "engine/game_state/session_audio.h"
+#include "engine/gameflow/flow_data.h"
 #include "engine/gconfig/sound_tables.h"
 #include "engine/memory/work_buffers.h"
 #include "engine/log/sh_log.h"
 #include "engine/loop/vblank_clock.h"
+#include "engine/mods/data_reload.h"
 #include "engine/platform/disc.h"
 #include "engine/timing/vblank.h"
 
@@ -130,6 +136,51 @@ private:
     bool on_ = false;
 };
 
+PadRoutes load_pad_routes() {
+    char mods[1024];
+    PcPaths_ExeFile(mods, sizeof(mods), "mods");
+    std::string source;
+    std::vector<std::string> warnings;
+    const Result<std::string> text =
+        sh::gameflow::read_config_file(ShGameData_Path(), mods, "pad_audio.json", &source, warnings);
+    for (const std::string& w : warnings) {
+        SH_WARN("[SOUND] %s", w.c_str());
+    }
+    const Result<PadAudioRules> rules =
+        text ? PadAudioRules::parse(text.value()) : Result<PadAudioRules>::fail(text.error());
+    if (!rules) {
+        SH_ERR("[SOUND] config/pad_audio.json: %s - no sound plays on the pad", rules.error().c_str());
+        return {};
+    }
+    // Through the sound registry: a mod's own sounds have no number of the base game.
+    return PadRoutes(rules.value(), [](std::string_view name) { return Pc_SoundIdFind(std::string(name).c_str()); });
+}
+
+const PadRoutes& pad_routes() {
+    static PadRoutes routes;
+    static std::uint32_t epoch = sh::mods::kNeverRead;
+    if (sh::mods::data_stale(epoch)) {
+        routes = load_pad_routes();
+    }
+    return routes;
+}
+
+// Starts one sound with its way to the pad.
+class RoutedStart {
+public:
+    explicit RoutedStart(const PadRoute& route) : on_(route.any()) {
+        if (on_) ShSound_SetPadRoute(route.speaker, route.room, route.haptic);
+    }
+    ~RoutedStart() {
+        if (on_) ShSound_SetPadRoute(0, kPadUnity, 0);
+    }
+    RoutedStart(const RoutedStart&) = delete;
+    RoutedStart& operator=(const RoutedStart&) = delete;
+
+private:
+    bool on_ = false;
+};
+
 class GameDriverHost final : public DriverHost {
 public:
     void set_mono(bool mono) override { ShSound_SetMono(mono ? 1 : 0); }
@@ -147,14 +198,17 @@ public:
     // just before it keys it, which names the sound; the tone path is the steps').
     int key_on_program(int slot, int program, int note, int fine, int left, int right) override {
         const KeptKey kept(keyed_sound_, false);
+        const RoutedStart routed(pad_routes().effect(keyed_sound_));
         return ShSound_KeyOnProgram(slot, program, note, fine, left, right);
     }
     int key_on_tone(int slot, int program, int tone, int note, int fine, int left, int right) override {
         const KeptKey kept(keyed_sound_, true);
+        const RoutedStart routed(pad_routes().effect(keyed_sound_));
         return ShSound_KeyOnTone(slot, program, tone, note, fine, left, right);
     }
     int key_on_voice(int voice, int slot, int program, int tone, int note, int fine, int left, int right) override {
         const KeptKey kept(keyed_sound_, false);
+        const RoutedStart routed(pad_routes().effect(keyed_sound_));
         return ShSound_KeyOnVoice(voice, slot, program, tone, note, fine, left, right);
     }
     void key_off_program(int slot, int program, int note) override { ShSound_KeyOffProgram(slot, program, note, 0); }
@@ -175,7 +229,10 @@ public:
     }
     bool open_song(std::int32_t sector) override { return ShSoundBridge_OpenSongAt(sector) != 0; }
 
-    void line_play(std::uint16_t line) override { voice_lines().play_line(line); }
+    void line_play(std::uint16_t line) override {
+        const RoutedStart routed(pad_routes().line(line));
+        voice_lines().play_line(line);
+    }
     void line_stop() override { voice_lines().stop(); }
     void line_player_volume(int, int) override {}  // the mixer's CD input volume is the driver's own call
     void line_seek_play(std::uint16_t line, int volume) override { voice_lines().play_task_ran(line, volume); }
@@ -219,6 +276,7 @@ public:
 
     bool effect_is_file(std::uint16_t id) override { return Pc_SoundIsFile(id) != 0; }
     void effect_file_play(std::uint16_t id, int left, int right, int cents) override {
+        const RoutedStart routed(pad_routes().effect(id));
         Pc_SoundFilePlay(id, left, right, cents);
     }
     void effect_file_volume(std::uint16_t id, int left, int right) override { Pc_SoundFileVolume(id, left, right); }
@@ -257,6 +315,8 @@ void world_fade_reset() {
     fade_state() = WorldFade{};
     ShSound_SetWorldGain(1.0f, 0.0f);
 }
+
+void pad_heartbeat() { DualSenseOutput::instance().beat(pad_routes().heartbeat()); }
 
 const SoundRules& game_sound_rules() {
     static const SoundRules rules = load_rules();

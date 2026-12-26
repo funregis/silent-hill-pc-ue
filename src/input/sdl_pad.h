@@ -28,6 +28,8 @@ public:
 
     // Starts SDL gamepads and adopts the ones already plugged in. False when SDL refuses.
     bool init();
+    // The way out of the game: what plays on a pad stops and the pad is as it was.
+    void release();
     void onDeviceAdded(SDL_JoystickID instance);
     void onDeviceRemoved(SDL_JoystickID instance);
     // A split screen: only the pads of this player (0 or 1) are opened, also while another window has the focus; -1
@@ -87,12 +89,15 @@ private:
     bool mergePads(PadPortBlock& block);
     // Android: port 0's rumble on the phone's own vibrator while the pad in use (`target`) has no motors.
     void phoneRumble(int target);
+    // Port 0's sounds and rumble on the pad in use when it is a DualSense (audio/pad/dualsense_output.h).
+    void dualSense(int target);
 
     std::array<Slot, kPorts> slots_{};
     std::array<PadPortBlock*, kPorts> blocks_{};
     std::array<std::uint8_t*, kPorts> rumbleTable_{};
     std::array<int, kPorts> rumbleLength_{};
     int activeSlot_ = 0;
+    int waveformSlot_ = -1;  // the pad whose actuators play waveforms, which the plain rumble would silence
     int player_ = -1;  // share(): -1 every pad is this game's
     int (*owner_)(int, int) = nullptr;
     bool updatesEnabled_ = false;

@@ -1032,6 +1032,11 @@ Result<void> VulkanDevice::createInstance() {
     if (!loadVulkanLibrary())
         return Result<void>::fail("vulkan: no MoltenVK or Vulkan loader (brew install molten-vk, or the Vulkan SDK)");
     volkInitializeCustom(reinterpret_cast<PFN_vkGetInstanceProcAddr>(SDL_Vulkan_GetVkGetInstanceProcAddr()));
+#elif defined(__PROSPERO__)
+    // PlayStation 5: volk's own dlopen would load a second copy of the driver, which holds the video output.
+    if (!SDL_Vulkan_LoadLibrary(nullptr))
+        return Result<void>::fail(std::string("vulkan: SDL_Vulkan_LoadLibrary: ") + SDL_GetError());
+    volkInitializeCustom(reinterpret_cast<PFN_vkGetInstanceProcAddr>(SDL_Vulkan_GetVkGetInstanceProcAddr()));
 #else
     if (VkResult r = volkInitialize(); r != VK_SUCCESS) return Result<void>::fail(vkError("no Vulkan loader", r));
 #endif

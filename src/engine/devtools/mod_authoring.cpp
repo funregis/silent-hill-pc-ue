@@ -450,8 +450,8 @@ std::string new_manifest(std::string_view id, std::string_view name, std::string
     root.set("name", str(name.empty() ? id : name));
     root.set("version", str("0.1.0"));
     root.set("description", str("Made with the editor's Mod panel."));
-    std::string major(engine_version.substr(0, engine_version.find('.')));
-    root.set("engine", str(">=" + std::string(engine_version) + " <" + std::to_string(std::stoi(major) + 1) + ".0.0"));
+    const std::string first(engine_version.substr(0, engine_version.find('.')));
+    root.set("engine", str(">=" + std::string(engine_version) + " <" + std::to_string(std::stoi(first) + 1) + ".0.0"));
     root.set("api", str("^1.0"));
     root.set("gameplay", json::Value::from_bool(true));
     root.set("scripts", json::Value::from_bool(true));

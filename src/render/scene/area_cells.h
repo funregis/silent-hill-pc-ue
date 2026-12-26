@@ -59,6 +59,15 @@ struct CellRange {
     int layer = 0;
 };
 
+// What the placing of a mesh in the frame asks of it.
+struct MeshExtent {
+    std::array<float, 3> low{};  // the box around its vertices, model space
+    std::array<float, 3> high{};
+    bool solid = false;    // has a material that is not semi-transparent
+    bool blended = false;  // has a semi-transparent one
+    bool known = false;
+};
+
 struct CellMesh {
     std::string stem;
     int cell_x = 0;          // the cell the file was authored for
@@ -74,7 +83,14 @@ struct CellMesh {
     std::vector<CellRange> seams;
     // Read from a mod's file: drawn as the mod made it, never through model upscaling (an HD mesh has its own shape).
     bool from_mod = false;
+    MeshExtent extent;  // of a library model as it was read (read_glb_models), else not known
 };
+
+MeshExtent mesh_extent(const CellMesh& mesh);
+// The view depth of the farthest corner of the box: `row` is the depth row of the camera's rotation and `depth` its
+// translation, `rot` (row-major) and `trans` place the model in the world.
+double farthest_depth(const MeshExtent& extent, const double row[3], double depth, const double rot[9],
+                      const double trans[3]);
 
 // An 8-bit RGBA texture for the scene: alpha 0 = transparent texel, 128 = STP set, 255 = solid.
 struct SceneTexture {

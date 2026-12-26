@@ -92,6 +92,7 @@ void Synth::reset() {
     voices_ = {};
     main_left_ = main_right_ = 0;
     key_on_tag_ = 0;
+    key_on_route_ = {};
     rev_ = {};
     rev_out_left_ = rev_out_right_ = 0;
     rev_enabled_ = false;
@@ -189,6 +190,7 @@ void Synth::key_on(std::uint32_t voice_mask) {
         v.phase = v.ended ? Phase::Off : Phase::Attack;
         v.keyed = true;
         v.tag = key_on_tag_;
+        v.route = key_on_route_;
         update_envelope(v);
     }
 }
@@ -431,7 +433,7 @@ void Synth::render(std::int16_t* out, std::size_t frames, std::uint32_t mix_tags
     }
 }
 
-void Synth::render_buses(std::int16_t* main, std::int16_t* side, std::size_t frames) {
+void Synth::render_buses(std::int16_t* main, std::int16_t* side, std::size_t frames, PadMix* pad, bool pad_speaker) {
     for (std::size_t f = 0; f < frames; ++f) {
         std::int32_t left = 0, right = 0, rev_left = 0, rev_right = 0, side_left = 0, side_right = 0;
         for (Voice& v : voices_) {
@@ -439,8 +441,15 @@ void Synth::render_buses(std::int16_t* main, std::int16_t* side, std::size_t fra
                 continue;
             }
             const std::int32_t s = sample_voice(v);
-            const std::int32_t l = apply_volume(s, v.volume_left);
-            const std::int32_t r = apply_volume(s, v.volume_right);
+            std::int32_t l = apply_volume(s, v.volume_left);
+            std::int32_t r = apply_volume(s, v.volume_right);
+            if (pad != nullptr && v.route.any()) {
+                pad[f].add(v.route, l, r);
+                if (pad_speaker) {
+                    l = l * v.route.room / kPadUnity;
+                    r = r * v.route.room / kPadUnity;
+                }
+            }
             if (v.tag != 0) {
                 side_left += l;
                 side_right += r;

@@ -2100,6 +2100,11 @@ Result<void> SceneRenderer::draw(RenderPass& pass, const Frame& frame, const Vie
         return r.layer > 0 ? kOverlay : !casters && vo.active && vo.two_sided ? kNoCull : kCullBack;
     };
 
+    int only_semi = -1;  // an entry that is one half of an object: 0 its solid texels, 1 its blended ones
+    if (item >= kObjectSolidItem) {
+        only_semi = item >= kObjectBlendItem ? 1 : 0;
+        item += kObjectItem - (only_semi == 1 ? kObjectBlendItem : kObjectSolidItem);
+    }
     if (item >= kObjectItem) {
         // One library model where the game placed it, at the point of the frame the game sorted it to: the cells'
         // light, fog and flashlight, without the map's depth bias (a prop stands on the map and wins against it).
@@ -2143,6 +2148,7 @@ Result<void> SceneRenderer::draw(RenderPass& pass, const Frame& frame, const Vie
                                   w[2] * (w[3] * w[7] - w[4] * w[6]) <
                               0.0;
         for (int semi = 0; semi < 2; ++semi) {
+            if (only_semi >= 0 && semi != only_semi) continue;
             for (const CellRange& r : g.mesh->ranges) {
                 const CellMaterial& m = g.mesh->materials[static_cast<std::size_t>(r.material)];
                 if (skip_range(semi, m)) continue;

@@ -27,8 +27,10 @@
 #include "engine/log/sh_log.h"
 #include "engine/timing/vblank.h"
 #include "engine/version/engine_version.h"
+#include "input/pad.h"
 #include "render/gpu/device_host.h"
 #include "render/gpu/frame_driver.h"
+#include "render/gpu/page_resolve.h"
 #include "render/gpu/render_state.h"
 #include "render/gpu/renderer.h"
 #include "render/textures/replacements.h"
@@ -395,6 +397,11 @@ void start(const char* title, int width, int height, WindowMode mode)
         if (hires_h != nullptr) *hires_h = found->height;
         return found->texture;
     };
+    sh::gpu::page_hooks().override_is_soft = [](int tpage, int clut) {
+        const std::optional<sh::textures::Replacement> found = sh::textures::replacements().find(
+            static_cast<std::uint16_t>(tpage), static_cast<std::uint16_t>(clut));
+        return found && found->soft;
+    };
     if (!sh::gpu::start(params))
     {
         SH_LOG_ERROR(GAME, "the window and the renderer did not start");
@@ -457,6 +464,7 @@ void shutdown()
     g_window = nullptr;
     stage("renderer and window destroyed");
 
+    sh::input::release_pads();
     SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
     SDL_Quit();
     stage("SDL_Quit done");

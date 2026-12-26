@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Touch Controls page (Options > Controls, shown on a touch screen): the layout editor, whether the controls
 // show, the stick or the d-pad, the action button, aim, the stick's run, opacity and size (config.cfg touch_*).
-// Also the strength of the phone's vibrator (phone_vibration, a Controls row on a phone), the touch look's speed
+// Also the DualSense's speaker and haptics (pad_speaker, pad_haptics) and the strength of the phone's vibrator
+// (phone_vibration, a Controls row on a phone), the touch look's speed
 // (touch_look_sensitivity, the same) and the Interface page's
 // performance overlay (fps_display and fps_profiler as one row), which a phone has no key for.
 
@@ -129,6 +130,8 @@ void register_touch_rows(sh::menu::Registry& reg) {
     flag_row(reg, "touch_stick_run", &sh::config::settings().touchStickRun);
     percent_row(reg, "touch_opacity", &sh::config::settings().touchOpacity, 0.2f, 1.0f);
     percent_row(reg, "touch_scale", &sh::config::settings().touchScale, 0.6f, 1.6f);
+    percent_row(reg, "pad_speaker", &sh::config::settings().padSpeaker, 0.0f, 1.0f);
+    percent_row(reg, "pad_haptics", &sh::config::settings().padHaptics, 0.0f, 1.0f);
     percent_row(reg, "phone_vibration", &sh::config::settings().phoneVibration, 0.0f, 1.0f);
     // Degrees for a drag across the screen's width.
     whole_row(reg, "touch_look_sensitivity", &sh::config::settings().touchLookSensitivity, 30.0f, 360.0f, 10.0f);

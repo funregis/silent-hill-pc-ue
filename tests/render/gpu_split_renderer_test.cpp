@@ -210,6 +210,9 @@ SH_TEST(gpu_split_uniforms) {
     SH_CHECK(d.rgba);
     SH_CHECK(d.fs.prog[0] == 1.f);
     SH_CHECK(d.fs.modes[3] == 1.f);
+    SH_CHECK(d.fs.rgbaFb[2] == 1.f);
+    ovr.override_info.soft = true;
+    SH_CHECK(gpu::plan_split(ovr, v, in, ctx).fs.rgbaFb[2] == 3.f);
     SH_CHECK(std::fabs(d.fs.rgbaTex[0] - 1.f / 64.f) < 1e-7f);
     SH_CHECK(std::fabs(d.fs.rgbaTex[1] - 1.f / 32.f) < 1e-7f);
     SH_CHECK(d.fs.rgbaTex[2] == 8.f);

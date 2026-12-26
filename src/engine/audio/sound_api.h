@@ -39,6 +39,7 @@ void ShSound_SetMainExempt(int on);
 // seconds; voices keyed while the exempt switch is on keep their level.
 void ShSound_SetWorldGain(float level, float seconds);
 float ShSound_WorldGain(void);
+void ShSound_SetPadRoute(int speaker, int room, int haptic);
 void ShSound_SetWorldExempt(int on);
 
 /* Own files of the sound registry: a WAV on disk played for sound id `tag` (volumes as the key-on calls, pitch in

@@ -298,3 +298,18 @@ SH_TEST(replacement_store_sheets) {
     store.cells_written(0, 0, 1024, 512);
     SH_CHECK(store.find(page(0, 0, 0), Store::sheet_palette(255)).has_value());
 }
+
+SH_TEST(replacement_store_soft_pictures) {
+    FakeSink sink;
+    tx::ReplacementStore store(sink);
+    const tx::PictureKey key{768, 0, 64, 256, 816, 252, 4};
+    const std::uint16_t palette = static_cast<std::uint16_t>((252 << 6) | (816 / 16));
+    SH_CHECK(!store.set_soft(key, true));
+    SH_CHECK(store.put(key, pixels(4, 4, 1), 4, 4, false));
+    SH_CHECK(!store.find(page(12, 0, 0), palette)->soft);
+    SH_CHECK(store.set_soft(key, true));
+    SH_CHECK(store.find(page(12, 0, 0), palette)->soft);
+    // New pixels under the same key leave it soft.
+    SH_CHECK(store.put(key, pixels(4, 4, 2), 4, 4, false));
+    SH_CHECK(store.find(page(12, 0, 0), palette)->soft);
+}

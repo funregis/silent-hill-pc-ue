@@ -141,6 +141,8 @@ void on_pad_added(std::uint32_t instance);
 void on_pad_removed(std::uint32_t instance);
 // Once per frame: rewrites the game's pad blocks from keyboard, mouse and pads.
 void update_pads();
+// The way out of the game, before SDL goes: what plays on a pad stops.
+void release_pads();
 // A split screen: this game reads only the pads of `player` (0 or 1), also without the focus; -1 every pad again.
 void share_pads(int player, int (*owner)(int index, int count) = nullptr);
 // The per-frame input step of the host: events, then the pads.

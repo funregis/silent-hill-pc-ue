@@ -27,7 +27,8 @@ bool same_split(const Split& s, const Key& k, const PrimState& st) {
     return s.kind == Split::Kind::Prims && s.blend == k.blend && s.format == k.format && s.texture == k.texture &&
            s.depth == k.depth && s.override_info.offset_x == st.override_info.offset_x &&
            s.override_info.offset_y == st.override_info.offset_y &&
-           s.override_info.feedback_screen == st.override_info.feedback_screen && s.mask_mode == st.mask_mode &&
+           s.override_info.feedback_screen == st.override_info.feedback_screen &&
+           s.override_info.soft == st.override_info.soft && s.mask_mode == st.mask_mode &&
            s.env.clip == st.env.clip && s.env.draw_on_display == st.env.draw_on_display && s.glyph == k.glyph &&
            s.mixed == k.mixed && s.label == st.label;
 }
@@ -87,6 +88,8 @@ void SplitBuilder::begin_prims(bool semi, bool textured, DepthMode depth) {
     if (override) {
         k.format = TexFormat::Rgba32;
         k.texture = st.override_texture;  // with its normal map: same colour, different normals must not batch
+        // Average is source over destination by the fragment's alpha, which here is the picture's coverage.
+        if (st.override_info.soft && k.blend == Blend::None) k.blend = Blend::Average;
     }
     // One program draws every video-memory format and untextured prims, so only an override (its own texture)
     // still splits on texture; the reserved page format 3 keeps its own path.

@@ -37,6 +37,9 @@ foreach(sh_lib IN ITEMS sh_common sh_disc sh_miniz sh_iso9660 sh_archive sh_vfs 
     endif()
 endforeach()
 
+# tests/audio/pad_audio_test.cpp decodes what the engine encodes for a controller.
+target_link_libraries(sh_tests PRIVATE ${SH_OPUS_TARGET})
+
 # The game's numbering of named things (src/engine/ids/game_numbers.h): the
 # libraries number what they load through it, as in the game (tests/flags/flags_test.cpp calls it, so its
 # installer is linked and runs before main()).

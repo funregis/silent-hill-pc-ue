@@ -69,6 +69,24 @@ void square(std::int32_t x, std::int32_t y, std::int32_t half, std::uint32_t xy[
     xy[3] = xy_word(x + half, y + half);
 }
 
+// Whether a quad lying on the ground can be seen: its bounds reach into the screen box and none of it is behind the eye.
+// The original asked one corner alone, so a stain went out as soon as that corner left the picture. Only drawing may go
+// by this (screen_box_half_width).
+bool ground_quad_shown(const ScreenPoint p[4]) {
+    std::int32_t left = p[0].x, right = p[0].x, top = p[0].y, bottom = p[0].y;
+    for (int i = 0; i < 4; i++) {
+        if (p[i].depth <= 0) return false;
+        left = std::min<std::int32_t>(left, p[i].x);
+        right = std::max<std::int32_t>(right, p[i].x);
+        top = std::min<std::int32_t>(top, p[i].y);
+        bottom = std::max<std::int32_t>(bottom, p[i].y);
+    }
+    // A frame between two updates turns the view a little further than the update saw: what is about to come in counts.
+    constexpr std::int32_t kAhead = 64;
+    const std::int32_t half = screen_box_half_width() + kAhead;
+    return left <= half && right >= -half && top <= 160 + kAhead && bottom >= -160 - kAhead;
+}
+
 // How far in front of its depth a flash at a weapon's own muzzle is ordered: after the gun and the hand around it.
 constexpr std::int32_t kMuzzleBucketLead = 80;
 
@@ -412,7 +430,7 @@ bool CombatEffects::draw_spray(CombatEffectHost& host, int slot) {
     const SlotView& view = host.view();
     const ScreenPoint p = host.project(relative(view, s.x, s.y, s.z));
     const std::int32_t bias = byte_of(s.a, 3);
-    if (!world::chunk_fx_a_visible(p.x, p.y, p.depth, bias, kTableSize)) return false;
+    if (!world::chunk_fx_a_visible(p.x, p.y, p.depth, bias, kTableSize, screen_box_half_width())) return false;
 
     const std::uint8_t cell = byte_of(s.a, 0);
     const world::ChunkFxHalfSize half =
@@ -607,7 +625,9 @@ bool CombatEffects::draw_drop(CombatEffectHost& host, int slot) {
     host.project_quad(corners, p);
     const std::int32_t depth = (p[0].depth + p[1].depth + p[2].depth + p[3].depth) >> 2;
     if (depth - 8 <= 0 || ((depth - 8) >> 3) >= kTableSize) return false;
-    if (abs32(p[3].x) > 200 || abs32(p[3].y) > 160) return false;
+    // The original's box, one corner's: what the slot keeps still goes by it.
+    const bool authored = abs32(p[3].x) <= 200 && abs32(p[3].y) <= 160;
+    if (!ground_quad_shown(p)) return false;
 
     const std::uint32_t column = (byte_of(s.a, 0) & 8) ? 0 : 32;
     const std::uint32_t row = s.flags == 3 ? 224 : static_cast<std::uint32_t>(std::min(clock / 408, 7) << 5);
@@ -621,8 +641,10 @@ bool CombatEffects::draw_drop(CombatEffectHost& host, int slot) {
             // A growing puddle thins out as it spreads.
             const std::uint32_t t = 0x80u - (((s.b - 0xCC0u) << 7) / 204800u);
             const std::uint32_t a = t < 0x20u ? 0x20u : t;
-            set_byte(s.a, 3, a);
-            host.store(slot, s);
+            if (authored) {
+                set_byte(s.a, 3, a);
+                host.store(slot, s);
+            }
             level = static_cast<std::int32_t>(a & 0xFF);
         } else {
             level = byte_of(s.a, 3);
@@ -653,7 +675,7 @@ bool CombatEffects::draw_drop(CombatEffectHost& host, int slot) {
         q = textured_quad(gray_word(level, code), xy, uv);
     }
     fog_fade(color_of(q), host.fog_keep(depth));
-    host.emit_quad(q, clamp_bucket(depth), true);
+    host.emit_ground_quad(q, corners, clamp_bucket(depth));
     return true;
 }
 
@@ -690,9 +712,11 @@ bool CombatEffects::draw_pool(CombatEffectHost& host, int slot) {
     EffectSlot s = host.load(slot);
     const std::int32_t dt = host.delta_time();
 
-    std::int32_t bias = 256;
+    std::int32_t bias = 256;    // orders the pool under what is drawn at its place
+    std::int32_t set_back = 0;  // and keeps a body's pool off the hands and legs that lie in it
     if (s.kind == combat_kind::kBodyPool) {
         bias = 12;
+        set_back = 12;
         // The body went away with its character.
         if (!host.npc_present(byte_of(s.a, 0))) {
             s.kind = 0;
@@ -759,13 +783,15 @@ bool CombatEffects::draw_pool(CombatEffectHost& host, int slot) {
 
     // A 5x5 grid of points, 4x4 cells of the pool texture.
     const SlotView& view = host.view();
+    Vec3s at[25];
     ScreenPoint grid[25];
     for (int i = 0; i < 5; i++) {
         for (int j = 0; j < 5; j++) {
-            const Vec3s at{static_cast<std::int16_t>((s.x >> 4) - view.origin.x - size + (size >> 1) * j),
-                           static_cast<std::int16_t>((s.y >> 4) - view.origin.y),
-                           static_cast<std::int16_t>((s.z >> 4) - view.origin.z - size + (size >> 1) * i)};
-            grid[i * 5 + j] = host.project(at);
+            const int k = i * 5 + j;
+            at[k] = Vec3s{static_cast<std::int16_t>((s.x >> 4) - view.origin.x - size + (size >> 1) * j),
+                          static_cast<std::int16_t>((s.y >> 4) - view.origin.y),
+                          static_cast<std::int16_t>((s.z >> 4) - view.origin.z - size + (size >> 1) * i)};
+            grid[k] = host.project(at[k]);
         }
     }
 
@@ -779,20 +805,21 @@ bool CombatEffects::draw_pool(CombatEffectHost& host, int slot) {
     for (int i = 0; i < 4; i++) {
         for (int j = 0; j < 4; j++) {
             const int k = i * 5 + j;
-            // Only drawing follows: the box may follow the frame (effect_view.h).
-            if (abs32(grid[k].x) > screen_box_half_width() || abs32(grid[k].y) > 160) continue;
-            const std::int32_t depth = (grid[k].depth + grid[k + 1].depth + grid[k + 5].depth + grid[k + 6].depth) >> 2;
-            if (depth <= 0 || (depth >> 3) >= kTableSize) continue;
+            const ScreenPoint cell[4] = {grid[k], grid[k + 1], grid[k + 5], grid[k + 6]};
+            if (!ground_quad_shown(cell)) continue;
+            const std::int32_t depth = (cell[0].depth + cell[1].depth + cell[2].depth + cell[3].depth) >> 2;
+            if ((depth >> 3) >= kTableSize) continue;
 
             const std::uint32_t xy[4] = {xy_word(grid[k].x, grid[k].y), xy_word(grid[k + 1].x, grid[k + 1].y),
                                          xy_word(grid[k + 5].x, grid[k + 5].y), xy_word(grid[k + 6].x, grid[k + 6].y)};
             const std::uint32_t texel = static_cast<std::uint32_t>(j * 8) + (static_cast<std::uint32_t>(i) << 11) + base;
             const std::uint32_t uv[4] = {(static_cast<std::uint32_t>(palette_word(byte_of(s.a, 1))) << 16) + texel,
                                          texel + 0x4B0007, texel + 0x700, texel + 0x707};
+            const Vec3s corners[4] = {at[k], at[k + 1], at[k + 5], at[k + 6]};
             const std::int32_t bucket = std::clamp((depth + bias) >> 3, 0, kTableSize - 1);
 
             pool_cell_layers(host, level, depth, xy, uv,
-                             [&](const draw3d::Polygon& q) { host.emit_quad(q, bucket, false); });
+                             [&](const draw3d::Polygon& q) { host.emit_ground_quad(q, corners, bucket, set_back); });
         }
     }
     return true;
@@ -821,15 +848,9 @@ bool CombatEffects::draw_laid_pool(CombatEffectHost& host, const LaidPool& pool)
     for (int i = 0; i < 4; i++) {
         for (int j = 0; j < 4; j++) {
             const int corner[4] = {i * 5 + j, i * 5 + j + 1, i * 5 + j + 5, i * 5 + j + 6};
-            bool on_screen = false;
-            bool ahead = true;
-            for (const int k : corner) {
-                on_screen = on_screen || (abs32(grid[k].x) <= screen_box_half_width() && abs32(grid[k].y) <= 160);
-                ahead = ahead && grid[k].depth > 0;
-            }
-            const std::int32_t depth =
-                (grid[corner[0]].depth + grid[corner[1]].depth + grid[corner[2]].depth + grid[corner[3]].depth) >> 2;
-            if (!on_screen || !ahead || (depth >> 3) >= kTableSize) continue;
+            const ScreenPoint cell[4] = {grid[corner[0]], grid[corner[1]], grid[corner[2]], grid[corner[3]]};
+            const std::int32_t depth = (cell[0].depth + cell[1].depth + cell[2].depth + cell[3].depth) >> 2;
+            if (!ground_quad_shown(cell) || (depth >> 3) >= kTableSize) continue;
 
             const std::uint32_t xy[4] = {
                 xy_word(grid[corner[0]].x, grid[corner[0]].y), xy_word(grid[corner[1]].x, grid[corner[1]].y),

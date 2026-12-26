@@ -583,3 +583,28 @@ SH_TEST(scene_area_cells_real_import) {
 }
 
 }  // namespace
+
+// A room modelled from its corner: seen from inside, looking away from the corner, the origin is behind the eye and
+// the far wall is what counts.
+SH_TEST(scene_mesh_extent_and_farthest_depth) {
+    sc::CellMesh room;
+    room.vertices.resize(2);
+    room.vertices[1].x = 1000.f;
+    room.vertices[1].y = -600.f;
+    room.vertices[1].z = 800.f;
+    room.materials.resize(2);
+    room.materials[1].semi_transparent = true;
+    room.ranges = {{0, 0, 3, 0}};
+    sc::MeshExtent e = sc::mesh_extent(room);
+    SH_CHECK(e.known && e.solid && !e.blended);
+    SH_CHECK(near(e.low[1], -600.f) && near(e.high[0], 1000.f) && near(e.high[2], 800.f));
+    room.ranges.push_back({1, 3, 3, 0});
+    e = sc::mesh_extent(room);
+    SH_CHECK(e.solid && e.blended);
+    const double identity[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    const double turned[9] = {-1, 0, 0, 0, 1, 0, 0, 0, -1};
+    const double at[3] = {100, 0, 0};
+    const double along_x[3] = {1, 0, 0};
+    SH_CHECK(near(static_cast<float>(sc::farthest_depth(e, along_x, -500.0, identity, at)), 600.f));
+    SH_CHECK(near(static_cast<float>(sc::farthest_depth(e, along_x, -500.0, turned, at)), -400.f));
+}

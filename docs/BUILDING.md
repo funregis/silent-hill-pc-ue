@@ -1,6 +1,6 @@
 # Building
 
-How to build Silent Hill PC from source on Linux and macOS, and for Windows and Android. Nothing is installed into the system by the build or by any script of the project: sources of dependencies that are not vendored in `third_party/` are fetched at pinned tags and commits into `third_party/deps/` (ignored by git), and built there.
+How to build Silent Hill PC from source on Linux and macOS, and for Windows, Android and PlayStation 5 homebrew. Nothing is installed into the system by the build or by any script of the project: sources of dependencies that are not vendored in `third_party/` are fetched at pinned tags and commits into `third_party/deps/` (ignored by git), and built there.
 
 The commands below are the ones the CI runs ([.github/workflows/](../.github/workflows/)). How to run the checks after a build: [DEVELOPMENT.md](DEVELOPMENT.md), section 4.
 
@@ -251,3 +251,50 @@ adb shell touch /sdcard/Android/data/io.github.keklick1337.silenthillpc/files/pe
 ```
 
 With the profiler overlay on (Options > Interface > Performance Overlay > Profiler, or `fps_profiler = 1`) the overlay shows the same counts (`Passes`, `Binds`) and the capture's countdown. `SH_VK_NO_MERGE=1` in the environment of a desktop run turns off the backend's pass merging and hoisted uploads ([RENDER.md](RENDER.md) 2.2a), to compare the counts and the picture.
+
+## 6. PlayStation 5 (homebrew)
+
+For a console that runs homebrew, with the free tools of [ps5-payload-dev](https://github.com/ps5-payload-dev); nothing here uses or needs Sony's development kit. The installed title of section 6.4 has been started on a console with firmware 13.60; the program for a launcher (6.2, 6.3) compiles and links but **has not been run on one yet**.
+
+### 6.1 Requirements
+
+- Linux with CMake, Ninja, `git`, `curl`, `zip`, Python 3, clang, lld and llvm 15 or newer (the SDK's compiler wrappers run the host's), glslang or glslc.
+- About 1.5 GB for the SDK, which `tools/ps5-deps/fetch.sh` downloads (pinned by SHA-256) into `third_party/deps/ps5-sdk/`.
+
+### 6.2 Build
+
+```sh
+bash tools/ps5/build.sh dev            # .tmp/ps5-dist/SilentHillPC-dev-ps5.zip
+```
+
+The zip holds one folder, `SilentHillPC-ue/`: `eboot.elf` (the game), `libvulkan.so.1` (Mesa's RADV for the console), `homebrew.js` and `sce_sys/icon0.png` for the launcher, the repository's base data, `config.default.cfg` with the console's picture, the licenses. `tools/ps5/check_imports.py` refuses a program that imports a function the console's modules do not export.
+
+### 6.3 On the console
+
+1. Import the disc with the game on a computer: the console's build has no file picker. Copy that `gamedata/` (and `mods/`, `.savegames/` when wanted) over the folder's own.
+2. Copy `SilentHillPC-ue/` to `/data/homebrew/` or to `homebrew/` on a USB drive.
+3. With [ps5-payload-websrv](https://github.com/ps5-payload-dev/websrv) running, open `http://<console>:8080` (or its launcher on the console) and choose Silent Hill.
+4. The log is `logs/silenthill-<time>.log` in the game's folder. A start that ends before the log exists says why in the kernel log ([klogsrv](https://github.com/ps5-payload-dev/klogsrv)).
+
+What differs from the desktop build:
+
+- Vulkan only, through SDL's video driver of `tools/ps5-deps/sdl/`: one 3840x2160 screen at 60 Hz, in step. `width` and `height` are the scene's size, scaled to the screen. Ray tracing is off.
+- Memory and thread stacks come from direct memory, the pool the GPU uses too (`cmake/ps5.cmake`).
+- Sound goes through SDL3 (AudioOut), the pad through ScePad as a DualSense; the CREATE button belongs to the console, so the touch pad's click takes its place.
+- No multiplayer, no mp4 movies of mods, no update check, no second window for split screen by process, and the quick setup is skipped. A restart that a setting asks for has to be done by hand.
+
+### 6.4 As an installed title (fpkg)
+
+An icon on the home screen needs a title: a fake-signed `eboot.bin` in a package, for a console whose jailbreak installs packages of its firmware. `tools/ps5/title/link.sh` links the objects of section 6.2 again as one, with a Mesa RADV inside the program, since a title loads no library of its own.
+
+1. Clone [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan) at `7f492b4c6f67` and, beside it, [PS5_Mesa](https://github.com/mihawk-99/PS5_Mesa) with commit `1ba9874f4786`. Beyond section 6.1 they need meson 1.4 or newer, rsync, flex, bison, mako, and LLVM 18's development packages with libclc, the SPIR-V translator and compiler-rt.
+2. In PS5_Vulkan: `./tools/setup-native-dependencies.sh`, `./tools/build-radv.sh release`, `./tools/rebuild-libc.sh`, then copy `build/runtime-shim/ps5-native-tool` to `build/host/`.
+3. `bash tools/ps5/title/link.sh <PS5_Vulkan> .tmp/ps5-dist/SilentHillPC-dev-ps5/SilentHillPC-ue <out>` makes `<out>/PPSA91999/`.
+4. Copy the imported `gamedata/` into that folder, without replacing files, and pack it on your own machine with `ultrapkg-tool` of [ps5-ultrapack](https://github.com/knutwurst/ps5-ultrapack) (`16e1ffb41345`, .NET SDK 9 or newer). A package with imported data holds the game's files: it is for the console of whoever owns the disc and is not to be passed on.
+
+```sh
+ultrapkg-tool build <out>/PPSA91999 <pkg dir> --content-id UP9000-PPSA91999_00-SILENTHILLPC0000 \
+    --title-id PPSA91999 --title "Silent Hill PC UE" --no-ampr-index
+```
+
+A package is read-only. `tools/ps5/title/title_files.c` gives the game one folder made of two: what it writes (settings, saves, logs, caches) goes to `/download0/silenthill`, 1 GB kept for the title and **removed with it**, and what is not there is read from the package. The journal also goes to the kernel log, as `/download0` is not reached from outside.

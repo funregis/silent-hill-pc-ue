@@ -265,6 +265,12 @@ void draw_frame_entry(SplitBuilder& out, const sh::frame::Entry& e, const FrameD
         case sh::frame::Kind::Draw3D:
             if (const sh::draw3d::Command* c = sh::draw3d::frame_commands().find(e.id & sh::draw3d::kIdMask)) {
                 Draw3DTarget target(out, ctx);
+                const auto* polygon = std::get_if<sh::draw3d::Polygon>(c);
+                if (ctx.view_change != nullptr && polygon != nullptr && polygon->on_ground) {
+                    sh::draw3d::Polygon moved = *polygon;
+                    if (sh::draw3d::seen_from(moved, *ctx.view_change)) sh::draw3d::emit_stream(moved, target);
+                    break;
+                }
                 sh::draw3d::emit_stream(*c, target);
             }
             break;

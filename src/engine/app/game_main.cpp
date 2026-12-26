@@ -162,6 +162,19 @@ void phone_screen_before_config() {
 // an unsynced present only heats it up. Its window is the whole screen whatever config.cfg says (device_host.cpp).
 // Its frame caps are 30, 60 and 120 (Options offers those the display can show).
 void phone_settings_after_config() {
+#ifdef __PROSPERO__
+    // PlayStation 5: one 60 Hz screen that the driver presents in step with, Vulkan only. The picture's size stays the
+    // configured resolution, scaled to the 3840x2160 output (host_window.cpp).
+    sh::config::settings().vsync = 1;
+    sh::config::settings().presentMode = 1;
+    sh::config::settings().refreshRate = 0;
+    sh::config::settings().fullscreen = 2;
+    if (sh::config::settings().fpsCap != 30) sh::config::settings().fpsCap = 60;
+    sh::config::settings().checkUpdates = 0;
+    const std::optional<sh::gpu::BackendKind> named = sh::gpu::backend_from_name(sh::config::settings().renderer);
+    if (!named || *named == sh::gpu::BackendKind::Gl) set_text(sh::config::settings().renderer, "vulkan");
+    RenderPreset_PlatformLimits(&sh::config::settings());
+#endif
 #ifdef __ANDROID__
     sh::config::settings().vsync = 1;
     sh::config::settings().presentMode = 1;
@@ -263,9 +276,9 @@ void choose_start_map(bool skip_to_game) {
 // window of its own, so the config it writes is simply read again: the start goes on as a fresh one would. Returns
 // the exit code when the player closed the window.
 std::optional<int> quick_setup(const sh::app::CommandLine& args, const std::string& config) {
-#ifdef __ANDROID__
-    // Its questions are a desktop's (renderer, window size, OpenGL probe); a phone starts with Vulkan, fullscreen
-    // and the defaults of config.cfg.
+#if defined(__ANDROID__) || defined(__PROSPERO__)
+    // Its questions are a desktop's (renderer, window size, OpenGL probe); a phone or a console starts with Vulkan,
+    // fullscreen and the defaults of config.cfg.
     (void)args;
     (void)config;
     return std::nullopt;
@@ -523,6 +536,14 @@ void prepare_work_buffers() {
 // The boot screens' logo pictures are drawn unfiltered whatever the menus' filter; text keeps that filter.
 int unfiltered_prim(int /*tpage*/, int clut) { return BootScreen_IsLogoPrim(clut); }
 
+int system_ram_mb() {
+#ifdef __PROSPERO__
+    return 12 * 1024;  // the pool a program gets, for the CPU and the GPU together
+#else
+    return SDL_GetSystemRAM();
+#endif
+}
+
 // What has to be decided before the window exists: multisampling and the choice of device go into its creation.
 void apply_settings_before_window() {
     auto& graphics = sh::render::graphics();
@@ -560,7 +581,7 @@ void apply_settings_before_window() {
     // The rest of a map's textures ahead of their use: within that cache and a quarter of the machine's memory, since
     // the decoded pictures stay in it too.
     if (sh::config::settings().textureWarmup != 0)
-        sh::scene::set_texture_warmup(static_cast<std::size_t>(std::max(0, SDL_GetSystemRAM())) / 4 << 20);
+        sh::scene::set_texture_warmup(static_cast<std::size_t>(std::max(0, system_ram_mb())) / 4 << 20);
     SH_LOG_INFO(RENDER, "renderer: %s", sh::config::settings().renderer);
     // The props left in the world pass test against the scene's own depth.
     sh::render::precise().world_far_bias = 0;
@@ -586,7 +607,7 @@ void apply_settings_before_window() {
 }
 
 // A window the user resized is the resolution from then on: Options shows it and config.cfg keeps it.
-void on_window_resized(int width, int height, bool settled) {
+[[maybe_unused]] void on_window_resized(int width, int height, bool settled) {
     // A size Options set arrives here too, already in the config: nothing to save then.
     static bool unsaved = false;
     if (sh::config::settings().windowWidth != width || sh::config::settings().windowHeight != height) {
@@ -638,7 +659,10 @@ bool open_window() {
 #endif
         return false;
     }
+#ifndef __PROSPERO__
+    // The console's window is always the 3840x2160 screen: its size is not the player's resolution.
     sh::platform::set_window_resized_hook(on_window_resized);
+#endif
     const auto& host = sh::gpu::renderer()->host();
     if (const auto asked = sh::gpu::backend_from_name(sh::config::settings().renderer);
         asked && *asked != host.backend()) {

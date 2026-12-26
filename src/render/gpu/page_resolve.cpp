@@ -75,6 +75,7 @@ bool resolve_page(SplitBuilder& out, std::uint16_t tpage, std::uint16_t clut, co
         st.override_info.offset_y = static_cast<std::int16_t>(off_y);
         st.override_info.hires_w = hires_w;
         st.override_info.hires_h = hires_h;
+        st.override_info.soft = g_hooks.override_is_soft != nullptr && g_hooks.override_is_soft(tpage, clut);
     } else {
         st.override_texture = TextureRef{};
     }

@@ -127,8 +127,47 @@ std::uint32_t group_base(int group) {
     return group >= 0 && group < 6 ? kBase[group] : kBase[0];
 }
 
-// Poses the library model in the world and puts its scene entry where the PS1 mesh drawer put the model's prims: the
-// group's base bucket plus the view depth of the model's origin over 2^(shift + 2).
+// Marks on the ground are ordered a little behind their place (the bias of CombatEffects::draw_pool), so what they lie
+// on goes two metres farther still.
+constexpr double kSolidMargin = 512.0;
+
+// Puts the scene entry of an object where the PS1 mesh drawer put its prims: the group's base bucket plus the view
+// depth of the model's origin over 2^(shift + 2). A model as large as a room has its origin in a corner, and what
+// is blended over its walls and floor (blood, a stain) writes no depth: with the wall drawn after it, it is gone,
+// from half of the places it is seen from. So the solid part is drawn from the depth of its farthest corner, and the
+// depth buffer sorts it against the rest.
+void submit_object(unsigned code, const double* rot, const double* trans, int group, int shift) {
+    const source::Camera cam = source::camera();
+    describe_camera(cam);
+    describe_lighting(cam);
+    double z = cam.t[2];
+    for (int c = 0; c < 3; c++) z += cam.m[2][c] * trans[c];
+    const auto slot_at = [&](double depth) {
+        const std::uint32_t d = static_cast<std::uint32_t>(std::max(0, static_cast<int>(depth)) >> (shift + 2));
+        return std::min(group_base(group) + d, kWorldSlots - 1);
+    };
+    const auto submit = [](std::uint32_t id, std::uint32_t slot) {
+        frame::submit_keyed(frame::Kind::Scene, id, {frame::Layer::World, slot});
+    };
+    const std::uint32_t slot = slot_at(z);
+    const unsigned index = code - static_cast<unsigned>(scene::kObjectItem);
+    const scene::ObjectRef& o = scene::current_frame().objects[index - 1];
+    const scene::MeshExtent extent = o.mesh->extent.known ? o.mesh->extent : scene::mesh_extent(*o.mesh);
+    const double row[3] = {cam.m[2][0], cam.m[2][1], cam.m[2][2]};
+    const std::uint32_t behind =
+        std::max(slot, slot_at(scene::farthest_depth(extent, row, cam.t[2], rot, trans) + kSolidMargin));
+    // An object that is seen through is blended whole: what is behind it has to be there first.
+    if (!extent.solid || o.see_through > 0.0f) {
+        submit(code, slot);
+    } else if (!extent.blended) {
+        submit(code, behind);
+    } else {
+        submit(static_cast<unsigned>(scene::kObjectSolidItem) + index, behind);
+        submit(static_cast<unsigned>(scene::kObjectBlendItem) + index, slot);
+    }
+}
+
+// Poses the library model in the world and submits it.
 bool draw_model_raw(const std::string& file, const std::string& name, const double* rot, const double* trans,
                     int shift) {
     int group = 0;
@@ -138,14 +177,7 @@ bool draw_model_raw(const std::string& file, const std::string& name, const doub
         scene::current_frame().objects[code - static_cast<unsigned>(scene::kObjectItem) - 1].see_through = see;
     }
     // The frame's camera and light now: the world draw may not have run yet this frame (or ran without cells).
-    const source::Camera cam = source::camera();
-    describe_camera(cam);
-    describe_lighting(cam);
-    double z = cam.t[2];
-    for (int c = 0; c < 3; c++) z += cam.m[2][c] * trans[c];
-    const std::uint32_t depth = static_cast<std::uint32_t>(std::max(0, static_cast<int>(z)) >> (shift + 2));
-    const std::uint32_t slot = std::min(group_base(group) + depth, kWorldSlots - 1);
-    frame::submit_keyed(frame::Kind::Scene, code, {frame::Layer::World, slot});
+    submit_object(code, rot, trans, group, shift);
     return true;
 }
 
@@ -342,13 +374,7 @@ bool draw_mesh(std::shared_ptr<const sh::scene::CellMesh> mesh, const double rot
     std::copy(trans, trans + 3, o.trans.begin());
     f.objects.push_back(std::move(o));
     const unsigned code = static_cast<unsigned>(scene::kObjectItem) + static_cast<unsigned>(f.objects.size());
-    const source::Camera cam = source::camera();
-    describe_camera(cam);
-    describe_lighting(cam);
-    double z = cam.t[2];
-    for (int c = 0; c < 3; c++) z += cam.m[2][c] * trans[c];
-    const std::uint32_t depth = static_cast<std::uint32_t>(std::max(0, static_cast<int>(z)) >> (shift + 2));
-    frame::submit_keyed(frame::Kind::Scene, code, {frame::Layer::World, std::min(group_base(0) + depth, kWorldSlots - 1)});
+    submit_object(code, rot, trans, 0, shift);
     return true;
 }
 
