@@ -31,16 +31,17 @@ public:
     // A tone in the speaker and a pulse in the left, then the right grip: the console's pad_test.
     void play_test() { test_asked_.store(true, std::memory_order_release); }
 
-    // One stroke of a heart, at these levels (1 as it is) in the speaker and the actuators; from one thread. A stroke
-    // soon after another is the second of the pair, higher, shorter and softer. Where the actuators give it, the light
-    // motor, whose buzz the game beats the heart with, is silent for the stroke.
+    // A stroke of the game's heartbeat, at these levels (1 as it is) in the speaker and the actuators; from one thread.
+    // The game gives two a beat, more or less apart; the first plays both sounds of the heart at their own distance and
+    // one soon after it adds none. Where the actuators give it, the light motor, whose buzz the game beats the heart
+    // with, is silent for the stroke.
     void beat(float speaker, float haptic);
 
     // The next `frames` at `rate`; on the one thread that plays the pad.
     void render(PadFrame* out, std::uint32_t frames, double rate);
 
 private:
-    static constexpr double kBeatOver = 1.0;  // seconds; longer ago than any stroke sounds or pairs
+    static constexpr double kBeatOver = 1.0;  // seconds; longer ago than any beat sounds or pairs
 
     PadBusFrame next_input();
     PadFrame next_beat(double rate);
@@ -69,13 +70,13 @@ private:
     double thump_phase_ = 0.0, small_phase_ = 0.0, large_phase_ = 0.0;
     double test_time_ = -1.0;
 
-    // The heart: the time since its last stroke started.
-    double beat_time_ = kBeatOver;
-    double beat_body_ = 0.0, beat_chest_ = 0.0;                   // phases
-    double beat_low1_ = 0.0, beat_low2_ = 0.0, beat_low3_ = 0.0;  // filters of the noise
+    // The heart: the time since its last beat started and since the game's last stroke.
+    double beat_time_ = kBeatOver, beat_buzz_time_ = kBeatOver;
+    double beat_turns_ = 0.0;                           // the turns of a tone of 1 Hz
+    double beat_noise_[3] = {}, beat_noise_low_ = 0.0;  // filters of the noise
+    double beat_low_ = 0.0, beat_muffle_[4] = {};       // and of the sound
     std::uint32_t beat_seed_ = 1;
     float beat_to_speaker_ = 0.0f, beat_to_haptic_ = 0.0f;
-    bool beat_second_ = false;
 };
 
 }  // namespace sh::audio

@@ -244,25 +244,31 @@ SH_TEST(pad_audio_render_motors_and_levels) {
 SH_TEST(pad_audio_heartbeat) {
     PadBus bus;
     PadRenderer renderer(bus);
-    std::vector<PadFrame> first(9600), second(9600), after(9600), alone(9600);
+    std::vector<PadFrame> first(14400), second(14400), rest(48000), alone(14400);
     renderer.beat(1.0f, 1.0f);
-    renderer.render(first.data(), 9600, 48000.0);
+    renderer.render(first.data(), 12000, 48000.0);
+    // The game's second stroke, early or late: the heart keeps its own distance between its two sounds.
     renderer.beat(1.0f, 1.0f);
+    renderer.render(first.data() + 12000, 2400, 48000.0);
     renderer.render(second.data(), 9600, 48000.0);
-    renderer.render(after.data(), 9600, 48000.0);
-    SH_CHECK(rms(first, &PadFrame::speaker) > 0.12 && rms(first, &PadFrame::left) > 0.12);
-    SH_CHECK(rms(second, &PadFrame::speaker) > 0.06);
+    renderer.beat(1.0f, 1.0f);
+    renderer.render(second.data() + 9600, 4800, 48000.0);
+    SH_CHECK(rms(first, &PadFrame::speaker) > 0.08 && rms(first, &PadFrame::left) > 0.08);
+    SH_CHECK(rms(second, &PadFrame::speaker) > 0.05);
     SH_CHECK(rms(second, &PadFrame::speaker) < rms(first, &PadFrame::speaker));
-    SH_CHECK(rms(after, &PadFrame::speaker) < 0.005);
-    // A thud, not a note: the speaker is all but silent an eighth of a second in.
-    SH_CHECK(rms({first.begin() + 6000, first.end()}, &PadFrame::speaker) < 0.03);
-    // No click: it starts from silence.
+    SH_CHECK(rms({first.begin() + 9600, first.end()}, &PadFrame::speaker) < 0.01);
+    SH_CHECK(rms({second.begin() + 9600, second.end()}, &PadFrame::speaker) < 0.01);
+    // A swell without an edge: it starts from silence and what the small speaker would tick with is not in it.
     SH_CHECK(std::fabs(first.front().speaker) < 0.01f);
-    // The next pair starts with the first stroke again, and each part only plays where it is asked for.
-    std::vector<PadFrame> rest(48000);
+    for (std::size_t i = 1; i < first.size(); ++i) {
+        SH_CHECK(std::fabs(first[i].speaker - first[i - 1].speaker) < 0.06f);
+        SH_CHECK(std::fabs(first[i].left - first[i - 1].left) < 0.02f);
+    }
+    // The next beat is the same again, and each part only plays where it is asked for.
     renderer.render(rest.data(), 48000, 48000.0);
+    SH_CHECK(rms(rest, &PadFrame::speaker) < 0.001);
     renderer.beat(1.0f, 0.0f);
-    renderer.render(alone.data(), 9600, 48000.0);
+    renderer.render(alone.data(), 14400, 48000.0);
     SH_CHECK(std::fabs(rms(alone, &PadFrame::speaker) - rms(first, &PadFrame::speaker)) < 0.03);
     SH_CHECK(rms(alone, &PadFrame::left) == 0.0);
     // The light motor's buzz stays out of a stroke that is felt, and only of that one.

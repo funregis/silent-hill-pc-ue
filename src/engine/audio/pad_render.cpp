@@ -31,20 +31,33 @@ constexpr double kMotorSeconds = 0.012;
 
 constexpr double kTestSeconds = 1.8;
 
-// A stroke of the heart, a dull thud rather than a note. The hand gets the body of it, a tone that falls fast to its
-// pitch. The pad's speaker gives next to nothing that low: it gets a little of the body, the same fall an octave and
-// more above, and a muffled burst of noise, all over within a tenth of a second.
-constexpr double kPairSeconds = 0.55;  // the slowest pair of the heartbeat scripts is 0.5 s apart
-constexpr double kBeatAttackSeconds = 0.004;
-struct Fall {
-    double hz, above, fall_seconds, die_seconds;  // from hz * (1 + above) to hz
-    double pitch(double t) const { return hz * (1.0 + above * std::exp(-t / fall_seconds)); }
-};
-constexpr Fall kBeatBody{52.0, 2.2, 0.018, 0.075}, kBeatChest{125.0, 1.4, 0.014, 0.038};
-constexpr double kBeatNoiseLowHz = 140.0, kBeatNoiseHighHz = 400.0, kBeatNoiseSeconds = 0.034;
-constexpr double kBeatBodyPart = 0.15, kBeatChestPart = 0.8, kBeatNoisePart = 11.7, kBeatDrive = 1.5;
-constexpr double kSecondBeatPitch = 1.18, kSecondBeatLength = 0.72, kSecondBeatLevel = 0.8;
+// A beat of the heart: its two sounds, the second higher, shorter and softer. Each is a swell without an edge, twice
+// over (two valves close, not quite together), of a few low tones that have no pitch in common and of muffled noise.
+// The small speaker gives next to nothing under 100 Hz and turns whatever is above some 400 Hz into a metallic tick, so
+// all of the sound sits between the two. The hand gets the same swells on one low tone.
+constexpr double kPairSeconds = 0.6;  // the scripts' second stroke comes 0.25 or 0.5 s after the first
+constexpr double kSecondSoundSeconds = 0.3;
+constexpr double kSwellAt[2] = {0.022, 0.052}, kSwellLevel[2] = {1.0, 0.5};
+constexpr double kSwellRise = 0.009, kSwellFall = 0.017;
+constexpr double kHeartHz[4] = {98.0, 143.0, 197.0, 251.0}, kHeartPart[4] = {0.24, 0.36, 0.34, 0.22};
+constexpr double kHeartPhase[4] = {0.0, 0.30, 0.65, 0.41};  // in turns
+constexpr double kHeartHandHz = 48.0, kHeartBend = 0.25, kHeartBendSeconds = 0.03;
+constexpr double kHeartNoiseLowHz = 110.0, kHeartNoiseHighHz = 260.0, kHeartNoisePart = 5.0;
+constexpr double kHeartLowHz = 140.0, kHeartHighHz = 420.0;  // what the speaker is left with
+constexpr double kHeartDrive = 1.2, kHeartGain = 2.2;
+constexpr double kSecondSoundPitch = 1.2, kSecondSoundLength = 0.75, kSecondSoundLevel = 0.8;
 constexpr double kBeatOwnsLightMotorSeconds = 0.25;
+
+// How strong the swells are at `t` seconds of a sound.
+double swell(double t) {
+    double sum = 0.0;
+    for (int i = 0; i < 2; ++i) {
+        const double u = t - kSwellAt[i];
+        const double rising = u / kSwellRise, falling = u / kSwellFall;
+        sum += kSwellLevel[i] * (u < 0.0 ? std::exp(-rising * rising) : std::exp(-falling) * (1.0 + falling));
+    }
+    return sum;
+}
 
 float glide(double seconds, double rate) { return static_cast<float>(1.0 - std::exp(-1.0 / (seconds * rate))); }
 
@@ -101,30 +114,36 @@ PadFrame PadRenderer::next_beat(double rate) {
     if (beat_time_ >= kBeatOver) {
         return {};
     }
-    const double t = beat_time_;
-    const double pitch = beat_second_ ? kSecondBeatPitch : 1.0, length = beat_second_ ? kSecondBeatLength : 1.0;
-    const double level = (1.0 - std::exp(-t / kBeatAttackSeconds)) * (beat_second_ ? kSecondBeatLevel : 1.0);
-    const auto dying = [&](double seconds) { return std::exp(-t / (seconds * length)); };
+    const bool second = beat_time_ >= kSecondSoundSeconds;
+    const double t = second ? beat_time_ - kSecondSoundSeconds : beat_time_;
+    const double pitch = second ? kSecondSoundPitch : 1.0, length = second ? kSecondSoundLength : 1.0;
+    const double level = swell(t / length) * (second ? kSecondSoundLevel : 1.0);
     beat_time_ += 1.0 / rate;
 
-    beat_body_ += kBeatBody.pitch(t) * pitch / rate;
-    beat_chest_ += kBeatChest.pitch(t) * pitch / rate;
-    const double body = std::sin(beat_body_ * kTurn) * dying(kBeatBody.die_seconds);
-    const double chest = std::sin(beat_chest_ * kTurn) * dying(kBeatChest.die_seconds);
-
-    beat_seed_ = beat_seed_ * 1664525u + 1013904223u;
-    const double noise = static_cast<double>(beat_seed_) / 2147483648.0 - 1.0;
     const auto pass = [&](double& low, double in, double hz) {
         return low += (1.0 - std::exp(-kTurn * hz / rate)) * (in - low);
     };
-    const double muffled =
-        pass(beat_low2_, pass(beat_low1_, noise, kBeatNoiseHighHz * pitch), kBeatNoiseHighHz * pitch);
-    const double thud = (muffled - pass(beat_low3_, muffled, kBeatNoiseLowHz)) * dying(kBeatNoiseSeconds);
+    beat_turns_ += (1.0 + kHeartBend * std::exp(-t / kHeartBendSeconds)) * pitch / rate;
+    double sound = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        sound += kHeartPart[i] * std::sin((beat_turns_ * kHeartHz[i] + kHeartPhase[i]) * kTurn);
+    }
 
-    const double heard =
-        std::tanh(kBeatDrive * level * (kBeatBodyPart * body + kBeatChestPart * chest + kBeatNoisePart * thud));
-    const auto hand = static_cast<float>(body * level) * beat_to_haptic_;
-    return {static_cast<float>(heard) * beat_to_speaker_, hand, hand};
+    beat_seed_ = beat_seed_ * 1664525u + 1013904223u;
+    double noise = static_cast<double>(beat_seed_) / 2147483648.0 - 1.0;
+    for (double& low : beat_noise_) {
+        noise = pass(low, noise, kHeartNoiseHighHz * pitch);
+    }
+    sound += (noise - pass(beat_noise_low_, noise, kHeartNoiseLowHz)) * kHeartNoisePart;
+
+    // Bent first and muffled after, so that the bending adds no edge.
+    double heard = std::tanh(kHeartDrive * level * sound);
+    heard -= pass(beat_low_, heard, kHeartLowHz);
+    for (double& low : beat_muffle_) {
+        heard = pass(low, heard, kHeartHighHz * pitch);
+    }
+    const auto hand = static_cast<float>(std::sin(beat_turns_ * kHeartHandHz * kTurn) * level) * beat_to_haptic_;
+    return {static_cast<float>(heard * kHeartGain) * beat_to_speaker_, hand, hand};
 }
 
 void PadRenderer::render(PadFrame* out, std::uint32_t frames, double rate) {
@@ -154,12 +173,12 @@ void PadRenderer::render(PadFrame* out, std::uint32_t frames, double rate) {
         test_time_ = 0.0;
     }
     if (beat_asked_.exchange(false, std::memory_order_acquire)) {
-        beat_second_ = !beat_second_ && beat_time_ < kPairSeconds;
-        beat_time_ = 0.0;
-        beat_body_ = beat_chest_ = 0.0;
-        beat_low1_ = beat_low2_ = beat_low3_ = 0.0;
+        beat_buzz_time_ = 0.0;
         beat_to_speaker_ = beat_speaker_.load(std::memory_order_relaxed);
         beat_to_haptic_ = beat_haptic_.load(std::memory_order_relaxed);
+        if (beat_time_ >= kPairSeconds) {
+            beat_time_ = beat_turns_ = 0.0;
+        }
     }
 
     const auto feel = [&](Side& side, float in, float thump) {
@@ -187,7 +206,8 @@ void PadRenderer::render(PadFrame* out, std::uint32_t frames, double rate) {
         float right = feel(right_, between(before_.right, after_.right), thump);
 
         // The game beats the heart with the light motor: where the stroke is felt here, its buzz stays out.
-        const bool beating = beat_to_haptic_ > 0.0f && beat_time_ < kBeatOwnsLightMotorSeconds;
+        const bool beating = beat_to_haptic_ > 0.0f && beat_buzz_time_ < kBeatOwnsLightMotorSeconds;
+        beat_buzz_time_ += 1.0 / rate;
         small_now_ += motor * ((beating ? 0.0f : small_to) - small_now_);
         large_now_ += motor * (large_to - large_now_);
         // The heavy motor sat in the left grip and the light one in the right; each is felt a little on the far side.
