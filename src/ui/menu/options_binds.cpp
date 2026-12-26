@@ -912,6 +912,15 @@ void register_interface(sh::menu::Registry& reg)
     pack.text = []() { return on_off(sh::config::settings().smartEnemies != 0); };
     pack.texts = on_off_labels();
     reg.native_setting("setting.smart_enemies", std::move(pack));
+    // The game's letters from an outline font (i18n/game_font.h); the next string drawn follows the row.
+    sh::menu::NativeSetting sharp_text;
+    sharp_text.step = [](int) {
+        sh::config::settings().sharpText = sh::config::settings().sharpText != 0 ? 0 : 1;
+        save_int("sharp_text", sh::config::settings().sharpText);
+    };
+    sharp_text.text = []() { return on_off(sh::config::settings().sharpText != 0); };
+    sharp_text.texts = on_off_labels();
+    reg.native_setting("setting.sharp_text", std::move(sharp_text));
     // GAMEPLAY CHANGES, on by default (engine/player/modern_play.h). Read where they act, so the rows act at once.
     for (const auto& [key, field] : kModernPlay) {
         sh::menu::NativeSetting row;
@@ -1124,6 +1133,8 @@ extern "C" void Pc_OptionsBinds_Register(void)
         save_int("drawn_map", sh::config::settings().drawnMap);
         sh::config::settings().smartEnemies = sh::config::defaults()->smartEnemies;
         save_int("smart_enemies", sh::config::settings().smartEnemies);
+        sh::config::settings().sharpText = sh::config::defaults()->sharpText;
+        save_int("sharp_text", sh::config::settings().sharpText);
         for (const auto& [key, field] : kModernPlay) {
             sh::config::settings().*field = sh::config::defaults()->*field;
             save_int(key, sh::config::settings().*field);

@@ -209,6 +209,7 @@ struct Settings {
     int crosshairStyle;
     float crosshairSize;
     float textSize;
+    int sharpText;
     int aimAssist;
     int mouseCursor;
     int altButtonSprint;

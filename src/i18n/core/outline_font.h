@@ -80,4 +80,16 @@ struct CellGlyph {
 
 CellGlyph render_cell_glyph(const OutlineFont& font, char32_t cp, const FaceFit& fit, const CellStyle& style);
 
+// Where a letter of the cell font has its ink and how far it moves the cursor, in game pixels. The outline letter that
+// stands for it takes the same place, so no line of text changes its length.
+struct LetterSpace {
+    int advance = 0;  // 0: the face's own advance and place
+    float ink_left = 0.0f;
+    float ink_right = 0.0f;
+};
+
+// A letter of the text font (`sharp_text`): as tall as the cell font's capitals, its width eased towards the ink it
+// stands for. Its edges are soft: straight colour with coverage as alpha, for blending.
+CellGlyph render_letter(const OutlineFont& font, char32_t cp, const LetterSpace& space, const CellStyle& style);
+
 }  // namespace sh::i18n

@@ -56,6 +56,8 @@
     "ui.options.modding_tools.help": "F2 ouvre l'éditeur et la visionneuse de cartes.",
     "ui.options.check_updates": "Rechercher les mises à jour",
     "ui.options.check_updates.help": "Au démarrage, demande une fois à GitHub s'il existe une version plus récente et propose sa page. Seule la version du jeu est envoyée.",
+    "ui.options.sharp_text": "Texte net",
+    "ui.options.sharp_text.help": "Lettres lisses à la résolution de l'écran au lieu des lettres en pixels du disque. Original : non.",
     "ui.options.show_multiplayer": "Afficher Multijoueur",
     "ui.options.show_multiplayer.help": "Affiche MULTIJOUEUR sur l'écran titre.",
     "ui.options.disable_dpad_movement": "Croix dir. sans dépl.",

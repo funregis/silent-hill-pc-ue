@@ -56,6 +56,8 @@
     "ui.options.modding_tools.help": "F2, mod yapımcıları için harita düzenleyiciyi ve görüntüleyiciyi açar.",
     "ui.options.check_updates": "Güncellemeleri denetle",
     "ui.options.check_updates.help": "Başlangıçta GitHub'a bir kez daha yeni bir sürüm olup olmadığını sorar ve sayfasını önerir. Yalnızca oyunun sürümü gönderilir.",
+    "ui.options.sharp_text": "Net yazı",
+    "ui.options.sharp_text.help": "Diskteki pikselli harfler yerine ekran çözünürlüğünde pürüzsüz harfler. Orijinal: kapalı.",
     "ui.options.show_multiplayer": "Çok oyunculuyu göster",
     "ui.options.show_multiplayer.help": "Başlık ekranında ÇOK OYUNCULU seçeneğini gösterir.",
     "ui.options.disable_dpad_movement": "Yön tuşu hareketini kapat",

@@ -16,6 +16,8 @@ struct PageHooks {
     std::uint32_t (*lookup_override)(int tpage, int clut, int* w, int* h, int* off_x, int* off_y, int* hires_w,
                                      int* hires_h) = nullptr;
     int (*glyph_test)(int tpage, int clut) = nullptr;
+    // Whether the override of a tpage/CLUT is soft: its alpha is coverage and an opaque primitive blends by it.
+    bool (*override_is_soft)(int tpage, int clut) = nullptr;
     // A primitive samples the display-buffer band this frame: the frame store learns it has a reader, whether that
     // reader blends and its red modulation.
     void (*note_feedback_reader)(bool semi, int r0) = nullptr;

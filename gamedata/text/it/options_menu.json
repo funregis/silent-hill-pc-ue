@@ -56,6 +56,8 @@
     "ui.options.modding_tools.help": "F2 apre editor e visualizzatore di mappe per mod.",
     "ui.options.check_updates": "Cerca aggiornamenti",
     "ui.options.check_updates.help": "All'avvio chiede una volta a GitHub se c'è una versione più recente e ne propone la pagina. Invia solo la versione del gioco.",
+    "ui.options.sharp_text": "Testo nitido",
+    "ui.options.sharp_text.help": "Lettere lisce alla risoluzione dello schermo invece di quelle a pixel del disco. Originale: no.",
     "ui.options.show_multiplayer": "Mostra Multigiocatore",
     "ui.options.show_multiplayer.help": "Mostra MULTIGIOCATORE nella schermata del titolo.",
     "ui.options.disable_dpad_movement": "Croce dir. non muove",

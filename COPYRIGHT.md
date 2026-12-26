@@ -41,6 +41,7 @@ Each keeps its own license; none is covered by section 1.
 | AMD FSR SDK v2.4.0 | `third_party/fidelityfx/` (the C headers FSR needs, no library: AMD's own DLLs are downloaded from AMD at the player's request or put there by the player, and none is part of this repository or of a package) | MIT (`third_party/fidelityfx/license.txt`) |
 | JetBrains Mono v2.304 | `third_party/fonts/jetbrains-mono/` (console and tools font) | SIL Open Font License 1.1 (`OFL.txt` beside it) |
 | Oswald, Barlow Semi Condensed | `gamedata/font/*.ttf` (draw characters the game font lacks; the free camera's help) | SIL Open Font License 1.1 (`assets/licenses/OFL.txt`) |
+| PT Serif Bold | `gamedata/font/text/PTSerif-Bold.ttf` (the letters of the game text, `sharp_text`; the file is unchanged) | SIL Open Font License 1.1 (`assets/licenses/OFL-PTSerif.txt`) |
 | Shinonome 16-dot JIS X 0208 font | `gamedata/font/shinonome16.shbf` (Japanese glyphs, by code point) | public domain |
 | Kenney "Input Prompts Pixel" 1.0 | `assets/runtime/icons/input_glyphs.png`, `tools/scripts/kenney_input_prompts_pixel/` | CC0 1.0 (`assets/runtime/icons/License_Kenney.txt`) |
 | SDL_GameControllerDB | `assets/gamecontrollerdb.txt` | zlib (`assets/licenses/LICENSE-SDL_GameControllerDB.txt`) |

@@ -43,6 +43,7 @@ In a multiplayer game the weapon wheel and the blows never slow the clock down, 
 
 - **Ray tracing**: a new denoiser that follows moving objects, steadier light from the lamps of the map, relief on surfaces and damp ground.
 - **NVIDIA DLSS and DLAA, AMD FSR**, chosen in the quick setup, which downloads their files from NVIDIA and AMD (Windows, Vulkan). See [docs/PLAYING.md](docs/PLAYING.md#nvidia-dlss-and-amd-fsr).
+- **Sharp text**: messages, memos and menus are written with smooth letters at the screen's resolution, each in the place of the original's, instead of letters of 12 by 16 pixels (`sharp_text`).
 - **Ground relief**: the floors get real depth from their pictures.
 - **Large replacement textures and detailed character models** of mods stay sharp and calm in the distance.
 

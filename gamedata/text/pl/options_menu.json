@@ -56,6 +56,8 @@
     "ui.options.modding_tools.help": "F2 otwiera edytor i podgląd map dla modderów.",
     "ui.options.check_updates": "Sprawdzaj aktualizacje",
     "ui.options.check_updates.help": "Przy starcie raz pyta GitHub o nowszą wersję i proponuje jej stronę. Wysyła tylko wersję gry.",
+    "ui.options.sharp_text": "Ostry tekst",
+    "ui.options.sharp_text.help": "Gładkie litery w rozdzielczości ekranu zamiast pikselowych liter z płyty. Oryginał: wył.",
     "ui.options.show_multiplayer": "Pokaż grę wieloosobową",
     "ui.options.show_multiplayer.help": "Pokazuje GRA WIELOOSOBOWA na ekranie tytułowym.",
     "ui.options.disable_dpad_movement": "Wyłącz ruch krzyżakiem",

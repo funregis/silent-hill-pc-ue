@@ -56,6 +56,8 @@
     "ui.options.modding_tools.help": "F2 يفتح محرر الخرائط والعارض لصانعي التعديلات.",
     "ui.options.check_updates": "التحقق من التحديثات",
     "ui.options.check_updates.help": "عند البدء يسأل GitHub مرة واحدة عن إصدار أحدث ويعرض صفحته. لا يُرسل سوى إصدار اللعبة.",
+    "ui.options.sharp_text": "نص واضح",
+    "ui.options.sharp_text.help": "حروف ناعمة بدقة الشاشة بدل حروف القرص النقطية. الأصل: معطّل.",
     "ui.options.show_multiplayer": "إظهار اللعب الجماعي",
     "ui.options.show_multiplayer.help": "يعرض اللعب الجماعي في شاشة العنوان.",
     "ui.options.disable_dpad_movement": "تعطيل الحركة بالأسهم",

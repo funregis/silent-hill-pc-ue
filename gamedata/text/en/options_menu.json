@@ -56,6 +56,8 @@
     "ui.options.modding_tools.help": "F2 opens the map editor and viewer for modders.",
     "ui.options.check_updates": "Check for Updates",
     "ui.options.check_updates.help": "At start, asks GitHub once for a newer version and offers its page. Sends only the game's version.",
+    "ui.options.sharp_text": "Sharp Text",
+    "ui.options.sharp_text.help": "Smooth letters at the screen's resolution instead of the disc's pixel letters. Original: off.",
     "ui.options.show_multiplayer": "Show Multiplayer",
     "ui.options.show_multiplayer.help": "Lists MULTIPLAYER on the title screen.",
     "ui.options.disable_dpad_movement": "Disable D-Pad Movement",

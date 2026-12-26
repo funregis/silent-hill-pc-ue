@@ -56,6 +56,8 @@
     "ui.options.modding_tools.help": "F2 öffnet Karteneditor und Betrachter für Modder.",
     "ui.options.check_updates": "Nach Updates suchen",
     "ui.options.check_updates.help": "Fragt beim Start einmal bei GitHub nach einer neueren Version und bietet ihre Seite an. Gesendet wird nur die Spielversion.",
+    "ui.options.sharp_text": "Scharfer Text",
+    "ui.options.sharp_text.help": "Glatte Buchstaben in Bildschirmauflösung statt der Pixelschrift der Disc. Original: aus.",
     "ui.options.show_multiplayer": "Mehrspieler zeigen",
     "ui.options.show_multiplayer.help": "Zeigt MEHRSPIELER im Titelbildschirm.",
     "ui.options.disable_dpad_movement": "Steuerkreuz-Bewegung aus",

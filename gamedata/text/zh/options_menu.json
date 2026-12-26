@@ -56,6 +56,8 @@
     "ui.options.modding_tools.help": "按 F2 打开供模组作者使用的地图编辑器和查看器。",
     "ui.options.check_updates": "检查更新",
     "ui.options.check_updates.help": "启动时向 GitHub 查询一次是否有新版本，并提供其页面。只发送游戏版本。",
+    "ui.options.sharp_text": "清晰文字",
+    "ui.options.sharp_text.help": "以屏幕分辨率显示平滑字母，代替光盘的像素字母。原版：关。",
     "ui.options.show_multiplayer": "显示多人游戏",
     "ui.options.show_multiplayer.help": "在标题画面中列出“多人游戏”。",
     "ui.options.disable_dpad_movement": "禁用方向键移动",

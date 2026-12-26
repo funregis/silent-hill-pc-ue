@@ -10,6 +10,8 @@
 
 #include "framework/sh_test.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -311,4 +313,54 @@ SH_TEST(i18n_languages_are_found_in_the_text_directories) {
     SH_CHECK(found[3].descriptor == root / "mod" / "ru" / "lang.json");
     SH_CHECK(warnings.size() == 1);
     fs::remove_all(root);
+}
+
+SH_TEST(i18n_letter_takes_the_place_of_the_cell_fonts) {
+    const auto faces = sh::i18n::read_font_faces(fs::path(SH_PROJECT_ROOT) / "gamedata" / "font" / "text" / "PTSerif-Bold.ttf");
+    SH_CHECK(faces.size() == 1);
+    const auto font = sh::i18n::OutlineFont::load(faces.front());
+    SH_CHECK(font != nullptr);
+    sh::i18n::CellStyle style;
+    style.scale = 8;
+    style.cell_height = 21;
+    style.baseline = 15;
+    style.row_offset = 2;
+    style.row_color.fill({200, 200, 200});
+    style.shadow_color = {16, 16, 16};
+    // The columns with light ink of a drawn letter, in game pixels.
+    const auto ink = [&](const sh::i18n::CellGlyph& g, float& left, float& right) {
+        const int width = g.cells * style.cell_width * style.scale;
+        int lo = width, hi = -1;
+        for (int y = 0; y < style.cell_height * style.scale; ++y) {
+            for (int x = 0; x < width; ++x) {
+                const std::uint8_t* px = &g.rgba[static_cast<std::size_t>(y * width + x) * 4];
+                if (px[3] > 127 && px[0] > 150) {
+                    lo = std::min(lo, x);
+                    hi = std::max(hi, x);
+                }
+            }
+        }
+        left = static_cast<float>(lo) / 8.0f;
+        right = static_cast<float>(hi + 1) / 8.0f;
+    };
+    // An 'n' whose cell font letter has its ink in columns 1..8 and moves the cursor by 10.
+    sh::i18n::CellGlyph g = sh::i18n::render_letter(*font, U'n', {10, 1.0f, 9.0f}, style);
+    SH_CHECK(g.advance == 10 && g.cells == 1);
+    SH_CHECK(g.rgba.size() == 12u * 8u * 21u * 8u * 4u);
+    float left = 0.0f, right = 0.0f;
+    ink(g, left, right);
+    SH_CHECK(std::fabs(left - 1.0f) < 0.3f && std::fabs(right - 9.0f) < 0.3f);
+    // Its edges are soft: some pixels are covered in part.
+    bool partial = false;
+    for (std::size_t i = 3; i < g.rgba.size(); i += 4) partial = partial || (g.rgba[i] > 40 && g.rgba[i] < 215);
+    SH_CHECK(partial);
+    // A wide place is not filled by stretching a thin letter out of shape: it stays centred there.
+    g = sh::i18n::render_letter(*font, U'i', {12, 0.0f, 12.0f}, style);
+    ink(g, left, right);
+    SH_CHECK(right - left < 7.0f && std::fabs(left + right - 12.0f) < 0.6f);
+    // Without a place of the cell font's the face's own step is taken.
+    g = sh::i18n::render_letter(*font, 0x011F, {}, style);
+    SH_CHECK(g.advance >= 6 && g.advance <= 9 && g.cells == 1);
+    SH_CHECK(sh::i18n::render_letter(*font, U' ', {}, style).cells == 0);
+    SH_CHECK(sh::i18n::render_letter(*font, U'語', {}, style).cells == 0);
 }

@@ -429,6 +429,7 @@ inline constexpr Setting kSettings[] = {
     keys::flag("crosshair_fps_aim_only", &keys::C::crosshairFpsAimOnly, 1, "crosshair only while aiming"),
     keys::flag("crosshair_hide_melee", &keys::C::crosshairHideMelee, 1, "no crosshair without a gun"),
     keys::real("text_size", &keys::C::textSize, 100.0, 100.0, 150.0, "subtitle and message size, percent"),
+    keys::flag("sharp_text", &keys::C::sharpText, 1, "the letters of the game text from an outline font"),
     keys::flag("aim_assist", &keys::C::aimAssist, 1, "aim assist of the free-aim cameras"),
     keys::flag("mouse_cursor", &keys::C::mouseCursor, 1, "the mouse drives puzzles and the main menu"),
     keys::custom("quick_weapon_switch", Hook::QuickWeapons, "the quick weapon actions"),

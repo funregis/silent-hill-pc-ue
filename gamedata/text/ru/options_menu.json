@@ -56,6 +56,8 @@
     "ui.options.modding_tools.help": "F2 открывает редактор и просмотр карт для мододелов.",
     "ui.options.check_updates": "Искать обновления",
     "ui.options.check_updates.help": "При запуске один раз спрашивает GitHub о новой версии и предлагает её страницу. Отправляется только версия игры.",
+    "ui.options.sharp_text": "Чёткий текст",
+    "ui.options.sharp_text.help": "Гладкие буквы в разрешении экрана вместо пиксельных букв диска. Оригинал: выкл.",
     "ui.options.show_multiplayer": "Сетевая игра",
     "ui.options.show_multiplayer.help": "Показывает пункт СЕТЕВАЯ ИГРА на титульном экране.",
     "ui.options.disable_dpad_movement": "Без ходьбы крестовиной",

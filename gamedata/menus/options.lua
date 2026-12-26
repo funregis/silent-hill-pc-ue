@@ -466,6 +466,7 @@ sh.menu.define{
         setting("skip_intros"),
         advanced(setting("low_health_glow")),
         setting("text_size"),
+        setting("sharp_text"),
         setting("fps_overlay"),
         setting("debug_options"),
         advanced(setting("modding_tools")),

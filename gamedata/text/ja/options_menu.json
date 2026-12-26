@@ -56,6 +56,8 @@
     "ui.options.modding_tools.help": "F2でMOD制作者向けのマップエディタとビューアを開きます。",
     "ui.options.check_updates": "アップデートを確認",
     "ui.options.check_updates.help": "起動時に一度だけGitHubで新しいバージョンを確認し、そのページを案内します。送信するのはゲームのバージョンだけです。",
+    "ui.options.sharp_text": "くっきり文字",
+    "ui.options.sharp_text.help": "ディスクのドット文字の代わりに、画面の解像度でなめらかな文字を表示します。オリジナル：オフ。",
     "ui.options.show_multiplayer": "マルチプレイを表示",
     "ui.options.show_multiplayer.help": "タイトル画面にマルチプレイを表示します。",
     "ui.options.disable_dpad_movement": "方向キー移動の無効化",
