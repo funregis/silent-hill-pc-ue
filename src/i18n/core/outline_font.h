@@ -51,6 +51,7 @@ struct CellStyle {
     int scale = 4;        // raster pixels per game pixel
     int baseline = 13;    // rows from the cell top to the line the letters stand on
     int cap_height = 11;  // rows a capital letter is tall
+    float letter_size = 1.0f;  // render_letter: the letters and their steps against the cell font's
     int row_offset = 0;   // rows of a taller cell above the game font's row 0 (row_color starts there)
     std::array<std::array<std::uint8_t, 3>, 16> row_color{};  // ink colour of each cell row, top down
     std::array<std::uint8_t, 3> shadow_color{};
@@ -81,7 +82,7 @@ struct CellGlyph {
 CellGlyph render_cell_glyph(const OutlineFont& font, char32_t cp, const FaceFit& fit, const CellStyle& style);
 
 // Where a letter of the cell font has its ink and how far it moves the cursor, in game pixels. The outline letter that
-// stands for it takes the same place, so no line of text changes its length.
+// stands for it takes the same place, so no line of text changes its length but by CellStyle::letter_size.
 struct LetterSpace {
     int advance = 0;  // 0: the face's own advance and place
     float ink_left = 0.0f;
@@ -89,7 +90,8 @@ struct LetterSpace {
 };
 
 // A letter of the text font (`sharp_text`): as tall as the cell font's capitals, its width eased towards the ink it
-// stands for. Its edges are soft: straight colour with coverage as alpha, for blending.
+// stands for, both times letter_size; it stands on the same line. Its edges are soft: straight colour with coverage as
+// alpha, for blending.
 CellGlyph render_letter(const OutlineFont& font, char32_t cp, const LetterSpace& space, const CellStyle& style);
 
 }  // namespace sh::i18n

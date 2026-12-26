@@ -469,7 +469,7 @@ Result<std::vector<std::pair<std::string, std::string>>> read_sheets(const std::
     return R::ok(std::move(out));
 }
 
-std::filesystem::path text_font_file(const std::filesystem::path& font_dir) {
+TextFont text_font(const std::filesystem::path& font_dir) {
     std::ifstream in(font_dir / "font.json", std::ios::binary);
     if (!in) return {};
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -481,7 +481,12 @@ std::filesystem::path text_font_file(const std::filesystem::path& font_dir) {
     if (rel.empty() || rel.is_absolute() || std::find(rel.begin(), rel.end(), std::filesystem::path("..")) != rel.end()) {
         return {};
     }
-    return font_dir / rel;
+    TextFont out{font_dir / rel};
+    if (const json::Value* size = doc.value().find("text_font_size");
+        size != nullptr && size->kind == json::Value::Kind::Integer) {
+        out.size = static_cast<float>(std::clamp<std::int64_t>(size->integer, 50, 110)) / 100.0f;
+    }
+    return out;
 }
 
 // ---- files ---------------------------------------------------------------------------------------------------

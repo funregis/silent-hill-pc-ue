@@ -2,7 +2,8 @@
   "format": "sh-font-set",
   "version": 1,
   "text_font": "text/PTSerif-Bold.ttf",
-  "description": "The glyph sheets laid over the disc's letters to make the game font, in the order they apply (compose.glyphs uses the marks of symbols.glyphs). text_font is the outline font that draws the letters of the game font sharp (config.cfg sharp_text), each in the place of the disc's letter. The TrueType fonts in this directory draw the overlays and, before any system font, the characters the game font lacks; shinonome16.shbf is a 16-dot Japanese bitmap font used the same way.",
+  "text_font_size": 90,
+  "description": "The glyph sheets laid over the disc's letters to make the game font, in the order they apply (compose.glyphs uses the marks of symbols.glyphs). text_font is the outline font that draws the letters of the game font sharp (config.cfg sharp_text), each in the place of the disc's letter; text_font_size is the size of these letters and of the steps between them, in percent of the disc's. The TrueType fonts in this directory draw the overlays and, before any system font, the characters the game font lacks; shinonome16.shbf is a 16-dot Japanese bitmap font used the same way.",
   "sheets": [
     "glyphs/symbols.glyphs",
     "glyphs/ascii.glyphs",
