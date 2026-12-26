@@ -45,6 +45,10 @@ void set_weapon_slot_override(int slot);
 void world_fade_set(float level, float seconds, bool keep_steps, std::vector<std::uint16_t> keep);
 void world_fade_reset();
 
+// A stroke of Harry's heart in the DualSense's own speaker and actuators, as config/pad_audio.json sets it: the game
+// has no sound for it, only the motors' heartbeat of the low health.
+void pad_heartbeat();
+
 }  // namespace sh::audio
 
 extern "C" {

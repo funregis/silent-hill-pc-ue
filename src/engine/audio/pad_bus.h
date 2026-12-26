@@ -32,10 +32,12 @@ struct PadRoute {
     bool operator==(const PadRoute&) const = default;
 };
 
-// gamedata/config/pad_audio.json: levels in percent, effects by sound name, voice lines by their row number.
+// gamedata/config/pad_audio.json: levels in percent, effects by sound name, voice lines by their row number, and the
+// heartbeat, which the game has no sound for (PadRenderer::beat makes it).
 struct PadAudioRules {
     std::vector<std::pair<std::string, PadRoute>> sounds;
     std::unordered_map<int, PadRoute> lines;
+    PadRoute heartbeat;
 
     static Result<PadAudioRules> parse(std::string_view json_text);
 };
@@ -47,10 +49,12 @@ public:
     PadRoutes(const PadAudioRules& rules, const std::function<int(std::string_view)>& sound_number);
     PadRoute effect(int sound) const;
     PadRoute line(int line) const;
+    const PadRoute& heartbeat() const { return heartbeat_; }
 
 private:
     std::unordered_map<int, PadRoute> effects_;
     std::unordered_map<int, PadRoute> lines_;
+    PadRoute heartbeat_;
 };
 
 // One frame at the mix rate, 16-bit full scale.

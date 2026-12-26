@@ -17,18 +17,23 @@
 #include <vector>
 
 #include "audio/bridge/sound_bridge.h"
+#include "audio/pad/dualsense_output.h"
 #include "audio/voice/voice_line_player.h"
+#include "engine/app/pc_paths.h"
 #include "engine/audio/disc_drive.h"
 #include "engine/audio/pad_bus.h"
 #include "engine/audio/sound_api.h"
 #include "engine/audio/world_fade.h"
+#include "engine/chara/runtime/chara_data.h"
 #include "engine/config/pc_config.h"
 #include "engine/game_state/game_state.h"
 #include "engine/game_state/session_audio.h"
+#include "engine/gameflow/flow_data.h"
 #include "engine/gconfig/sound_tables.h"
 #include "engine/memory/work_buffers.h"
 #include "engine/log/sh_log.h"
 #include "engine/loop/vblank_clock.h"
+#include "engine/mods/data_reload.h"
 #include "engine/platform/disc.h"
 #include "engine/timing/vblank.h"
 
@@ -132,20 +137,31 @@ private:
 };
 
 PadRoutes load_pad_routes() {
-    const std::string path = std::string(ShGameData_Path()) + "/config/pad_audio.json";
-    std::ifstream in(path, std::ios::binary);
-    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    const Result<PadAudioRules> rules = PadAudioRules::parse(text);
+    char mods[1024];
+    PcPaths_ExeFile(mods, sizeof(mods), "mods");
+    std::string source;
+    std::vector<std::string> warnings;
+    const Result<std::string> text =
+        sh::gameflow::read_config_file(ShGameData_Path(), mods, "pad_audio.json", &source, warnings);
+    for (const std::string& w : warnings) {
+        SH_WARN("[SOUND] %s", w.c_str());
+    }
+    const Result<PadAudioRules> rules =
+        text ? PadAudioRules::parse(text.value()) : Result<PadAudioRules>::fail(text.error());
     if (!rules) {
-        SH_ERR("[SOUND] %s: %s - no sound plays on the pad", path.c_str(), rules.error().c_str());
+        SH_ERR("[SOUND] config/pad_audio.json: %s - no sound plays on the pad", rules.error().c_str());
         return {};
     }
-    return PadRoutes(rules.value(),
-                     [](std::string_view name) { return sh::ids::sound_number(std::string(name).c_str()); });
+    // Through the sound registry: a mod's own sounds have no number of the base game.
+    return PadRoutes(rules.value(), [](std::string_view name) { return Pc_SoundIdFind(std::string(name).c_str()); });
 }
 
 const PadRoutes& pad_routes() {
-    static const PadRoutes routes = load_pad_routes();
+    static PadRoutes routes;
+    static std::uint32_t epoch = sh::mods::kNeverRead;
+    if (sh::mods::data_stale(epoch)) {
+        routes = load_pad_routes();
+    }
     return routes;
 }
 
@@ -299,6 +315,8 @@ void world_fade_reset() {
     fade_state() = WorldFade{};
     ShSound_SetWorldGain(1.0f, 0.0f);
 }
+
+void pad_heartbeat() { DualSenseOutput::instance().beat(pad_routes().heartbeat()); }
 
 const SoundRules& game_sound_rules() {
     static const SoundRules rules = load_rules();

@@ -38,6 +38,8 @@ public:
     // Once a frame on the main thread. True while the actuators play here, so that the caller leaves the rumble alone.
     bool update(const Frame& frame);
     void shutdown();
+    // One stroke of Harry's heart, on the main thread; nothing while no sound goes to the pad.
+    void beat(const PadRoute& route);
 
     // For the console: what plays where; and a test tone, false when nothing plays it.
     std::string status() const;
@@ -83,6 +85,7 @@ private:
     std::uint32_t state_serial_ = 0;  // the link the pad's state was last sent for
     SDL_JoystickID state_id_ = 0;
     bool state_speaker_ = false;
+    bool speaker_on_ = false, haptics_on_ = false;  // what the sounds of this frame go to
 };
 
 }  // namespace sh::audio

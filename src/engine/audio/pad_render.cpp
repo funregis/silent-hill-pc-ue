@@ -31,6 +31,14 @@ constexpr double kMotorSeconds = 0.012;
 
 constexpr double kTestSeconds = 1.8;
 
+// A stroke of the heart: a tone that falls to its pitch while it dies away. The hand gets the tone itself; the pad's
+// speaker gives next to nothing that low, so it gets the third harmonic, bent until it has overtones of its own.
+constexpr double kPairSeconds = 0.55;  // the slowest pair of the heartbeat scripts is 0.5 s apart
+constexpr double kFirstBeatHz = 62.0, kSecondBeatHz = 84.0;
+constexpr double kBeatFallSeconds = 0.022, kBeatAttackSeconds = 0.004;
+constexpr double kFirstBeatSeconds = 0.075, kSecondBeatSeconds = 0.050;
+constexpr double kBeatFall = 1.3, kBeatBend = 2.4;
+
 float glide(double seconds, double rate) { return static_cast<float>(1.0 - std::exp(-1.0 / (seconds * rate))); }
 
 // Straight up to three quarters, then bent so that it stays under 1.
@@ -59,6 +67,12 @@ void PadRenderer::set_motors(std::uint8_t small_motor, std::uint8_t large_motor)
     large_.store(large_motor, std::memory_order_relaxed);
 }
 
+void PadRenderer::beat(float speaker, float haptic) {
+    beat_speaker_.store(speaker, std::memory_order_relaxed);
+    beat_haptic_.store(haptic, std::memory_order_relaxed);
+    beat_asked_.store(true, std::memory_order_release);
+}
+
 void PadRenderer::set_levels(float speaker, float haptics) {
     speaker_level_.store(std::clamp(speaker, 0.0f, 1.0f), std::memory_order_relaxed);
     haptic_level_.store(std::clamp(haptics, 0.0f, 1.0f), std::memory_order_relaxed);
@@ -74,6 +88,22 @@ PadBusFrame PadRenderer::next_input() {
         }
     }
     return frame;
+}
+
+PadFrame PadRenderer::next_beat(double rate) {
+    if (beat_time_ >= kBeatOver) {
+        return {};
+    }
+    const double hz =
+        (beat_second_ ? kSecondBeatHz : kFirstBeatHz) * (1.0 + kBeatFall * std::exp(-beat_time_ / kBeatFallSeconds));
+    const auto level =
+        static_cast<float>((1.0 - std::exp(-beat_time_ / kBeatAttackSeconds)) *
+                           std::exp(-beat_time_ / (beat_second_ ? kSecondBeatSeconds : kFirstBeatSeconds)));
+    beat_phase_ += hz / rate;
+    beat_time_ += 1.0 / rate;
+    const float hand = static_cast<float>(std::sin(beat_phase_ * kTurn)) * level * beat_to_haptic_;
+    const auto bent = static_cast<float>(std::tanh(kBeatBend * std::sin(3.0 * beat_phase_ * kTurn)));
+    return {bent * level * beat_to_speaker_, hand, hand};
 }
 
 void PadRenderer::render(PadFrame* out, std::uint32_t frames, double rate) {
@@ -101,6 +131,13 @@ void PadRenderer::render(PadFrame* out, std::uint32_t frames, double rate) {
     const float motor = glide(kMotorSeconds, rate);
     if (test_asked_.exchange(false, std::memory_order_acquire)) {
         test_time_ = 0.0;
+    }
+    if (beat_asked_.exchange(false, std::memory_order_acquire)) {
+        beat_second_ = !beat_second_ && beat_time_ < kPairSeconds;
+        beat_time_ = 0.0;
+        beat_phase_ = 0.0;
+        beat_to_speaker_ = beat_speaker_.load(std::memory_order_relaxed);
+        beat_to_haptic_ = beat_haptic_.load(std::memory_order_relaxed);
     }
 
     const auto feel = [&](Side& side, float in, float thump) {
@@ -134,6 +171,11 @@ void PadRenderer::render(PadFrame* out, std::uint32_t frames, double rate) {
         const float light = small_now_ * wave(small_phase_, kSmallMotorHz, rate);
         left += heavy + light * 0.5f;
         right += heavy * 0.7f + light;
+
+        const PadFrame beat = next_beat(rate);
+        speaker += beat.speaker;
+        left += beat.left;
+        right += beat.right;
 
         if (test_time_ >= 0.0) {
             const auto tone = static_cast<float>(std::sin(test_time_ * kTurn * 660.0));

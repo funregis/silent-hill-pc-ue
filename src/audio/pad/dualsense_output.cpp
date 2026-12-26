@@ -137,6 +137,7 @@ bool DualSenseOutput::update(const Frame& frame) {
     const bool linked = target_.id != 0 && linked_serial_.load(std::memory_order_acquire) == target_.serial;
     const Link link = linked ? link_.load(std::memory_order_acquire) : Link::None;
     if (link == Link::None) {
+        speaker_on_ = haptics_on_ = false;
         bus.want(false, false);
         renderer_.set_motors(0, 0);
         return false;
@@ -159,8 +160,20 @@ bool DualSenseOutput::update(const Frame& frame) {
     renderer_.set_levels(frame.speaker, frame.haptics);
     renderer_.set_motors(haptics && frame.vibration ? frame.small_motor : 0,
                          haptics && frame.vibration ? frame.large_motor : 0);
-    bus.want(speaker && frame.in_use, haptics && frame.vibration && frame.in_use);
+    speaker_on_ = speaker && frame.in_use;
+    haptics_on_ = haptics && frame.vibration && frame.in_use;
+    bus.want(speaker_on_, haptics_on_);
     return haptics;
+}
+
+void DualSenseOutput::beat(const PadRoute& route) {
+    const auto part = [](bool on, int level) {
+        return on ? static_cast<float>(level) / static_cast<float>(kPadUnity) : 0.0f;
+    };
+    const float speaker = part(speaker_on_, route.speaker), haptic = part(haptics_on_, route.haptic);
+    if (speaker > 0.0f || haptic > 0.0f) {
+        renderer_.beat(speaker, haptic);
+    }
 }
 
 void DualSenseOutput::shutdown() {

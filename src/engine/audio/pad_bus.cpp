@@ -67,11 +67,15 @@ Result<PadAudioRules> PadAudioRules::parse(std::string_view json_text) {
         }
         rules.lines[static_cast<int>(line->integer())] = r;
     }
+    const json::Value* heartbeat = doc.value().find("heartbeat");
+    if (heartbeat != nullptr && !route(*heartbeat, rules.heartbeat, error)) {
+        return R::fail("\"heartbeat\": " + error);
+    }
     return R::ok(std::move(rules));
 }
 
 PadRoutes::PadRoutes(const PadAudioRules& rules, const std::function<int(std::string_view)>& sound_number)
-    : lines_(rules.lines) {
+    : lines_(rules.lines), heartbeat_(rules.heartbeat) {
     for (const auto& [name, r] : rules.sounds) {
         const int id = sound_number(name);
         if (id >= 0) {

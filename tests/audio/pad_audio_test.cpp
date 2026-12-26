@@ -6,12 +6,15 @@
 #include "engine/audio/pad_bus.h"
 #include "engine/audio/pad_packet.h"
 #include "engine/audio/pad_render.h"
+#include "engine/audio/sound_registry.h"
+#include "engine/gameflow/flow_data.h"
 #include "formats/common/json.h"
 
 #include <opus.h>
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <memory>
@@ -84,6 +87,47 @@ SH_TEST(pad_audio_rules_name_sounds_of_the_game) {
     SH_CHECK(routes.line(54).speaker > 0 && !routes.line(55).any());
     SH_CHECK(!PadAudioRules::parse(R"({"sounds": {"a": {"speaker": 300}}, "voice_lines": []})"));
     SH_CHECK(!PadAudioRules::parse(R"({"sounds": {}})"));
+    for (const char* loud : {"handgun_shot", "shotgun_shot", "hunting_rifle_shot", "darkness_hum", "darkness_drone"}) {
+        const PadRoutes one(rules.value(), [&](std::string_view name) { return name == loud ? 7 : -1; });
+        SH_CHECK(one.effect(7).speaker > 0 && one.effect(7).haptic > 0);
+    }
+    SH_CHECK(routes.heartbeat().speaker > 0 && routes.heartbeat().haptic > 0);
+    const auto quiet = PadAudioRules::parse(R"({"sounds": {}, "voice_lines": []})");
+    SH_CHECK(quiet && !quiet.value().heartbeat.any());
+    SH_CHECK(!PadAudioRules::parse(R"({"sounds": {}, "voice_lines": [], "heartbeat": {"speaker": -1}})"));
+}
+
+SH_TEST(pad_audio_mod_sends_its_own_sounds) {
+    namespace fs = std::filesystem;
+    const fs::path mods = fs::temp_directory_path() / "sh_tests_pad_audio_mods";
+    const auto write = [&](const char* path, const char* text) {
+        fs::create_directories((mods / "whispers" / path).parent_path());
+        std::ofstream(mods / "whispers" / path, std::ios::binary) << text;
+    };
+    fs::remove_all(mods);
+    write("mod.json", R"({"id": "whispers", "version": "1.0.0", "gameplay": true})");
+    std::ofstream(mods / "load_order.json") << R"({"format": 1, "mods": [{"id": "whispers", "enabled": true}]})";
+    write("sounds/whispers.json", R"({"sounds": {"whispers_call": {"file": "sounds/call.wav"}}})");
+    write("config/pad_audio.json", R"({"sounds": {"whispers_call": {"speaker": 50, "room": 25},
+                                                  "radio_static_loop": {"speaker": 0}}})");
+    const std::string gamedata = std::string(SH_PROJECT_ROOT) + "/gamedata";
+    std::vector<std::string> warnings;
+    const auto text = sh::gameflow::read_config_file(gamedata, mods, "pad_audio.json", nullptr, warnings);
+    const auto rules = PadAudioRules::parse(text ? text.value() : "");
+    SH_CHECK(warnings.empty());
+    const auto registry = SoundRegistry::load(gamedata, mods, warnings);
+    fs::remove_all(mods);
+    SH_CHECK(rules && registry);
+    if (!rules || !registry) return;
+    const PadRoutes routes(rules.value(), [&](std::string_view name) {
+        return name == "radio_static_loop" ? 1 : name == "handgun_shot" ? 2 : registry.value().id(name);
+    });
+    const int call = registry.value().id("whispers_call");
+    SH_CHECK(call >= SoundRegistry::kFileIdFirst);
+    SH_CHECK(routes.effect(call) == (PadRoute{kPadUnity / 2, kPadUnity / 4, 0}));
+    // The game's own rules stay, with what the mod changes in them.
+    SH_CHECK(routes.effect(1).speaker == 0 && routes.effect(1).haptic > 0);
+    SH_CHECK(routes.effect(2).speaker > 0 && routes.line(54).speaker > 0 && routes.heartbeat().speaker > 0);
 }
 
 SH_TEST(pad_audio_mix_is_untouched_while_nothing_takes_it) {
@@ -195,6 +239,30 @@ SH_TEST(pad_audio_render_motors_and_levels) {
         return std::fabs(f.left) <= 1.0f && std::fabs(f.right) <= 1.0f && std::fabs(f.speaker) <= 1.0f;
     }));
     SH_CHECK(rms(out, &PadFrame::speaker) > 0.1);
+}
+
+SH_TEST(pad_audio_heartbeat) {
+    PadBus bus;
+    PadRenderer renderer(bus);
+    std::vector<PadFrame> first(9600), second(9600), after(9600), alone(9600);
+    renderer.beat(1.0f, 1.0f);
+    renderer.render(first.data(), 9600, 48000.0);
+    renderer.beat(1.0f, 1.0f);
+    renderer.render(second.data(), 9600, 48000.0);
+    renderer.render(after.data(), 9600, 48000.0);
+    SH_CHECK(rms(first, &PadFrame::speaker) > 0.2 && rms(first, &PadFrame::left) > 0.1);
+    SH_CHECK(rms(second, &PadFrame::speaker) > 0.15);
+    SH_CHECK(rms(second, &PadFrame::speaker) < rms(first, &PadFrame::speaker));
+    SH_CHECK(rms(after, &PadFrame::speaker) < 0.02);
+    // No click: it starts from silence.
+    SH_CHECK(std::fabs(first.front().speaker) < 0.01f);
+    // The next pair starts with the first stroke again, and each part only plays where it is asked for.
+    std::vector<PadFrame> rest(48000);
+    renderer.render(rest.data(), 48000, 48000.0);
+    renderer.beat(1.0f, 0.0f);
+    renderer.render(alone.data(), 9600, 48000.0);
+    SH_CHECK(std::fabs(rms(alone, &PadFrame::speaker) - rms(first, &PadFrame::speaker)) < 0.001);
+    SH_CHECK(rms(alone, &PadFrame::left) == 0.0);
 }
 
 SH_TEST(pad_audio_bluetooth_reports) {

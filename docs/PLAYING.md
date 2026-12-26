@@ -81,7 +81,7 @@ The controller mapping and the control styles are in *Options > Controls*. The m
 
 ### PlayStation 5 controller
 
-With a DualSense or DualSense Edge the game plays some sounds from the controller's own speaker (the radio's static, Harry's heavy breath, crying, the telephone, the clicks of an empty gun) and turns its haptic actuators into a third output: steps, doors, blows and shots are felt with the shape of their sound. *Options > Controls* has a level for each, *Controller Speaker* and *Haptic Feedback*; at 0 % the sounds stay in the room and the vibration is the ordinary one. *Vibration* off also turns the haptics off.
+With a DualSense or DualSense Edge the game plays some sounds from the controller's own speaker (the radio's static, Harry's heavy breath, crying, the telephone, Harry's shots and the clicks of an empty gun, the siren that brings the nightmare, and Harry's heartbeat when he is hurt) and turns its haptic actuators into a third output: steps, doors, blows and shots are felt with the shape of their sound. *Options > Controls* has a level for each, *Controller Speaker* and *Haptic Feedback*; at 0 % the sounds stay in the room and the vibration is the ordinary one. *Vibration* off also turns the haptics off.
 
 - **USB**: the controller is a sound device of the system, and the game opens it by itself. Leave another device as the system's default output: while the controller is the default, no sound is moved to its speaker. The system's volume for the controller counts.
 - **Bluetooth**: the sound goes to the controller directly, at a volume of its own; no setting of the system is needed.
