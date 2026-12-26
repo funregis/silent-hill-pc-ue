@@ -85,7 +85,7 @@ public:
     // Whether a keyed voice passes the main volume and the world fade by (keyed exempt).
     bool voice_kept(int voice);
 
-    // Own files of the sound registry (sound_registry.h): `path` is a WAV on disk (cached by path), `tag` the
+    // Own files of the sound registry (sound_registry.h): `path` is a WAV on disk (the recent ones stay decoded), `tag` the
     // sound id, volumes in the units of the key-on calls (0..0x3FFF), `semitones` on top of the file's rate.
     // False when the file cannot be read.
     bool play_file(const std::filesystem::path& path, int tag, int left, int right, float semitones, bool loop);
@@ -165,7 +165,10 @@ private:
         std::shared_ptr<const std::vector<std::int16_t>> pcm;
         int channels = 1;
         std::uint32_t rate = 44100;
+        std::uint64_t used = 0;  // files_started_ at its last start
     };
+    // Lets the sounds longest unused go once the cache is over its size; a voice that plays one keeps its samples.
+    void trim_file_cache();
     std::map<std::string, FilePcm> file_cache_;
     std::uint64_t files_started_ = 0;
     int music_slot_ = 3;

@@ -68,6 +68,7 @@ void make_zip(const fs::path& file, const std::vector<std::pair<std::string, std
     size_t size = 0;
     SH_CHECK(mz_zip_writer_finalize_heap_archive(&zip, &buf, &size));
     std::string bytes(static_cast<const char*>(buf), size);
+    mz_free(buf);
     mz_zip_writer_end(&zip);
     // The writer sets no file type: patch the central directory records of the links.
     for (std::size_t at = 0; (at = bytes.find("PK\x01\x02", at)) != std::string::npos; at += 4) {

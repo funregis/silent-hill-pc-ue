@@ -37,16 +37,18 @@ public:
     using Work = std::function<std::optional<T>()>;
 
     // Runs `work` on a worker. `key` tells what it was made from (a file's full path), for the caller to compare.
+    // Work whose task was let go before a worker began it is never done: a map left behind has hundreds of pictures
+    // waiting, and each would still take its memory and its time.
     static std::shared_ptr<BackgroundTask> start(Work work, std::string key = {}, bool urgent = false) {
         auto task = std::shared_ptr<BackgroundTask>(new BackgroundTask(std::move(work), std::move(key)));
-        run_in_background([task] { task->run(); }, urgent);
+        post(task, urgent);
         return task;
     }
 
     // Puts a task that no worker has begun yet before the work that is not urgent: something on the screen now waits
     // for what was started ahead of its use.
     static void hurry(const std::shared_ptr<BackgroundTask>& task) {
-        run_in_background([task] { task->run(); }, true);
+        post(task, true);
     }
 
     // Reads the file at `path` (a full path, also the key) and parses its bytes with `parse`; the result is empty
@@ -79,6 +81,14 @@ public:
     }
 
 private:
+    static void post(const std::shared_ptr<BackgroundTask>& task, bool urgent) {
+        run_in_background(
+            [waiting = std::weak_ptr<BackgroundTask>(task)] {
+                if (const std::shared_ptr<BackgroundTask> wanted = waiting.lock()) wanted->run();
+            },
+            urgent);
+    }
+
     BackgroundTask(Work work, std::string key) : work_(std::move(work)), key_(std::move(key)) {}
 
     void run() {

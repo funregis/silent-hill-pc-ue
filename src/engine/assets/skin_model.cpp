@@ -15,6 +15,7 @@
 #include <type_traits>
 #include <iterator>
 #include <map>
+#include <new>
 #include <optional>
 #include <thread>
 
@@ -80,11 +81,16 @@ bool extras_flag(const std::string& extras, std::string_view key) {
 }
 
 std::optional<std::vector<std::uint8_t>> read_file(const fs::path& path) {
-    std::ifstream in(path, std::ios::binary);
+    std::ifstream in(path, std::ios::binary | std::ios::ate);
     if (!in) {
         return std::nullopt;
     }
-    std::vector<std::uint8_t> out((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    // In one read: byte by byte a character's large pictures took longer to read than to unpack.
+    const std::streamoff size = in.tellg();
+    std::vector<std::uint8_t> out(size > 0 ? static_cast<std::size_t>(size) : 0);
+    in.seekg(0);
+    in.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(out.size()));
+    out.resize(static_cast<std::size_t>(std::max<std::streamsize>(in.gcount(), 0)));
     return out;
 }
 
@@ -572,10 +578,16 @@ Result<SkinModel> load_skin_model(const fs::path& file, const TextureResolver& r
         std::atomic<std::size_t> next{0};
         const auto work = [&] {
             for (std::size_t i; (i = next.fetch_add(1)) < jobs.size();) {
-                const auto bytes = texture_bytes(jobs[i]->file);
-                if (!bytes || !decode_rgba(*bytes, *jobs[i])) jobs[i]->rgba.clear();
                 if (derive != nullptr) jobs[i]->recolor = derive->recolor;
-                recolor_rgba(jobs[i]->rgba, jobs[i]->width, jobs[i]->height, jobs[i]->recolor);
+                // Without memory for it a picture is missing, as one that cannot be read: on a thread of the pool the
+                // failure would end the game.
+                try {
+                    const auto bytes = texture_bytes(jobs[i]->file);
+                    if (!bytes || !decode_rgba(*bytes, *jobs[i])) jobs[i]->rgba.clear();
+                    recolor_rgba(jobs[i]->rgba, jobs[i]->width, jobs[i]->height, jobs[i]->recolor);
+                } catch (const std::bad_alloc&) {
+                    jobs[i]->rgba = {};
+                }
             }
         };
         const std::size_t threads = std::min<std::size_t>({jobs.size(), std::max(1u, std::thread::hardware_concurrency()), 6});

@@ -55,6 +55,7 @@ constexpr std::uint32_t kMaxUniformSlots = 8;
 constexpr std::uint32_t kMaxStorageSlots = 4;
 constexpr VkDeviceSize kUniformChunk = VkDeviceSize{4} << 20;
 constexpr VkDeviceSize kStagingChunk = VkDeviceSize{8} << 20;
+constexpr std::uint32_t kIdleChunkFrames = 120;  // of one frame slot
 constexpr std::uint64_t kFenceTimeoutNs = 10'000'000'000ull;
 // A hidden or occluded window may never give an image under FIFO: the frame is skipped instead of hanging.
 constexpr std::uint64_t kAcquireTimeoutNs = 1'000'000'000ull;
@@ -311,6 +312,8 @@ struct HostChunk {
     VmaAllocation alloc = nullptr;
     std::byte* mapped = nullptr;
     VkDeviceSize size = 0;
+    std::uint32_t idle = 0;  // frames in a row that did not need it
+    bool touched = false;    // something was handed out of it since the reset
 };
 
 struct Ring {
@@ -665,7 +668,16 @@ private:
     void collectGarbage();
     bool allocHost(Ring& ring, VkBufferUsageFlags usage, VkDeviceSize chunkSize, VkDeviceSize size, VkDeviceSize align,
                    VkDeviceSize reserve, Slice* out);
+    // Only once the frame that used the ring is done. A chunk no frame needed for a while goes: the uploads of a map
+    // with large pictures left hundreds of megabytes behind for the rest of the session.
     void resetRing(Ring& ring) {
+        std::erase_if(ring.chunks, [&](HostChunk& c) {
+            c.idle = c.touched ? 0 : c.idle + 1;
+            c.touched = false;
+            if (c.idle < kIdleChunkFrames) return false;
+            vmaDestroyBuffer(allocator_, c.buffer, c.alloc);
+            return true;
+        });
         ring.current = 0;
         ring.offset = 0;
         ring.used = false;
@@ -2535,6 +2547,7 @@ bool VulkanDevice::allocHost(Ring& ring, VkBufferUsageFlags usage, VkDeviceSize 
     ring.current = index;
     ring.offset = offset + size;
     ring.used = true;
+    ring.chunks[index].touched = true;
     out->chunk = index;
     out->offset = offset;
     out->ptr = ring.chunks[index].mapped + offset;
@@ -3119,7 +3132,7 @@ void VulkanList::uploadTextureLevel(TextureH texture, std::uint32_t level, const
     if (pixels.size() < size) return;
     Slice s;
     if (!dev_.allocHost(dev_.frame().staging, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kStagingChunk, size, 16, 0, &s)) return;
-    std::memcpy(s.ptr, pixels.data(), size);
+    parallel_copy(s.ptr, pixels.data(), size);
     dev_.textureUploadBytes_ += size;
     ++dev_.counts_.textureUploads;
     dev_.counts_.uploadBytes += size;

@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdlib>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -88,6 +89,21 @@ SH_TEST(bc7_odd_sides_and_short_pictures) {
     SH_CHECK(sc::bc7_size(5, 1) == 32 && sc::bc7_size(1, 1) == 16);
     SH_CHECK(sc::encode_bc7(std::vector<std::uint8_t>(5 * 3 * 4, 200), 5, 3).size() == 32);
     SH_CHECK(sc::encode_bc7(std::vector<std::uint8_t>(8), 4, 4).empty());
+}
+
+SH_TEST(bc7_decode_gives_the_picture_back) {
+    for (const auto& [w, h] : {std::pair{32, 16}, std::pair{5, 3}, std::pair{1, 1}}) {
+        std::vector<std::uint8_t> px;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x)
+                for (const int v : {x * 8, x * 4 + 60, 255 - x * 7, 255}) px.push_back(static_cast<std::uint8_t>(v));
+        const auto back = sc::decode_bc7(sc::encode_bc7(px, w, h), w, h);
+        SH_CHECK(back.size() == px.size());
+        if (back.size() != px.size()) continue;
+        for (int c = 0; c < 4; ++c) SH_CHECK(worst(px, back, c) <= 3);
+    }
+    SH_CHECK(sc::decode_bc7(std::vector<std::uint8_t>(15), 4, 4).empty());
+    SH_CHECK(sc::decode_bc7({}, 0, 0).empty());
 }
 
 // Packed only when it is wanted and the device takes it, and only a picture larger than a page of the disc.

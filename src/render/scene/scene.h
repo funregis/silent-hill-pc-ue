@@ -454,6 +454,9 @@ void set_texture_blocks(bool on);
 void allow_texture_blocks(bool taken);
 // Makes the mip chain of a `mipmapped` picture ahead of its upload, packed by set_texture_blocks. For the workers.
 void prepare_levels(SceneTexture& t);
+// Lets the pixels of a picture packed by prepare_levels go: its blocks are all an upload needs, a third of the memory
+// the picture took with them. For the pictures of characters, which stay in memory and whose texels nothing reads.
+void keep_blocks_only(SceneTexture& t);
 void warm_map_textures();
 // Whether the video memory has room for them (the renderer tells; none are read before it did).
 void allow_texture_warmup(bool room);

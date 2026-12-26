@@ -15,6 +15,7 @@
 #include <chrono>
 #include <deque>
 #include <map>
+#include <new>
 #include <set>
 #include <thread>
 #include <unordered_set>
@@ -492,6 +493,12 @@ void prepare_levels(SceneTexture& t) {
     t.levels = {};
 }
 
+void keep_blocks_only(SceneTexture& t) {
+    if (t.blocks.empty()) return;
+    t.rgba = {};
+    t.reduced_picture = {};
+}
+
 void set_texture_warmup(std::size_t bytes) { store().warm_limit = bytes; }
 
 void allow_texture_warmup(bool room) { store().warm_room = room; }
@@ -609,15 +616,18 @@ void prefetch_textures(std::span<const std::pair<std::string, int>> wanted) {
     auto work = [&] {
         for (std::size_t i; (i = next.fetch_add(1)) < jobs.size();) {
             Job& j = jobs[i];
-            auto decoded = decode_scene_texture(
-                *j.png, j.tim ? std::span<const std::uint8_t>(*j.tim) : std::span<const std::uint8_t>(), j.key.second);
-            if (!decoded) {
-                j.error = decoded.error();
-                continue;
+            // As in BackgroundTask: on a thread of the pool a failed allocation would end the game.
+            try {
+                auto decoded = decode_whole(*j.png, j.tim, j.key.second, j.mipmapped);
+                if (decoded)
+                    j.out = std::move(decoded.value());
+                else
+                    j.error = decoded.error();
+            } catch (const std::bad_alloc&) {
+                j.out.reset();
+                j.error = "not enough memory";
             }
-            j.out = sized_texture(std::move(decoded.value()));
-            j.out->mipmapped = j.mipmapped || hi_res(*j.out);
-            prepare_levels(*j.out);
+            j.png.reset();
         }
     };
     const std::size_t threads =
@@ -716,7 +726,7 @@ bool video_memory_shared() { return store().shared_device; }
 
 void add_prelit_texture(std::uint64_t key, std::shared_ptr<const SceneTexture> texture) {
     Store& s = store();
-    if (key == 0 || !texture || texture->rgba.empty()) return;
+    if (key == 0 || !texture || (texture->rgba.empty() && texture->blocks.empty())) return;
     if (s.prelit_textures.emplace(key, std::move(texture)).second) s.prelit_ahead.push_back(key);
 }
 

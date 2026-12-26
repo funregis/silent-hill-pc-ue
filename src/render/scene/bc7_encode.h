@@ -25,4 +25,7 @@ void encode_bc7_block(const std::uint8_t texels[64], std::uint8_t out[16]);
 // fill its block.
 std::vector<std::uint8_t> encode_bc7(std::span<const std::uint8_t> rgba, int width, int height);
 
+// The picture of encode_bc7's blocks as RGBA8 rows; empty when there are fewer blocks than it has.
+std::vector<std::uint8_t> decode_bc7(std::span<const std::uint8_t> blocks, int width, int height);
+
 }  // namespace sh::scene

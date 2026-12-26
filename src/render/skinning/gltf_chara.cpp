@@ -92,6 +92,8 @@ struct Model {
     // By texture: the picture as the scene takes it, mip chain included (its pixels moved out of `skin`). Null for one
     // read again since (refresh_textures).
     std::vector<std::shared_ptr<const sh::scene::SceneTexture>> pictures;
+    std::uint64_t serial = 0;  // names its pictures in the scene (texture_key)
+    std::uint64_t used = 0;    // the last game update that wanted or drew it (let_unused_go)
     int upload_waits = 0;  // draws that still wait for the pictures to be uploaded (find_model)
 };
 
@@ -132,10 +134,16 @@ struct Instance {
     std::array<std::array<double, 3>, kMaxBones> shift{};
 };
 
-// The scene's key of a model's texture: the model's address and the texture's index.
+// The scene's key of a model's texture: the model's number and the texture's index. Not its address: another model
+// may get that once this one is let go, and a renderer would show it with the old pictures.
 std::uint64_t texture_key(const Model& m, int texture) {
-    return (static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(&m)) << 8) |
-           static_cast<std::uint64_t>(texture + 1);
+    return (m.serial << 8) | static_cast<std::uint64_t>(texture + 1);
+}
+
+// Game updates so far (prefetch_models).
+std::uint64_t& updates() {
+    static std::uint64_t count = 0;
+    return count;
 }
 
 std::vector<std::unique_ptr<Model>>& models() {
@@ -338,6 +346,7 @@ void make_pictures(Model& m) {
         // As add_prelit_texture decides: larger than a page of the disc is a replacement picture.
         t->mipmapped = t->width > 256 || t->height > 256;
         sh::scene::prepare_levels(*t);
+        sh::scene::keep_blocks_only(*t);
         m.pictures.push_back(std::move(t));
     }
 }
@@ -413,6 +422,9 @@ Model& finish_load(Loading l) {
                      kMaxBones);
         m->skin.reset();
     }
+    static std::uint64_t serials = 0;
+    m->serial = ++serials;
+    m->used = updates();
     models().push_back(std::move(m));
     Model& in = *models().back();
     if (!in.skin) return in;
@@ -456,6 +468,7 @@ Model* find_model(const std::string& key, bool wait, bool& on_its_way) {
     for (auto& m : list) {
         if (m->key == key) {
             if (!m->skin) return nullptr;
+            m->used = updates();
             on_its_way = !wait && uploading(*m);
             return on_its_way ? nullptr : m.get();
         }
@@ -955,14 +968,36 @@ extern "C" void Pc_GltfChara_Draw(const void* skeleton, void* boneFrames, void* 
 
 namespace sh::gltf_chara {
 
+namespace {
+
+// A model no loaded character type stands for and nothing drew for this long (five minutes) goes with its pictures.
+// Each character met stayed for the rest of the session, a detailed one with hundreds of megabytes in memory and on
+// the graphics card, and past kMaxModels the next ones were not drawn. One that comes back is read ahead again.
+constexpr std::uint64_t kUnusedUpdates = 5 * 60 * 60;
+
+void let_unused_go() {
+    const std::uint64_t now = updates();
+    std::erase_if(models(), [now](const std::unique_ptr<Model>& m) {
+        if (!m->skin || m.get() == instance().model || now - m->used < kUnusedUpdates) return false;
+        for (std::size_t i = 0; i < m->skin->textures.size(); ++i)
+            sh::scene::refresh_prelit_texture(texture_key(*m, static_cast<int>(i)));
+        std::fprintf(stderr, "[MODEL] %s: not drawn for a while, released\n", m->key.c_str());
+        return true;
+    });
+}
+
+}  // namespace
+
 void prefetch_models() {
+    ++updates();
     static std::vector<std::string> wanted;
     wanted.clear();
     sh::chara::CharaModels::coming_model_glbs(wanted);
     for (const std::string& key : wanted) {
         const auto same = [&key](const auto& m) { return m.key == key; };
-        if (std::any_of(loading().begin(), loading().end(), same) ||
-            std::any_of(models().begin(), models().end(), [&](const auto& m) { return same(*m); }) ||
+        const auto known = std::find_if(models().begin(), models().end(), [&](const auto& m) { return same(*m); });
+        if (known != models().end()) (*known)->used = updates();
+        if (known != models().end() || std::any_of(loading().begin(), loading().end(), same) ||
             static_cast<int>(models().size() + loading().size()) >= kMaxModels)
             continue;
         if (!start_load(key)) {
@@ -981,6 +1016,7 @@ void prefetch_models() {
         coming.erase(coming.begin() + static_cast<std::ptrdiff_t>(i));
         finish_load(std::move(done));
     }
+    let_unused_go();
 }
 
 std::unique_ptr<sh::assets::SkinModel> read_model(const std::string& key) {

@@ -2,6 +2,7 @@
 
 #include "formats/common/parallel.h"
 #include "render/scene/area_cells.h"
+#include "render/scene/bc7_encode.h"
 #include "render/scene/fog_cutoff.h"
 #include "render/scene/materials.h"
 #include "render/scene/scene.h"
@@ -752,10 +753,22 @@ struct SceneRenderer::Impl {
     // Every texture is its own device texture at its own size (any size, power of two or not). Above what the device
     // takes it is scaled down rather than dropped: a replacement picture too big for the GPU still draws.
     Result<TextureH> upload_texture(CommandList& cmd, const SceneTexture& source, std::string_view name) {
-        if (source.width <= 0 || source.height <= 0 ||
-            source.rgba.size() < static_cast<std::size_t>(source.width) * source.height * 4)
-            return Result<TextureH>::fail(std::string(name) + ": no pixels");
+        const auto complete = [](const SceneTexture& t) {
+            return t.width > 0 && t.height > 0 &&
+                   t.rgba.size() >= static_cast<std::size_t>(t.width) * t.height * 4;
+        };
         const int limit = static_cast<int>(std::min<std::uint32_t>(device.caps().maxTextureSize, 1u << 30));
+        const bool fits = limit <= 0 || (source.width <= limit && source.height <= limit);
+        if (!complete(source) && !(fits && !source.blocks.empty() && device.caps().blockTextures)) {
+            // Only the blocks were kept (keep_blocks_only), and this device cannot take them.
+            SceneTexture whole;
+            whole.width = source.width;
+            whole.height = source.height;
+            whole.mipmapped = source.mipmapped;
+            if (!source.blocks.empty()) whole.rgba = decode_bc7(source.blocks.front(), source.width, source.height);
+            if (!complete(whole)) return Result<TextureH>::fail(std::string(name) + ": no pixels");
+            return upload_texture(cmd, whole, name);
+        }
         std::optional<SceneTexture> scaled;
         if (limit > 0 && (source.width > limit || source.height > limit)) scaled = fit_texture(source, limit);
         for (;;) {
@@ -795,7 +808,7 @@ struct SceneRenderer::Impl {
             }
             // A backend that reports no limit: halve until it fits. Where the limit is known and the size is within
             // it, the refusal is not about the size; the caller tries the full size again later.
-            if (limit > 0 || (t.width <= 1 && t.height <= 1)) return tex;
+            if (limit > 0 || (t.width <= 1 && t.height <= 1) || !complete(t)) return tex;
             scaled = fit_texture(t, std::max(1, std::max(t.width, t.height) / 2));
         }
     }

@@ -9,6 +9,19 @@
 #include <cmath>
 #include <cstring>
 
+// The vendored decoder, private to this file; only its BC7 part is used.
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#pragma GCC diagnostic ignored "-Wpedantic"
+#endif
+#define BCDEC_IMPLEMENTATION
+#define BCDEC_STATIC
+#include "bcdec/include/bcdec.h"
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
+
 namespace sh::scene {
 
 namespace {
@@ -260,6 +273,25 @@ std::vector<std::uint8_t> encode_bc7(std::span<const std::uint8_t> rgba, int wid
     parallel_ranges(static_cast<std::size_t>((height + 3) / 4), 16, [&](std::size_t begin, std::size_t end) {
         for (std::size_t y = begin; y < end; ++y) row(static_cast<int>(y));
     });
+    return out;
+}
+
+std::vector<std::uint8_t> decode_bc7(std::span<const std::uint8_t> blocks, int width, int height) {
+    if (width <= 0 || height <= 0 || blocks.size() < bc7_size(width, height)) return {};
+    std::vector<std::uint8_t> out(static_cast<std::size_t>(width) * height * 4);
+    const int across = (width + 3) / 4;
+    for (int by = 0; by * 4 < height; ++by) {
+        for (int bx = 0; bx < across; ++bx) {
+            // The decoder reads a block as two 64-bit words.
+            alignas(8) std::uint8_t block[16];
+            std::uint8_t texels[64];
+            std::memcpy(block, blocks.data() + (static_cast<std::size_t>(by) * across + bx) * 16, 16);
+            bcdec_bc7(block, texels, 16);
+            const std::size_t keep = static_cast<std::size_t>(std::min(4, width - bx * 4)) * 4;
+            for (int y = 0; y < std::min(4, height - by * 4); ++y)
+                std::memcpy(out.data() + (static_cast<std::size_t>(by * 4 + y) * width + bx * 4) * 4, texels + y * 16, keep);
+        }
+    }
     return out;
 }
 
