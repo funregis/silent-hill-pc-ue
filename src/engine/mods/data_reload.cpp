@@ -30,7 +30,7 @@ constexpr std::string_view kRestartPrefixes[] = {"shaders/", "fonts/", "convert/
 constexpr std::string_view kRestartFiles[] = {
     "config/boot.json",        "config/boot_audio.json", "config/main_frame.json", "config/packet_arena.json",
     "config/sound_driver.json", "config/chara_vram.json", "config/frame_gate.json", "config/scene_owner.json",
-    "config/mesh_draw.json",
+    "config/mesh_draw.json",   "config/pad_audio.json",
     // The sound driver's tables are read by the audio side while it plays; the run-long map words hold their values.
     "config/sound_tables.json", "config/map_globals.json",
 };

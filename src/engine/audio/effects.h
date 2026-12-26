@@ -54,6 +54,8 @@ public:
     // Voices keyed while set are left out of the game's main volume (the pause menu's cues sound under its mute).
     void set_main_exempt(bool on) { exempt_ = on; }
     void set_world_exempt(bool on) { world_exempt_ = on; }
+    // Voices keyed from now on go to the pad as `route` says.
+    void set_pad_route(const PadRoute& route) { synth_.set_key_on_route(route); }
 
     KeyStatus key_status(int voice) const { return synth_.key_status(voice); }
     bool port_busy(int voice) const { return ports_[static_cast<std::size_t>(voice)].busy != 0; }

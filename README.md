@@ -39,6 +39,13 @@ Everything below is on by default unless it says otherwise. What changes the rul
 
 In a multiplayer game the weapon wheel and the blows never slow the clock down, so the players stay together.
 
+### PlayStation 5 controller
+
+- **The controller's speaker**: the pocket radio's static, Harry's breath, the crying and meowing in the distance, the telephone and the empty gun come out of the DualSense in your hands (`pad_speaker`).
+- **Haptics**: steps, blows, shots, doors and machines are felt as waves of their own, on the side they come from, instead of two motors turning (`pad_haptics`).
+
+It works over USB and Bluetooth, both are in *Options > Controls*, and mods choose the sounds (`gamedata/config/pad_audio.json`). See [docs/PLAYING.md](docs/PLAYING.md#playstation-5-controller).
+
 ### Picture
 
 - **Ray tracing**: a new denoiser that follows moving objects, steadier light from the lamps of the map, relief on surfaces and damp ground.

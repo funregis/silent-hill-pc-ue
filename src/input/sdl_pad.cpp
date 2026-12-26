@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "input/sdl_pad.h"
 
+#include "audio/pad/dualsense_output.h"
 #include "engine/config/pc_config.h"
 #include "engine/debug/console_host.h"
 #include "engine/log/sh_log.h"
@@ -507,6 +508,7 @@ void PadSystem::update()
             int target = activeSlot_;
             if (target < 0 || target >= kPorts || !live(target))
                 target = 0;
+            dualSense(target);
             if (rumbleTable_[0] && rumbleLength_[0] > 0 && live(target))
                 rumble(target, rumbleTable_[0], rumbleLength_[0]);
             phoneRumble(target);
@@ -568,13 +570,13 @@ void PadSystem::setRumbleBuffer(int port, std::uint8_t* table, int length)
         return;
     rumbleTable_[port] = table;
     rumbleLength_[port] = table ? length : 0;
-    if (rumbleLength_[port] == 0 && slots_[port].gamepad)
+    if (rumbleLength_[port] == 0 && slots_[port].gamepad && port != waveformSlot_)
         SDL_RumbleGamepad(slots_[port].gamepad, 0, 0, 0);
 }
 
 void PadSystem::rumble(int pad, const std::uint8_t* table, int length)
 {
-    if (length <= 0 || pad < 0 || pad >= kPorts)
+    if (length <= 0 || pad < 0 || pad >= kPorts || pad == waveformSlot_)
         return;
     Uint16 high = static_cast<Uint16>(table[0] * 255);
     Uint16 low = length > 1 ? static_cast<Uint16>(table[1] * 255) : 0;
@@ -585,6 +587,40 @@ void PadSystem::rumble(int pad, const std::uint8_t* table, int length)
         high = 4096;
     if (slots_[pad].gamepad)
         SDL_RumbleGamepad(slots_[pad].gamepad, low, high, 200);
+}
+
+void PadSystem::dualSense(int target)
+{
+    using sh::audio::DualSenseOutput;
+    DualSenseOutput::Frame frame;
+    if (live(target) && DualSenseOutput::supports(slots_[target].gamepad))
+    {
+        frame.pad = slots_[target].gamepad;
+        frame.id = slots_[target].instance;
+    }
+    // The buffer is empty while the game's Vibration option is off or the vibration is paused.
+    const int length = rumbleTable_[0] ? rumbleLength_[0] : 0;
+    frame.vibration = length > 0;
+    frame.small_motor = length > 0 ? rumbleTable_[0][0] : 0;
+    frame.large_motor = length > 1 ? rumbleTable_[0][1] : 0;
+    frame.in_use = pad_pressed_last();
+    frame.speaker = sh::config::settings().padSpeaker;
+    frame.haptics = sh::config::settings().padHaptics;
+    waveformSlot_ = DualSenseOutput::instance().update(frame) ? target : -1;
+}
+
+void PadSystem::release()
+{
+    sh::audio::DualSenseOutput& output = sh::audio::DualSenseOutput::instance();
+    sh::audio::DualSenseOutput::Frame frame;
+    if (live(activeSlot_))
+    {
+        frame.pad = slots_[activeSlot_].gamepad;
+        frame.id = slots_[activeSlot_].instance;
+    }
+    output.update(frame);
+    output.shutdown();
+    waveformSlot_ = -1;
 }
 
 #if defined(SDL_PLATFORM_ANDROID)
@@ -760,6 +796,7 @@ void on_pad_added(std::uint32_t instance) { PadSystem::instance().onDeviceAdded(
 void on_pad_removed(std::uint32_t instance) { PadSystem::instance().onDeviceRemoved(SDL_JoystickID(instance)); }
 void share_pads(int player, int (*owner)(int, int)) { PadSystem::instance().share(player, owner); }
 void update_pads() { PadSystem::instance().update(); }
+void release_pads() { PadSystem::instance().release(); }
 void set_keyboard_action_source(KeyboardActionSource source) { PadSystem::instance().setActionSource(source); }
 void set_touch_source(TouchSource source) { PadSystem::instance().setTouchSource(source); }
 void set_touch_skip(TouchSkip skip) { PadSystem::instance().setTouchSkip(skip); }

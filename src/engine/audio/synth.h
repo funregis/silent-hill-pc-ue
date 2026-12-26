@@ -12,6 +12,7 @@
 // Key status follows the sound library's bookkeeping, which voice allocation depends on: a "keyed" bit per voice
 // (set by key on, cleared by key off) combined with the envelope level.
 
+#include "engine/audio/pad_bus.h"
 #include "engine/audio/sound_bank.h"
 
 #include <array>
@@ -77,14 +78,18 @@ public:
     // Voices keyed on while `tag` is current carry it; render() mixes only voices whose tag is in `mix_tags`, and
     // feeds only those to the reverb. Used to render the spill of one pass of a loop into the next (music_render).
     void set_key_on_tag(std::uint8_t tag) { key_on_tag_ = tag; }
+    // Voices keyed on while `route` is current go to the pad as it says (pad_bus.h).
+    void set_key_on_route(const PadRoute& route) { key_on_route_ = route; }
     std::uint8_t voice_tag(int voice) const;
     bool voice_active(int voice) const;  // the envelope is not off
 
     // Renders interleaved stereo 16-bit frames at 44.1 kHz.
     void render(std::int16_t* out, std::size_t frames, std::uint32_t mix_tags = ~0u);
     // The same with two outputs: voices tagged 0 (and the reverb) into `main`, the others dry into `side`, both
-    // after the main volume.
-    void render_buses(std::int16_t* main, std::int16_t* side, std::size_t frames);
+    // after the main volume. With `pad` the routed voices are also added to its frames, dry and before the main volume,
+    // and the outputs hold them at their room level when `pad_speaker` is on.
+    void render_buses(std::int16_t* main, std::int16_t* side, std::size_t frames, PadMix* pad = nullptr,
+                      bool pad_speaker = false);
 
 private:
     enum class Phase : std::uint8_t { Off, Attack, Decay, Sustain, Release };
@@ -119,6 +124,7 @@ private:
         bool keyed = false;
         bool reverb = false;
         std::uint8_t tag = 0;
+        PadRoute route;
     };
 
     void update_envelope(Voice& v);
@@ -132,6 +138,7 @@ private:
     std::array<Voice, kVoices> voices_{};
     std::int16_t main_left_ = 0, main_right_ = 0;
     std::uint8_t key_on_tag_ = 0;
+    PadRoute key_on_route_;
 
     // Reverb unit. The work area is the end of a 256 Ki-halfword memory, as on the console.
     std::vector<std::int16_t> rev_mem_;

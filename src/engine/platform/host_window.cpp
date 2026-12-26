@@ -27,6 +27,7 @@
 #include "engine/log/sh_log.h"
 #include "engine/timing/vblank.h"
 #include "engine/version/engine_version.h"
+#include "input/pad.h"
 #include "render/gpu/device_host.h"
 #include "render/gpu/frame_driver.h"
 #include "render/gpu/page_resolve.h"
@@ -463,6 +464,7 @@ void shutdown()
     g_window = nullptr;
     stage("renderer and window destroyed");
 
+    sh::input::release_pads();
     SDL_QuitSubSystem(SDL_INIT_GAMEPAD);
     SDL_Quit();
     stage("SDL_Quit done");

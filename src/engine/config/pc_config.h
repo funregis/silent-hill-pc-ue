@@ -307,6 +307,8 @@ struct Settings {
     int touchDpadDirections;  // the d-pad's directions: 8 (four arrows and four diagonals) or 4 (four arrows)
     float touchOpacity;
     float touchScale;
+    float padSpeaker;      // the DualSense's own speaker (audio/pad/dualsense_output.h): 0 off .. 1 full
+    float padHaptics;      // waveforms on its actuators: 0 plain rumble .. 1 full
     float phoneVibration;  // the pad rumble on a phone's own vibrator (input/phone_rumble.h): 0 off .. 1 full
     int lookSpeed;  // percent: scales every look input of the alternate cameras
     // The pad's sticks (input/stick_shape.h), percent of the travel: the centre that reads as still, for the move and

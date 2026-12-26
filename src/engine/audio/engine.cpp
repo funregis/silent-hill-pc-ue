@@ -443,6 +443,7 @@ bool AudioEngine::voice_start(std::string_view track, std::uint32_t sector, std:
     voice_rate_ = rate;
     voice_first_ = first;
     voice_frames_ = frames;
+    voice_route_ = pad_route_;
     voice_.start(std::move(pcm), channels, rate, first, frames);
     // A line waits for its start delay: had the mixer run before the caller's pause, a piece of the line's start
     // would sound early and the line resume after it.
@@ -454,6 +455,7 @@ void AudioEngine::voice_start_pcm(std::shared_ptr<const std::vector<std::int16_t
                                   std::uint32_t rate, bool side) {
     std::lock_guard<std::mutex> lock(mutex_);
     const std::uint32_t frames = pcm ? static_cast<std::uint32_t>(pcm->size() / static_cast<std::size_t>(channels == 1 ? 1 : 2)) : 0;
+    if (!side) voice_route_ = pad_route_;
     (side ? side_ : voice_).start(std::move(pcm), channels, rate, 0, frames);
     // Only a file over a line plays at once; the line player starts the main stream when its delay is over.
     if (!side) voice_.set_paused(true);
@@ -534,7 +536,8 @@ bool AudioEngine::play_file(const std::filesystem::path& path, int tag, int left
     sound.used = files_started_;
     file_cache_[key] = sound;
     trim_file_cache();
-    files_.play(std::move(sound.pcm), sound.channels, sound.rate, std::exp2(semitones / 12.0), left, right, loop, tag);
+    files_.play(std::move(sound.pcm), sound.channels, sound.rate, std::exp2(semitones / 12.0), left, right, loop, tag,
+                pad_route_);
     return true;
 }
 
@@ -574,6 +577,12 @@ bool AudioEngine::fade_file(int tag, float level, float seconds, bool stop_at_en
                        static_cast<std::uint32_t>(frames), stop_at_end);
 }
 
+void AudioEngine::set_pad_route(const PadRoute& route) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    pad_route_ = route;
+    effects_.set_pad_route(route);
+}
+
 void AudioEngine::set_shared_gains(float music_and_lines, float effects) {
     std::lock_guard<std::mutex> lock(mutex_);
     shared_music_ = std::clamp(music_and_lines, 0.0f, 1.0f);
@@ -585,7 +594,13 @@ void AudioEngine::mix_block(std::int16_t* out, std::uint32_t frames) {
     right_.assign(frames, 0);
     fx_scratch_.resize(static_cast<std::size_t>(frames) * 2);
     fx_side_.resize(static_cast<std::size_t>(frames) * 2);
-    effects_synth_.render_buses(fx_scratch_.data(), fx_side_.data(), frames);
+    const bool pad_speaker = pad_bus_.speaker_wanted();
+    PadMix* pad = nullptr;
+    if (pad_speaker || pad_bus_.haptics_wanted()) {
+        pad_mix_.assign(frames, PadMix{});
+        pad = pad_mix_.data();
+    }
+    effects_synth_.render_buses(fx_scratch_.data(), fx_side_.data(), frames, pad, pad_speaker);
     const auto fx = static_cast<std::int32_t>(effects_gain_ * shared_effects_ * 32768.0f);
     const float music_gain = music_gain_ * shared_music_;
     for (std::uint32_t i = 0; i < frames; ++i) {
@@ -609,11 +624,19 @@ void AudioEngine::mix_block(std::int16_t* out, std::uint32_t frames) {
     }
     if (files_.active_count() > 0) {
         std::vector<std::int32_t> fl(frames, 0), fr(frames, 0);
-        files_.mix(fl.data(), fr.data(), frames);
+        files_.mix(fl.data(), fr.data(), frames, pad, pad_speaker);
         for (std::uint32_t i = 0; i < frames; ++i) {
             const std::int32_t g = world ? (fx * world_ramp_[i]) >> 15 : fx;
             left_[i] += (fl[i] * g) >> 15;
             right_[i] += (fr[i] * g) >> 15;
+        }
+    }
+    if (pad != nullptr) {
+        for (std::uint32_t i = 0; i < frames; ++i) {
+            const std::int32_t g = world ? (fx * world_ramp_[i]) >> 15 : fx;
+            pad[i].speaker = static_cast<std::int32_t>((std::int64_t{pad[i].speaker} * g) >> 15);
+            pad[i].left = static_cast<std::int32_t>((std::int64_t{pad[i].left} * g) >> 15);
+            pad[i].right = static_cast<std::int32_t>((std::int64_t{pad[i].right} * g) >> 15);
         }
     }
     if (world) {
@@ -640,10 +663,32 @@ void AudioEngine::mix_block(std::int16_t* out, std::uint32_t frames) {
     const auto vg = voice_gain_ * shared_music_;
     const std::int32_t vl = cd_mix_ ? static_cast<std::int32_t>(cd_left_ * vg) : 0;
     const std::int32_t vr = cd_mix_ ? static_cast<std::int32_t>(cd_right_ * vg) : 0;
-    voice_.mix(left_.data(), right_.data(), frames, vl, vr);
+    if (pad != nullptr && voice_route_.any()) {
+        std::vector<std::int32_t> line_left(frames, 0), line_right(frames, 0);
+        voice_.mix(line_left.data(), line_right.data(), frames, vl, vr);
+        const std::int32_t room = pad_speaker ? voice_route_.room : kPadUnity;
+        for (std::uint32_t i = 0; i < frames; ++i) {
+            pad[i].add(voice_route_, line_left[i], line_right[i]);
+            left_[i] += line_left[i] * room / kPadUnity;
+            right_[i] += line_right[i] * room / kPadUnity;
+        }
+    } else {
+        voice_.mix(left_.data(), right_.data(), frames, vl, vr);
+    }
     side_.mix(left_.data(), right_.data(), frames, static_cast<std::int32_t>(0x7FFF * vg),
               static_cast<std::int32_t>(0x7FFF * vg));
     const std::int32_t ml = level_of(main_left_), mr = level_of(main_right_);
+    if (pad != nullptr) {
+        const auto level = [](std::int32_t v, std::int32_t main) {
+            return static_cast<std::int16_t>(std::clamp<std::int64_t>((std::int64_t{v} * main) >> 15, -0x8000, 0x7FFF));
+        };
+        pad_out_.resize(frames);
+        for (std::uint32_t i = 0; i < frames; ++i) {
+            pad_out_[i] = {pad_speaker ? level(pad[i].speaker, (ml + mr) / 2) : std::int16_t{0}, level(pad[i].left, ml),
+                           level(pad[i].right, mr)};
+        }
+        pad_bus_.push(pad_out_.data(), frames);
+    }
     for (std::uint32_t i = 0; i < frames; ++i) {
         const std::int32_t l = std::clamp(left_[i], -0x8000, 0x7FFF);
         const std::int32_t r = std::clamp(right_[i], -0x8000, 0x7FFF);

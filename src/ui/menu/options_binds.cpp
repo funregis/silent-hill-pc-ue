@@ -218,6 +218,13 @@ void save_int(std::string_view key, int v)
     sh::config::save_value(std::string(key).c_str(), buf);
 }
 
+void save_float(const char* key, float v)
+{
+    char buf[24];
+    std::snprintf(buf, sizeof(buf), "%.2f", v);
+    sh::config::save_value(key, buf);
+}
+
 // Sets one grouped key in sh::config::settings() and in the renderer. persist = false leaves config.cfg to
 // the caller; the keys that go through pc_settings are saved either way, unless live_only.
 void apply_key(std::string_view key, float value, bool persist, bool live_only = false)
@@ -1135,6 +1142,10 @@ extern "C" void Pc_OptionsBinds_Register(void)
         save_int("smart_enemies", sh::config::settings().smartEnemies);
         sh::config::settings().sharpText = sh::config::defaults()->sharpText;
         save_int("sharp_text", sh::config::settings().sharpText);
+        sh::config::settings().padSpeaker = sh::config::defaults()->padSpeaker;
+        save_float("pad_speaker", sh::config::settings().padSpeaker);
+        sh::config::settings().padHaptics = sh::config::defaults()->padHaptics;
+        save_float("pad_haptics", sh::config::settings().padHaptics);
         for (const auto& [key, field] : kModernPlay) {
             sh::config::settings().*field = sh::config::defaults()->*field;
             save_int(key, sh::config::settings().*field);

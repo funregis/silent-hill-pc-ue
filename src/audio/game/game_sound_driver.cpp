@@ -19,6 +19,7 @@
 #include "audio/bridge/sound_bridge.h"
 #include "audio/voice/voice_line_player.h"
 #include "engine/audio/disc_drive.h"
+#include "engine/audio/pad_bus.h"
 #include "engine/audio/sound_api.h"
 #include "engine/audio/world_fade.h"
 #include "engine/config/pc_config.h"
@@ -130,6 +131,40 @@ private:
     bool on_ = false;
 };
 
+PadRoutes load_pad_routes() {
+    const std::string path = std::string(ShGameData_Path()) + "/config/pad_audio.json";
+    std::ifstream in(path, std::ios::binary);
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const Result<PadAudioRules> rules = PadAudioRules::parse(text);
+    if (!rules) {
+        SH_ERR("[SOUND] %s: %s - no sound plays on the pad", path.c_str(), rules.error().c_str());
+        return {};
+    }
+    return PadRoutes(rules.value(),
+                     [](std::string_view name) { return sh::ids::sound_number(std::string(name).c_str()); });
+}
+
+const PadRoutes& pad_routes() {
+    static const PadRoutes routes = load_pad_routes();
+    return routes;
+}
+
+// Starts one sound with its way to the pad.
+class RoutedStart {
+public:
+    explicit RoutedStart(const PadRoute& route) : on_(route.any()) {
+        if (on_) ShSound_SetPadRoute(route.speaker, route.room, route.haptic);
+    }
+    ~RoutedStart() {
+        if (on_) ShSound_SetPadRoute(0, kPadUnity, 0);
+    }
+    RoutedStart(const RoutedStart&) = delete;
+    RoutedStart& operator=(const RoutedStart&) = delete;
+
+private:
+    bool on_ = false;
+};
+
 class GameDriverHost final : public DriverHost {
 public:
     void set_mono(bool mono) override { ShSound_SetMono(mono ? 1 : 0); }
@@ -147,14 +182,17 @@ public:
     // just before it keys it, which names the sound; the tone path is the steps').
     int key_on_program(int slot, int program, int note, int fine, int left, int right) override {
         const KeptKey kept(keyed_sound_, false);
+        const RoutedStart routed(pad_routes().effect(keyed_sound_));
         return ShSound_KeyOnProgram(slot, program, note, fine, left, right);
     }
     int key_on_tone(int slot, int program, int tone, int note, int fine, int left, int right) override {
         const KeptKey kept(keyed_sound_, true);
+        const RoutedStart routed(pad_routes().effect(keyed_sound_));
         return ShSound_KeyOnTone(slot, program, tone, note, fine, left, right);
     }
     int key_on_voice(int voice, int slot, int program, int tone, int note, int fine, int left, int right) override {
         const KeptKey kept(keyed_sound_, false);
+        const RoutedStart routed(pad_routes().effect(keyed_sound_));
         return ShSound_KeyOnVoice(voice, slot, program, tone, note, fine, left, right);
     }
     void key_off_program(int slot, int program, int note) override { ShSound_KeyOffProgram(slot, program, note, 0); }
@@ -175,7 +213,10 @@ public:
     }
     bool open_song(std::int32_t sector) override { return ShSoundBridge_OpenSongAt(sector) != 0; }
 
-    void line_play(std::uint16_t line) override { voice_lines().play_line(line); }
+    void line_play(std::uint16_t line) override {
+        const RoutedStart routed(pad_routes().line(line));
+        voice_lines().play_line(line);
+    }
     void line_stop() override { voice_lines().stop(); }
     void line_player_volume(int, int) override {}  // the mixer's CD input volume is the driver's own call
     void line_seek_play(std::uint16_t line, int volume) override { voice_lines().play_task_ran(line, volume); }
@@ -219,6 +260,7 @@ public:
 
     bool effect_is_file(std::uint16_t id) override { return Pc_SoundIsFile(id) != 0; }
     void effect_file_play(std::uint16_t id, int left, int right, int cents) override {
+        const RoutedStart routed(pad_routes().effect(id));
         Pc_SoundFilePlay(id, left, right, cents);
     }
     void effect_file_volume(std::uint16_t id, int left, int right) override { Pc_SoundFileVolume(id, left, right); }

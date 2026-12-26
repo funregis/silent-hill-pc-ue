@@ -10,7 +10,7 @@ constexpr std::uint32_t kMixRate = 44100;
 }
 
 void FilePlayer::play(std::shared_ptr<const std::vector<std::int16_t>> pcm, int channels, std::uint32_t rate,
-                      double rate_scale, int left, int right, bool loop, int tag) {
+                      double rate_scale, int left, int right, bool loop, int tag, const PadRoute& route) {
     if (!pcm || pcm->empty() || channels < 1 || channels > 2 || rate == 0 || !(rate_scale > 0.0)) {
         return;
     }
@@ -41,6 +41,7 @@ void FilePlayer::play(std::shared_ptr<const std::vector<std::int16_t>> pcm, int 
     v.fade = v.fade_target = static_cast<std::int64_t>(kFadeUnity) << 32;
     v.fade_step = 0;
     v.fade_stops = false;
+    v.route = route;
     for (auto it = start_levels_.begin(); it != start_levels_.end(); ++it) {
         if (it->tag == tag) {
             v.fade = v.fade_target = static_cast<std::int64_t>(it->level) << 32;
@@ -128,7 +129,7 @@ std::vector<FilePlayer::VoiceInfo> FilePlayer::voices() const {
     return out;
 }
 
-void FilePlayer::mix(std::int32_t* left, std::int32_t* right, std::uint32_t frames) {
+void FilePlayer::mix(std::int32_t* left, std::int32_t* right, std::uint32_t frames, PadMix* pad, bool pad_speaker) {
     for (Voice& v : voices_) {
         if (!v.on) {
             continue;
@@ -136,6 +137,19 @@ void FilePlayer::mix(std::int32_t* left, std::int32_t* right, std::uint32_t fram
         const std::int16_t* data = v.pcm->data();
         const int ch = v.channels;
         const std::int64_t unity = static_cast<std::int64_t>(kFadeUnity) << 32;
+        const PadRoute route = v.route;
+        const bool routed = pad != nullptr && route.any();
+        const auto put = [&](std::uint32_t i, std::int32_t l, std::int32_t r) {
+            if (routed) {
+                pad[i].add(route, l, r);
+                if (pad_speaker) {
+                    l = l * route.room / kPadUnity;
+                    r = r * route.room / kPadUnity;
+                }
+            }
+            left[i] += l;
+            right[i] += r;
+        };
         for (std::uint32_t i = 0; i < frames; ++i) {
             std::uint64_t index = v.position >> 32;
             if (index >= v.frames) {
@@ -156,12 +170,11 @@ void FilePlayer::mix(std::int32_t* left, std::int32_t* right, std::uint32_t fram
             const std::int32_t l = sample(0);
             const std::int32_t r = ch == 2 ? sample(1) : l;
             if (v.fade == unity && v.fade_step == 0) {
-                left[i] += (l * v.left) >> 14;
-                right[i] += (r * v.right) >> 14;
+                put(i, (l * v.left) >> 14, (r * v.right) >> 14);
             } else {
                 const std::int64_t level = v.fade >> 32;  // of kFadeUnity
-                left[i] += static_cast<std::int32_t>((((static_cast<std::int64_t>(l) * v.left) >> 14) * level) >> 16);
-                right[i] += static_cast<std::int32_t>((((static_cast<std::int64_t>(r) * v.right) >> 14) * level) >> 16);
+                put(i, static_cast<std::int32_t>((((static_cast<std::int64_t>(l) * v.left) >> 14) * level) >> 16),
+                    static_cast<std::int32_t>((((static_cast<std::int64_t>(r) * v.right) >> 14) * level) >> 16));
                 if (v.fade_step != 0) {
                     v.fade += v.fade_step;
                     if ((v.fade_step > 0) == (v.fade >= v.fade_target)) {

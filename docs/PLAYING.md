@@ -79,6 +79,16 @@ Two players can share one screen: *Multiplayer > Split Screen* ([coop/split-scre
 
 The controller mapping and the control styles are in *Options > Controls*. The multiplayer nickname is also in *Options > Interface* and the voice chat (on or off, voice activation or push to talk, the microphone, its level and threshold) in *Options > Audio*, the same settings as *Multiplayer > Settings*, also from the pause menu of a session, where they apply at once; a phone in push to talk has a talk button on screen. In play Esc opens the pause menu (Continue, Save, Load, Options, Exit); *Options > Gameplay* has rows for it (*Pause Menu on Back*, and *Pause Menu*, a gameplay change that gives the Pause button the same menu and stops the clock). The last row of *Options* is *Return to Title* (in play).
 
+### PlayStation 5 controller
+
+With a DualSense or DualSense Edge the game plays some sounds from the controller's own speaker (the radio's static, Harry's heavy breath, crying, the telephone, the clicks of an empty gun) and turns its haptic actuators into a third output: steps, doors, blows and shots are felt with the shape of their sound. *Options > Controls* has a level for each, *Controller Speaker* and *Haptic Feedback*; at 0 % the sounds stay in the room and the vibration is the ordinary one. *Vibration* off also turns the haptics off.
+
+- **USB**: the controller is a sound device of the system, and the game opens it by itself. Leave another device as the system's default output: while the controller is the default, no sound is moved to its speaker. The system's volume for the controller counts.
+- **Bluetooth**: the sound goes to the controller directly, at a volume of its own; no setting of the system is needed.
+- Start the game outside Steam, or turn Steam Input off for it: Steam shows the game another controller, without speaker or actuators.
+- With two controllers on one screen, both on USB, the haptics stay the ordinary vibration.
+- The console command `pad_test` plays a tone on the speaker, then a pulse on each side, and says how the controller is reached.
+
 ### Touch controls
 
 On a phone or tablet (Android) the game is played by touch; a controller works too, and while one is in use the on-screen controls step aside.

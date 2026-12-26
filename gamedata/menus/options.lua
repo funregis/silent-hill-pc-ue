@@ -367,6 +367,9 @@ for _, row in ipairs{
     desktop(action("keybinds", "options.edit_keybinds")),
     desktop(action("controls_reference", "options.controls_reference")),
     game("vibration"),
+    -- What a DualSense plays itself (src/audio/pad/dualsense_output.h, gamedata/config/pad_audio.json).
+    desktop(setting("pad_speaker")),
+    desktop(setting("pad_haptics")),
     -- A phone's own vibrator plays the rumble while no pad with motors is in use (src/input/phone_rumble.h).
     phone(setting("phone_vibration")),
     -- A drag over the free screen turns the alternate cameras (src/input/touch/touch_controls.h).

@@ -5,6 +5,8 @@
 // bank voices on purpose: what the game reads back about voices (key status, released voices) stays the bank
 // voices', so a mod's file changes what is heard and nothing the logic sees.
 
+#include "engine/audio/pad_bus.h"
+
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -18,8 +20,8 @@ public:
 
     // `rate_scale` multiplies the file's own rate (pitch); `tag` names the voice for stop()/set_volume() (the
     // sound id). A new voice replaces the oldest when all are busy.
-    void play(std::shared_ptr<const std::vector<std::int16_t>> pcm, int channels, std::uint32_t rate,
-              double rate_scale, int left, int right, bool loop, int tag);
+    void play(std::shared_ptr<const std::vector<std::int16_t>> pcm, int channels, std::uint32_t rate, double rate_scale,
+              int left, int right, bool loop, int tag, const PadRoute& route = {});
     void stop(int tag);
     void stop_all();
     void set_volume(int tag, int left, int right);
@@ -39,8 +41,9 @@ public:
     };
     std::vector<VoiceInfo> voices() const;
 
-    // Adds the voices into 44.1 kHz stereo accumulators.
-    void mix(std::int32_t* left, std::int32_t* right, std::uint32_t frames);
+    // Adds the voices into 44.1 kHz stereo accumulators; with `pad` as Synth::render_buses does.
+    void mix(std::int32_t* left, std::int32_t* right, std::uint32_t frames, PadMix* pad = nullptr,
+             bool pad_speaker = false);
 
 private:
     struct Voice {
@@ -59,6 +62,7 @@ private:
         std::int64_t fade_target = static_cast<std::int64_t>(kFadeUnity) << 32;
         std::int64_t fade_step = 0;
         bool fade_stops = false;
+        PadRoute route;
     };
     struct StartLevel {
         int tag = -1;

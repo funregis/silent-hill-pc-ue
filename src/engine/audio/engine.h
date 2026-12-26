@@ -11,6 +11,7 @@
 #include "engine/audio/effects.h"
 #include "engine/audio/file_player.h"
 #include "engine/audio/music_player.h"
+#include "engine/audio/pad_bus.h"
 #include "engine/audio/song.h"
 #include "engine/audio/sound_bank.h"
 #include "engine/audio/synth.h"
@@ -137,6 +138,12 @@ public:
     std::uint32_t voice_first() const { return voice_first_; }
     std::uint32_t voice_frames() const { return voice_frames_; }
 
+    // --- The pad ---------------------------------------------------------------------------------------------
+    // What a DualSense plays itself (pad_bus.h). Effects, files and voice lines started from now on go there as
+    // `route` says, while the bus is wanted.
+    void set_pad_route(const PadRoute& route);
+    PadBus& pad_bus() { return pad_bus_; }
+
     // Interleaved stereo 16-bit frames at 44.1 kHz.
     void render(std::int16_t* out, std::uint32_t frames);
 
@@ -193,6 +200,11 @@ private:
     float shared_music_ = 1.0f, shared_effects_ = 1.0f;
     float world_gain_ = 1.0f, world_target_ = 1.0f, world_step_ = 0.0f;  // step: per output frame
     std::vector<std::int32_t> world_ramp_;
+
+    PadBus pad_bus_;
+    PadRoute pad_route_, voice_route_;
+    std::vector<PadMix> pad_mix_;
+    std::vector<PadBusFrame> pad_out_;
 
     std::uint64_t timer_phase_ = 0;
     int timer_slow_ = 0;
