@@ -1,5 +1,5 @@
 {
-  "description": "What a PS5 controller (DualSense) plays itself. speaker: the sound's level in the pad's own speaker; room: what is left of it in the game's normal output while the pad's speaker plays it too (100 when not given); haptic: how strongly the pad's actuators give it as a waveform, left and right as the sound is placed. All in percent, 0..200. sounds: effects by their name in sounds/sounds.json; voice_lines: rows of config/sound_tables.json xa_lines (53 and 54 the telephone in the school, 603 the ghost of Alessa, 635 Harry's death scream). heartbeat: the strokes of Harry's heart at low health, in time with the motors' heartbeat of config/pad_vibration.json; the game has no sound for them, so only the pad gives them. darkness_hum and darkness_drone are the siren of the passages to the nightmare. A sound that is not listed stays in the room and is not felt. Without a DualSense, or with pad_speaker and pad_haptics at 0 in config.cfg, nothing here changes the sound.",
+  "description": "What a PS5 controller (DualSense) plays itself. speaker: the sound's level in the pad's own speaker; room: what is left of it in the game's normal output while the pad's speaker plays it too (100 when not given); haptic: how strongly the pad's actuators give it as a waveform, left and right as the sound is placed. All in percent, 0..200. sounds: effects by their name in sounds/sounds.json; voice_lines: rows of config/sound_tables.json xa_lines (53 and 54 the telephone in the school, 603 the ghost of Alessa, 635 Harry's death scream). heartbeat: the strokes of Harry's heart at low health, in time with the motors' heartbeat of config/pad_vibration.json, whose buzz they replace on the pad; the game has no sound for them, so only the pad gives them. darkness_hum and darkness_drone are the siren of the passages to the nightmare. A sound that is not listed stays in the room and is not felt. Without a DualSense, or with pad_speaker and pad_haptics at 0 in config.cfg, nothing here changes the sound.",
   "sounds": {
     "radio_static_loop": {"speaker": 100, "room": 30, "haptic": 14},
     "radio_interference_loop": {"speaker": 100, "room": 30, "haptic": 14},
@@ -116,7 +116,7 @@
     "finale_lightning_strike": {"haptic": 100},
     "finale_lightning_crack": {"haptic": 80}
   },
-  "heartbeat": {"speaker": 90, "haptic": 60},
+  "heartbeat": {"speaker": 120, "haptic": 100},
   "voice_lines": [
     {"line": 54, "speaker": 100, "room": 30},
     {"line": 53, "speaker": 100, "room": 30},

@@ -32,7 +32,8 @@ public:
     void play_test() { test_asked_.store(true, std::memory_order_release); }
 
     // One stroke of a heart, at these levels (1 as it is) in the speaker and the actuators; from one thread. A stroke
-    // soon after another is the second of the pair, higher and shorter.
+    // soon after another is the second of the pair, higher, shorter and softer. Where the actuators give it, the light
+    // motor, whose buzz the game beats the heart with, is silent for the stroke.
     void beat(float speaker, float haptic);
 
     // The next `frames` at `rate`; on the one thread that plays the pad.
@@ -69,7 +70,10 @@ private:
     double test_time_ = -1.0;
 
     // The heart: the time since its last stroke started.
-    double beat_time_ = kBeatOver, beat_phase_ = 0.0;
+    double beat_time_ = kBeatOver;
+    double beat_body_ = 0.0, beat_chest_ = 0.0;                   // phases
+    double beat_low1_ = 0.0, beat_low2_ = 0.0, beat_low3_ = 0.0;  // filters of the noise
+    std::uint32_t beat_seed_ = 1;
     float beat_to_speaker_ = 0.0f, beat_to_haptic_ = 0.0f;
     bool beat_second_ = false;
 };

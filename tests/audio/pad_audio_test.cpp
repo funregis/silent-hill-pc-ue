@@ -250,10 +250,12 @@ SH_TEST(pad_audio_heartbeat) {
     renderer.beat(1.0f, 1.0f);
     renderer.render(second.data(), 9600, 48000.0);
     renderer.render(after.data(), 9600, 48000.0);
-    SH_CHECK(rms(first, &PadFrame::speaker) > 0.2 && rms(first, &PadFrame::left) > 0.1);
-    SH_CHECK(rms(second, &PadFrame::speaker) > 0.15);
+    SH_CHECK(rms(first, &PadFrame::speaker) > 0.12 && rms(first, &PadFrame::left) > 0.12);
+    SH_CHECK(rms(second, &PadFrame::speaker) > 0.06);
     SH_CHECK(rms(second, &PadFrame::speaker) < rms(first, &PadFrame::speaker));
-    SH_CHECK(rms(after, &PadFrame::speaker) < 0.02);
+    SH_CHECK(rms(after, &PadFrame::speaker) < 0.005);
+    // A thud, not a note: the speaker is all but silent an eighth of a second in.
+    SH_CHECK(rms({first.begin() + 6000, first.end()}, &PadFrame::speaker) < 0.03);
     // No click: it starts from silence.
     SH_CHECK(std::fabs(first.front().speaker) < 0.01f);
     // The next pair starts with the first stroke again, and each part only plays where it is asked for.
@@ -261,8 +263,18 @@ SH_TEST(pad_audio_heartbeat) {
     renderer.render(rest.data(), 48000, 48000.0);
     renderer.beat(1.0f, 0.0f);
     renderer.render(alone.data(), 9600, 48000.0);
-    SH_CHECK(std::fabs(rms(alone, &PadFrame::speaker) - rms(first, &PadFrame::speaker)) < 0.001);
+    SH_CHECK(std::fabs(rms(alone, &PadFrame::speaker) - rms(first, &PadFrame::speaker)) < 0.03);
     SH_CHECK(rms(alone, &PadFrame::left) == 0.0);
+    // The light motor's buzz stays out of a stroke that is felt, and only of that one.
+    renderer.render(rest.data(), 48000, 48000.0);
+    std::vector<PadFrame> felt(9600), buzz(9600);
+    renderer.set_motors(1, 0);
+    renderer.beat(0.0f, 1.0f);
+    renderer.render(felt.data(), 9600, 48000.0);
+    SH_CHECK(std::fabs(rms(felt, &PadFrame::right) - rms(felt, &PadFrame::left)) < 0.001);
+    renderer.render(rest.data(), 48000, 48000.0);
+    renderer.render(buzz.data(), 9600, 48000.0);
+    SH_CHECK(rms(buzz, &PadFrame::right) > 0.2);
 }
 
 SH_TEST(pad_audio_bluetooth_reports) {
