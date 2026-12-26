@@ -30,6 +30,7 @@ SH_TEST(chunk_fx_a_visible) {
     SH_CHECK(chunk_fx_a_visible(0, 0, 40 + 8, 40, 2048));      // one OT step in
     SH_CHECK(!chunk_fx_a_visible(0, 0, 2048 * 8 + 40, 40, 2048));  // past OT reach
     SH_CHECK(chunk_fx_a_visible(200, 160, 1024, 0, 2048));     // on the box edge
+    SH_CHECK(!chunk_fx_a_visible(210, 0, 1024, 0, 2048) && chunk_fx_a_visible(210, 0, 1024, 0, 2048, 254));  // wide
     SH_CHECK(!chunk_fx_a_visible(201, 0, 1024, 0, 2048));
     SH_CHECK(!chunk_fx_a_visible(0, -161, 1024, 0, 2048));
     SH_CHECK(chunk_fx_a_visible(-200, -160, 1024, 0, 2048));

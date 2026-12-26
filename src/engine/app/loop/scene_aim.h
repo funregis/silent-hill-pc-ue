@@ -7,6 +7,7 @@
 
 #include <array>
 
+#include "render/draw3d/draw3d.h"
 #include "render/scene/frame_blend.h"
 #include "render/scene/scene.h"
 
@@ -28,6 +29,9 @@ CameraGap camera_gap(const sh::scene::Camera& drawn, const sh::scene::Camera& ex
 
 // Where a camera stands in the world (scene units): the point it sees at its own eye, also for a rounded camera.
 std::array<double, 3> camera_eye(const sh::scene::Camera& camera);
+
+// What takes the view space of `from` to that of `to`: a point p is turn * p + shift there.
+sh::draw3d::ViewChange view_change(const sh::scene::Camera& from, const sh::scene::Camera& to);
 
 // The frame and its flashlight beam as the camera `to` sees them: what they hold in view space (the posed meshes,
 // their patch normals, the flakes, the beam) stays where it is in the world. The world is where the frame's own
