@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -342,18 +343,19 @@ struct GameFont::Impl {
         if (!sharp) {
             return;
         }
-        fs::path file;
+        fnt::TextFont named;
         for (const fs::path& dir : mod_dirs("font")) {
-            if (const fs::path named = fnt::text_font_file(dir); !named.empty()) {
-                file = named;
+            if (fnt::TextFont own = fnt::text_font(dir); !own.file.empty()) {
+                named = std::move(own);
             }
             for (const char* extension : {".ttf", ".otf", ".ttc", ".shbf"}) {
                 mod_fonts = mod_fonts || !files_with_extension(dir, extension).empty();
             }
         }
-        if (file.empty() && !mod_cells) {
-            file = fnt::text_font_file(fs::path(ShGameData_Path()) / "font");
+        if (named.file.empty() && !mod_cells) {
+            named = fnt::text_font(fs::path(ShGameData_Path()) / "font");
         }
+        const fs::path& file = named.file;
         if (file.empty()) {
             return;
         }
@@ -367,6 +369,7 @@ struct GameFont::Impl {
         text_style.cell_height = kTextCellHeight;
         text_style.baseline = style.baseline - style.row_offset + kTextRowsAbove;
         text_style.row_offset = kTextRowsAbove;
+        text_style.letter_size = named.size;
         SH_LOG("[FONT] letters are drawn with %s", file.string().c_str());
     }
 
@@ -1009,6 +1012,11 @@ sh::text::FontAtlas GameFont::atlas() {
     f.packed_clut = kDiscClut;
     // The font draws '"', '#', '$' and '%' too; the disc's letters start at the apostrophe.
     f.glyph_byte_min = '!';
+    if (impl_->text_font != nullptr) {
+        const float size = impl_->text_style.letter_size;
+        f.space_advance = static_cast<int>(std::lround(static_cast<float>(f.space_advance) * size));
+        f.wide_space_advance = static_cast<int>(std::lround(static_cast<float>(f.wide_space_advance) * size));
+    }
     return f;
 }
 

@@ -120,9 +120,14 @@ GameFont disc_part(const GameFont& font);
 // font.json ("sh-font-set" v1, paths inside the directory) or, without that file, glyphs/*.glyphs by name.
 Result<std::vector<std::pair<std::string, std::string>>> read_sheets(const std::filesystem::path& font_dir);
 
-// The outline font that draws the game font's letters sharp (`sharp_text`): the "text_font" of a font directory's
-// font.json, a path inside the directory. Empty when the directory names none.
-std::filesystem::path text_font_file(const std::filesystem::path& font_dir);
+// The outline font that draws the game font's letters sharp (`sharp_text`), as a font directory's font.json names it:
+// "text_font", a path inside the directory, and "text_font_size", the size of the letters and of their steps in
+// percent of the disc's (100 when left out, held to 50 .. 110). The file is empty when the directory names none.
+struct TextFont {
+    std::filesystem::path file;
+    float size = 1.0f;
+};
+TextFont text_font(const std::filesystem::path& font_dir);
 
 // ---- files ----------------------------------------------------------------------------------------------------
 // The atlas as an indexed PNG (the palette is the CLUT, index 0 transparent), 256x256: cell c at

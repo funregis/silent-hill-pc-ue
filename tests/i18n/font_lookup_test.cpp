@@ -358,6 +358,12 @@ SH_TEST(i18n_letter_takes_the_place_of_the_cell_fonts) {
     g = sh::i18n::render_letter(*font, U'i', {12, 0.0f, 12.0f}, style);
     ink(g, left, right);
     SH_CHECK(right - left < 7.0f && std::fabs(left + right - 12.0f) < 0.6f);
+    // A smaller size takes the letter and its step down together, on the same line.
+    style.letter_size = 0.9f;
+    g = sh::i18n::render_letter(*font, U'n', {10, 1.0f, 9.0f}, style);
+    ink(g, left, right);
+    SH_CHECK(g.advance == 9 && std::fabs(left - 0.9f) < 0.3f && std::fabs(right - 8.1f) < 0.3f);
+    style.letter_size = 1.0f;
     // Without a place of the cell font's the face's own step is taken.
     g = sh::i18n::render_letter(*font, 0x011F, {}, style);
     SH_CHECK(g.advance >= 6 && g.advance <= 9 && g.cells == 1);

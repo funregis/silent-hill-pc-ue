@@ -261,21 +261,24 @@ CellGlyph render_letter(const OutlineFont& font, char32_t cp, const LetterSpace&
     if (!font.has(cp) || box.empty) {
         return out;
     }
-    const float unit = static_cast<float>(style.cap_height) / static_cast<float>(std::max(1, font.cap_height()));
+    const float size = style.letter_size;
+    const float unit = size * static_cast<float>(style.cap_height) / static_cast<float>(std::max(1, font.cap_height()));
     const float ink = static_cast<float>(box.x1 - box.x0) * unit;
     const float widest = static_cast<float>(style.max_cells * style.cell_width) - kShadowStep;
     float stretch = 1.0f;
     float left = std::max(0.0f, static_cast<float>(box.x0) * unit);
     if (space.advance > 0) {
-        stretch = std::clamp((space.ink_right - space.ink_left) / ink, kNarrowest, kWidest);
-        out.advance = space.advance;
+        stretch = std::clamp((space.ink_right - space.ink_left) * size / ink, kNarrowest, kWidest);
+        out.advance = std::max(1, static_cast<int>(std::lround(static_cast<float>(space.advance) * size)));
     } else {
         out.advance = std::max(1, static_cast<int>(std::lround(static_cast<float>(font.advance(cp)) * unit)));
     }
     stretch = std::min(stretch, widest / ink);
     const float width_px = ink * stretch;
     if (space.advance > 0) {
-        left = (space.ink_left + space.ink_right - width_px) * 0.5f;
+        // The step is a whole number of pixels: what its rounding adds or takes goes to both sides of the letter.
+        const float rounding = static_cast<float>(out.advance) - static_cast<float>(space.advance) * size;
+        left = ((space.ink_left + space.ink_right) * size + rounding - width_px) * 0.5f;
     }
     left = std::clamp(left, 0.0f, widest - width_px);
     out.cells = left + width_px + kShadowStep > static_cast<float>(style.cell_width) ? 2 : 1;
