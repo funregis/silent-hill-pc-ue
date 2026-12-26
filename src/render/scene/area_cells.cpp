@@ -649,7 +649,35 @@ Result<std::vector<LibraryModel>> read_glb_models(std::span<const std::uint8_t> 
             out.push_back(std::move(m));
         }
     }
+    for (LibraryModel& m : out) m.mesh.extent = mesh_extent(m.mesh);
     return R::ok(std::move(out));
+}
+
+MeshExtent mesh_extent(const CellMesh& mesh) {
+    MeshExtent e;
+    e.known = true;
+    bool first = true;
+    for (const CellVertex& v : mesh.vertices) {
+        const std::array<float, 3> p = {v.x, v.y, v.z};
+        for (std::size_t k = 0; k < 3; ++k) {
+            e.low[k] = first ? p[k] : std::min(e.low[k], p[k]);
+            e.high[k] = first ? p[k] : std::max(e.high[k], p[k]);
+        }
+        first = false;
+    }
+    for (const CellRange& r : mesh.ranges)
+        (mesh.materials[static_cast<std::size_t>(r.material)].semi_transparent ? e.blended : e.solid) = true;
+    return e;
+}
+
+double farthest_depth(const MeshExtent& extent, const double row[3], double depth, const double rot[9],
+                      const double trans[3]) {
+    for (std::size_t c = 0; c < 3; ++c) {
+        depth += row[c] * trans[c];
+        const double along = row[0] * rot[c] + row[1] * rot[3 + c] + row[2] * rot[6 + c];
+        depth += std::max(along * extent.low[c], along * extent.high[c]);
+    }
+    return depth;
 }
 
 std::optional<std::vector<std::uint8_t>> glb_embedded_image(std::span<const std::uint8_t> glb, int index) {

@@ -218,6 +218,10 @@ struct ObjectRef {
 
 // The scene item of frame.objects[i] is kObjectItem + i (cells are -1, posed meshes 0 .. prelit.size() - 1).
 inline constexpr int kObjectItem = 0x20000000;
+// The same object in two entries, so that each stands where it belongs in the frame: its solid texels alone, and its
+// semi-transparent materials' blended texels alone.
+inline constexpr int kObjectSolidItem = 0x30000000;
+inline constexpr int kObjectBlendItem = 0x40000000;
 // The scene item of the water surface: it is not drawn with the cells but at the point of the frame the console sorts
 // it to, after the lamp's glint and octagon, which it darkens (the frame's scene entry of code kWaterItem + 1).
 inline constexpr int kWaterItem = 0x10000000;
@@ -576,7 +580,7 @@ public:
     // Draws into the open pass; the caller set the viewport. A pass with depth (D24S8) is expected.
     // item < 0: the map cells; item >= 0: that posed mesh of frame.prelit (each is sorted into the frame on its own,
     // like the PS1 prims it replaces, so effects in front of and behind it keep their order); item >= kObjectItem:
-    // frame.objects[item - kObjectItem].
+    // frame.objects[item - kObjectItem], or one of its two halves (kObjectSolidItem, kObjectBlendItem).
     // layer: Color, or one of the flashlight shadow map's two layers of the same item from view.fs.shadowMatrix:
     // ShadowDepth takes the solid texels, ShadowTint what the blended ones let through (view.fs.shadowQ[3]: the
     // light's far plane).
