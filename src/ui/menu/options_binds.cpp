@@ -1146,6 +1146,8 @@ extern "C" void Pc_OptionsBinds_Register(void)
         save_float("pad_speaker", sh::config::settings().padSpeaker);
         sh::config::settings().padHaptics = sh::config::defaults()->padHaptics;
         save_float("pad_haptics", sh::config::settings().padHaptics);
+        sh::config::settings().padLight = sh::config::defaults()->padLight;
+        save_int("pad_light", sh::config::settings().padLight);
         for (const auto& [key, field] : kModernPlay) {
             sh::config::settings().*field = sh::config::defaults()->*field;
             save_int(key, sh::config::settings().*field);

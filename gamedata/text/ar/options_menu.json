@@ -404,6 +404,8 @@
     "ui.options.pad_speaker.help": "تشغّل سماعة ذراع PS5 صوت الراديو وأنفاس هاري والبكاء والهاتف. 0% يوقفها.",
     "ui.options.pad_haptics": "الاستجابة اللمسية",
     "ui.options.pad_haptics.help": "قوة إحساسك بالخطوات والأبواب والطلقات والراديو في ذراع PS5. 0% يبقي الاهتزاز العادي.",
+    "ui.options.pad_light": "الصحة على شريط الضوء",
+    "ui.options.pad_light.help": "ضوء ذراع التحكم يبين صحة هاري: أخضر، أصفر، برتقالي، أحمر.",
     "ui.options.phone_vibration": "اهتزاز الهاتف",
     "ui.options.phone_vibration.help": "قوة اهتزاز الهاتف ما دام لا يُستخدم ذراع تحكم يهتز. 0% يوقفه.",
     "ui.options.touch_look_sensitivity": "حساسية النظر",

@@ -309,6 +309,7 @@ struct Settings {
     float touchScale;
     float padSpeaker;      // the DualSense's own speaker (audio/pad/dualsense_output.h): 0 off .. 1 full
     float padHaptics;      // waveforms on its actuators: 0 plain rumble .. 1 full
+    int padLight;          // 1: a controller's light bar shows Harry's health (engine/input/health_light.h)
     float phoneVibration;  // the pad rumble on a phone's own vibrator (input/phone_rumble.h): 0 off .. 1 full
     int lookSpeed;  // percent: scales every look input of the alternate cameras
     // The pad's sticks (input/stick_shape.h), percent of the travel: the centre that reads as still, for the move and

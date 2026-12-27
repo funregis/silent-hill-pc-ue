@@ -370,6 +370,8 @@ for _, row in ipairs{
     -- What a DualSense plays itself (src/audio/pad/dualsense_output.h, gamedata/config/pad_audio.json).
     desktop(setting("pad_speaker")),
     desktop(setting("pad_haptics")),
+    -- Harry's health on a controller's light bar (src/engine/input/health_light.h).
+    desktop(setting("pad_light")),
     -- A phone's own vibrator plays the rumble while no pad with motors is in use (src/input/phone_rumble.h).
     phone(setting("phone_vibration")),
     -- A drag over the free screen turns the alternate cameras (src/input/touch/touch_controls.h).

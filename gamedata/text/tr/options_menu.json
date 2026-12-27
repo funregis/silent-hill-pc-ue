@@ -404,6 +404,8 @@
     "ui.options.pad_speaker.help": "PS5 oyun kolunun hoparlörü radyoyu, Harry'nin nefesini, ağlamaları ve telefonu çalar. %0 kapatır.",
     "ui.options.pad_haptics": "Dokunsal geri bildirim",
     "ui.options.pad_haptics.help": "PS5 oyun kolunun adımları, kapıları, atışları ve radyoyu ne kadar güçlü hissettireceği. %0 sade titreşimi bırakır.",
+    "ui.options.pad_light": "Işık çubuğunda sağlık",
+    "ui.options.pad_light.help": "Oyun kolunun ışığı Harry'nin sağlığını gösterir: yeşil, sarı, turuncu, kırmızı.",
     "ui.options.phone_vibration": "Telefon titreşimi",
     "ui.options.phone_vibration.help": "Titreşimli bir oyun kolu kullanılmazken telefonun ne kadar güçlü titreyeceği. %0 kapatır.",
     "ui.options.touch_look_sensitivity": "Bakış hassasiyeti",

@@ -404,6 +404,8 @@
     "ui.options.pad_speaker.help": "PS5コントローラーのスピーカーからラジオ、ハリーの息、泣き声、電話の音を鳴らします。0%でオフ。",
     "ui.options.pad_haptics": "ハプティックフィードバック",
     "ui.options.pad_haptics.help": "足音、ドア、銃声、ラジオをPS5コントローラーで感じる強さ。0%で通常の振動。",
+    "ui.options.pad_light": "ライトバーに体力を表示",
+    "ui.options.pad_light.help": "コントローラーの光がハリーの体力を示します。緑、黄、オレンジ、赤。",
     "ui.options.phone_vibration": "スマートフォンの振動",
     "ui.options.phone_vibration.help": "振動機能付きコントローラーを使っていないときの本体の振動の強さ。0%でオフ。",
     "ui.options.touch_look_sensitivity": "視点感度",

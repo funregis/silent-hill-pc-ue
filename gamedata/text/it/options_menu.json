@@ -404,6 +404,8 @@
     "ui.options.pad_speaker.help": "L'altoparlante di un controller PS5 riproduce la radio, il respiro di Harry, i pianti e il telefono. 0% lo disattiva.",
     "ui.options.pad_haptics": "Feedback aptico",
     "ui.options.pad_haptics.help": "Quanto un controller PS5 fa sentire passi, porte, spari e radio. 0% lascia la vibrazione semplice.",
+    "ui.options.pad_light": "Salute sulla barra luminosa",
+    "ui.options.pad_light.help": "La luce del controller mostra la salute di Harry: verde, giallo, arancione, rosso.",
     "ui.options.phone_vibration": "Vibrazione del telefono",
     "ui.options.phone_vibration.help": "Quanto vibra il telefono quando non si usa un controller con vibrazione. 0% la disattiva.",
     "ui.options.touch_look_sensitivity": "Sensibilità della visuale",

@@ -451,6 +451,8 @@ inline constexpr Setting kSettings[] = {
                "level of the DualSense's own speaker (radio, breath, cries, telephone), 0 = off"),
     keys::real("pad_haptics", &keys::C::padHaptics, 1.0, 0.0, 1.0,
                "strength of the DualSense's haptic feedback, 0 = the plain rumble"),
+    keys::flag("pad_light", &keys::C::padLight, 1,
+               "a controller's light bar shows Harry's health, from green to red"),
     keys::real("phone_vibration", &keys::C::phoneVibration, 1.0, 0.0, 1.0,
                "strength of the rumble on a phone's own vibrator, 0 = off"),
     keys::real("touch_look_sensitivity", &keys::C::touchLookSensitivity, 150.0, 30.0, 360.0,

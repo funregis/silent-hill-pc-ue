@@ -404,6 +404,8 @@
     "ui.options.pad_speaker.help": "PS5 컨트롤러의 스피커로 라디오, 해리의 숨소리, 울음소리, 전화 소리를 재생합니다. 0%는 끔.",
     "ui.options.pad_haptics": "햅틱 피드백",
     "ui.options.pad_haptics.help": "PS5 컨트롤러로 발소리, 문, 총성, 라디오를 느끼는 세기. 0%는 일반 진동.",
+    "ui.options.pad_light": "라이트 바에 체력 표시",
+    "ui.options.pad_light.help": "컨트롤러의 불빛이 해리의 체력을 나타냅니다: 초록, 노랑, 주황, 빨강.",
     "ui.options.phone_vibration": "휴대폰 진동",
     "ui.options.phone_vibration.help": "진동 기능이 있는 컨트롤러를 쓰지 않을 때 휴대폰이 진동하는 세기. 0%는 끔.",
     "ui.options.touch_look_sensitivity": "시점 감도",
