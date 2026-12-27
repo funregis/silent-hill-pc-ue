@@ -341,6 +341,7 @@
     "ui.options.ray_tracing.help": "Prepara la scena per gli effetti in ray tracing qui sotto. Originale: no.",
     "ui.options.ray_tracing.no_vulkan": "Richiede il renderer Vulkan (Renderer: Vulkan).",
     "ui.options.ray_tracing.no_hardware": "Questa GPU o il suo driver non ha il ray tracing Vulkan.",
+    "ui.options.console_locked": "La versione PS5 non permette di cambiare questa impostazione.",
     "ui.options.ray_tracing.needs_master": "Attiva prima il ray tracing.",
     "ui.options.rt_shadows": "Ombre RT",
     "ui.options.rt_shadows.help": "Ombre della torcia con raggi dalla lente, senza rumore; sostituiscono la shadow map. Originale: no.",

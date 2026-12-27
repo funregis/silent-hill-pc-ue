@@ -341,6 +341,7 @@
     "ui.options.ray_tracing.help": "아래 레이 트레이싱 효과를 위해 장면을 준비합니다. 원작: 끔.",
     "ui.options.ray_tracing.no_vulkan": "Vulkan 렌더러가 필요합니다 (렌더러: Vulkan).",
     "ui.options.ray_tracing.no_hardware": "이 GPU 또는 드라이버는 Vulkan 레이 트레이싱을 지원하지 않습니다.",
+    "ui.options.console_locked": "PS5 버전에서는 이 설정을 바꿀 수 없습니다.",
     "ui.options.ray_tracing.needs_master": "먼저 레이 트레이싱을 켜세요.",
     "ui.options.rt_shadows": "레이 트레이싱 그림자",
     "ui.options.rt_shadows.help": "렌즈에서 쏜 광선으로 손전등 그림자를 그리고 노이즈를 제거합니다. 섀도 맵을 대신합니다. 원작: 끔.",

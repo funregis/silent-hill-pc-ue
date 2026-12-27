@@ -341,6 +341,7 @@
     "ui.options.ray_tracing.help": "為下方的光線追蹤效果準備場景。原版：關。",
     "ui.options.ray_tracing.no_vulkan": "需要 Vulkan 渲染器（渲染器：Vulkan）。",
     "ui.options.ray_tracing.no_hardware": "此 GPU 或其驅動程式不支援 Vulkan 光線追蹤。",
+    "ui.options.console_locked": "PS5 版本無法變更此設定。",
     "ui.options.ray_tracing.needs_master": "請先開啟光線追蹤。",
     "ui.options.rt_shadows": "光線追蹤陰影",
     "ui.options.rt_shadows.help": "用從鏡頭發出的光線生成手電筒陰影並降噪，取代陰影貼圖。原版：關。",

@@ -82,6 +82,13 @@ constexpr const char* kSettingKeys[] = {
     "check_updates", "show_multiplayer",
 };
 
+// The PlayStation 5 build.
+#ifdef __PROSPERO__
+constexpr bool kConsole = true;
+#else
+constexpr bool kConsole = false;
+#endif
+
 // Quick weapon switching is not in the settings model: it is a plain flag the combat code reads.
 constexpr const char* kQuickWeaponKey = "quick_weapon_switch";
 
@@ -790,8 +797,9 @@ void register_interface(sh::menu::Registry& reg)
     widescreen.texts = value_labels({"pillarbox", "hor_plus", "stretch"});
     reg.native_setting("setting.widescreen_mode", std::move(widescreen));
 
-    // A phone's caps are the rates its display can be asked for (display_rate.h); Off would only heat it up.
-    if (Sh_IsMobile() != 0) {
+    // A phone's caps are the rates its display can be asked for (display_rate.h); Off would only heat it up. The
+    // PlayStation 5 build's screen runs at 60 Hz.
+    if (Sh_IsMobile() != 0 || kConsole) {
         sh::menu::NativeSetting cap;
         cap.step = [](int dir) {
             const std::vector<int> caps = sh::platform::phone_frame_caps();
@@ -1073,6 +1081,9 @@ void register_camera(sh::menu::Registry& reg)
         // The renderer the row has chosen, so its rows come and go before the restart that brings it.
         if (key == "renderer") return sh::menu::Value{std::string(sh::gpu::backend_name(chosen_backend()))};
         if (key == "ray_tracing") return sh::menu::Value{static_cast<double>(sh::config::settings().rayTracing)};
+        // The effect rows show while ray tracing is on, and where all of them are locked, dimmed with it.
+        if (key == "ray_tracing_rows")
+            return sh::menu::Value{kConsole || sh::config::settings().rayTracing != 0 ? 1.0 : 0.0};
         // A phone or tablet: no window, resolution or aspect of its own to choose.
         if (key == "mobile") return sh::menu::Value{static_cast<double>(Sh_IsMobile())};
         // The touch controls' page shows where they can be used.
@@ -1087,6 +1098,17 @@ void register_camera(sh::menu::Registry& reg)
         if (sh::ui::pc_settings::known(std::string(key), v)) return sh::menu::Value{v};
         return std::nullopt;
     });
+}
+
+// The graphics rows the PlayStation 5 build has one answer for: its driver shows an SDR picture of 3840x2160 in step
+// with a 60 Hz screen, over Vulkan only (game_main.cpp), without ray tracing or a second window.
+void lock_console_rows(sh::menu::Registry& reg)
+{
+    for (const char* key : {"fullscreen", "split_screen", "vsync", "present_mode", "renderer", "hdr_output",
+                            "ray_tracing", "rt_shadows", "rt_reflections", "rt_gi", "rt_lights"}) {
+        if (!reg.lock_setting(std::string("setting.") + key, "ui.options.console_locked"))
+            SH_LOG_WARN(RENDER, "options: no row %s to lock", key);
+    }
 }
 
 }  // namespace
@@ -1122,6 +1144,7 @@ extern "C" void Pc_OptionsBinds_Register(void)
     sh::ui::register_atmosphere_rows(reg);
     sh::ui::register_temporal_rows(reg);
     sh::ui::register_touch_rows(reg);
+    if (kConsole) lock_console_rows(reg);
 
     reg.native_action("options.reset_defaults", []() {
         ShOptions_ResetToDefaults();

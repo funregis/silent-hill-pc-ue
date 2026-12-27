@@ -341,6 +341,7 @@
     "ui.options.ray_tracing.help": "Przygotowuje scenę dla efektów ray tracingu poniżej. Oryginał: wył.",
     "ui.options.ray_tracing.no_vulkan": "Wymaga renderera Vulkan (Renderer: Vulkan).",
     "ui.options.ray_tracing.no_hardware": "Ta karta lub jej sterownik nie ma ray tracingu Vulkan.",
+    "ui.options.console_locked": "W wersji na PS5 nie można zmienić tego ustawienia.",
     "ui.options.ray_tracing.needs_master": "Najpierw włącz ray tracing.",
     "ui.options.rt_shadows": "RT: cienie",
     "ui.options.rt_shadows.help": "Cienie latarki z promieni od soczewki, odszumione; zastępują mapę cieni. Oryginał: wył.",

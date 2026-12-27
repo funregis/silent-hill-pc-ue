@@ -341,6 +341,7 @@
     "ui.options.ray_tracing.help": "Prépare la scène pour les effets en lancer de rayons ci-dessous. Original : non.",
     "ui.options.ray_tracing.no_vulkan": "Nécessite le rendu Vulkan (Moteur de rendu : Vulkan).",
     "ui.options.ray_tracing.no_hardware": "Ce GPU ou son pilote n'a pas le lancer de rayons Vulkan.",
+    "ui.options.console_locked": "La version PS5 ne permet pas de changer ce réglage.",
     "ui.options.ray_tracing.needs_master": "Activez d'abord le lancer de rayons.",
     "ui.options.rt_shadows": "Ombres RT",
     "ui.options.rt_shadows.help": "Ombres de la lampe par des rayons depuis la lentille, débruitées ; remplacent la shadow map. Original : non.",

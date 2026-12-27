@@ -341,6 +341,7 @@
     "ui.options.ray_tracing.help": "Sahneyi aşağıdaki ışın izleme efektlerine hazırlar. Orijinal: kapalı.",
     "ui.options.ray_tracing.no_vulkan": "Vulkan oluşturucusu gerekir (Oluşturucu: Vulkan).",
     "ui.options.ray_tracing.no_hardware": "Bu GPU'da veya sürücüsünde Vulkan ışın izleme yok.",
+    "ui.options.console_locked": "PS5 sürümünde bu ayar değiştirilemez.",
     "ui.options.ray_tracing.needs_master": "Önce Işın İzleme'yi açın.",
     "ui.options.rt_shadows": "RT Gölgeler",
     "ui.options.rt_shadows.help": "Fener gölgeleri mercekten çıkan ışınlarla, gürültüsü giderilmiş; gölge haritasının yerini alır. Orijinal: kapalı.",

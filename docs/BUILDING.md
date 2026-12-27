@@ -278,7 +278,7 @@ The zip holds one folder, `SilentHillPC-ue/`: `eboot.elf` (the game), `libvulkan
 
 What differs from the desktop build:
 
-- Vulkan only, through SDL's video driver of `tools/ps5-deps/sdl/`: one 3840x2160 screen at 60 Hz, in step. `width` and `height` are the scene's size, scaled to the screen. Ray tracing is off.
+- Vulkan only, through SDL's video driver of `tools/ps5-deps/sdl/`: one 3840x2160 screen at 60 Hz, in step. `width` and `height` are the scene's size, scaled to the screen. Ray tracing is off. The rows of *Options > Graphics* that cannot change there (window mode, V-Sync, present mode, renderer, HDR output, split screen layout, ray tracing) are dimmed.
 - Memory and thread stacks come from direct memory, the pool the GPU uses too (`cmake/ps5.cmake`).
 - Sound goes through SDL3 (AudioOut), the pad through ScePad as a DualSense; the CREATE button belongs to the console, so the touch pad's click takes its place. The pad's speaker has an output of its own there (`pad_speaker` works as on a computer); the haptics are the ordinary vibration.
 - No multiplayer, no mp4 movies of mods, no update check, no second window for split screen by process, and the quick setup is skipped. A restart that a setting asks for has to be done by hand.

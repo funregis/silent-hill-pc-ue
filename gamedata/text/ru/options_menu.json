@@ -341,6 +341,7 @@
     "ui.options.ray_tracing.help": "Готовит сцену для эффектов трассировки лучей ниже. Оригинал: выкл.",
     "ui.options.ray_tracing.no_vulkan": "Нужен рендерер Vulkan (Рендерер: Vulkan).",
     "ui.options.ray_tracing.no_hardware": "У этой видеокарты или её драйвера нет трассировки лучей Vulkan.",
+    "ui.options.console_locked": "В версии для PS5 эту настройку изменить нельзя.",
     "ui.options.ray_tracing.needs_master": "Сначала включите трассировку лучей.",
     "ui.options.rt_shadows": "RT: тени",
     "ui.options.rt_shadows.help": "Тени фонарика лучами от линзы, с шумоподавлением; заменяют карту теней. Оригинал: выкл.",

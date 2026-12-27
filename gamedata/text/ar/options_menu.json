@@ -341,6 +341,7 @@
     "ui.options.ray_tracing.help": "يجهّز المشهد لتأثيرات تتبع الأشعة أدناه. الأصلي: مطفأ.",
     "ui.options.ray_tracing.no_vulkan": "يتطلب عارض Vulkan (العارض: Vulkan).",
     "ui.options.ray_tracing.no_hardware": "لا يدعم هذا المعالج الرسومي أو تعريفه تتبع الأشعة في Vulkan.",
+    "ui.options.console_locked": "لا يمكن تغيير هذا الإعداد في إصدار PS5.",
     "ui.options.ray_tracing.needs_master": "شغّل تتبع الأشعة أولًا.",
     "ui.options.rt_shadows": "ظلال بتتبع الأشعة",
     "ui.options.rt_shadows.help": "ظلال المصباح بأشعة من العدسة مع إزالة التشويش؛ تحل محل خريطة الظلال. الأصلي: مطفأ.",

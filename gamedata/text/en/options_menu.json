@@ -341,6 +341,7 @@
     "ui.options.ray_tracing.help": "Prepares the scene for the ray-traced effects below. Original: off.",
     "ui.options.ray_tracing.no_vulkan": "Needs the Vulkan renderer (Renderer: Vulkan).",
     "ui.options.ray_tracing.no_hardware": "This GPU or its driver has no Vulkan ray tracing.",
+    "ui.options.console_locked": "The PlayStation 5 version cannot change this.",
     "ui.options.ray_tracing.needs_master": "Turn on Ray Tracing first.",
     "ui.options.rt_shadows": "RT Shadows",
     "ui.options.rt_shadows.help": "Flashlight shadows by rays from the lens, denoised; replaces the shadow map. Original: off.",

@@ -326,6 +326,36 @@ SH_TEST(menu_dropdown_highlight) {
     SH_CHECK(seen.size() == 8 && seen.back().empty() && seen[6] == "t0");
 }
 
+// A setting locked for good: its row stays in sight, dimmed, says why and takes no step.
+SH_TEST(menu_locked_setting_shows_its_reason_and_takes_no_step) {
+    Registry reg;
+    int steps = 0;
+    sh::menu::NativeSetting n;
+    n.step = [&](int) { ++steps; };
+    n.text = []() { return std::string("off"); };
+    n.help = []() { return std::string("other"); };
+    reg.native_setting("setting.rays", std::move(n));
+    reg.native_enabled("setting.rays", []() { return true; });
+    SH_CHECK(!reg.lock_setting("setting.none", "why") && !reg.has_native("setting.none"));
+    SH_CHECK(reg.lock_setting("setting.rays", "why"));
+
+    MenuDef def;
+    def.id = "m";
+    RowDef row;
+    row.kind = RowKind::Setting;
+    row.id = "rays";
+    row.native = "setting.rays";
+    def.rows = {row};
+    reg.define(def);
+    Controller c(reg);
+    SH_CHECK(c.open("m"));
+    SH_CHECK(c.rows().size() == 1 && !c.rows()[0].enabled && c.rows()[0].def->help_fn() == "why");
+    MenuInput right;
+    right.right = true;
+    SH_CHECK(c.update(right) == sh::menu::Event::Refused && steps == 0);
+    SH_CHECK(reg.step_setting("setting.rays", 1) == std::string("off") && steps == 0);
+}
+
 // A page added before its parent menu exists (mods.lua sorts before options.lua) is linked when the
 // parent is defined, and stays linked when the parent is defined again; Reset stays last.
 SH_TEST(menu_add_page_survives_parent_order) {

@@ -240,14 +240,16 @@ define_group("textures", {
     desktop(vulkan(setting("ground_relief"))),
 })
 
--- KHR ray tracing; the effects show while the master row is on. A phone or tablet has none: the trace alone took
--- 38 ms a frame on a 2024 flagship (render_preset.cpp switches the keys off there).
+local ray_tracing_rows = { key = "ray_tracing_rows" }
+-- KHR ray tracing; the effects show while the master row is on, and dimmed with it on a PlayStation 5. A phone or
+-- tablet has none: the trace alone took 38 ms a frame on a 2024 flagship (render_preset.cpp switches the keys off
+-- there).
 define_group("ray_tracing", {
     desktop(vulkan(setting("ray_tracing"))),
-    desktop(vulkan(setting("rt_shadows"), { key = "ray_tracing" })),
-    desktop(vulkan(setting("rt_reflections"), { key = "ray_tracing" })),
-    desktop(vulkan(setting("rt_gi"), { key = "ray_tracing" })),
-    desktop(vulkan(setting("rt_lights"), { key = "ray_tracing" })),
+    desktop(vulkan(setting("rt_shadows"), ray_tracing_rows)),
+    desktop(vulkan(setting("rt_reflections"), ray_tracing_rows)),
+    desktop(vulkan(setting("rt_gi"), ray_tracing_rows)),
+    desktop(vulkan(setting("rt_lights"), ray_tracing_rows)),
 })
 
 define_group("post", {
