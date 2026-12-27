@@ -235,6 +235,7 @@ std::int64_t var_get(V v) {
         case V::PostFireTrace: return g_SH_PostFireTrace;
         case V::Timer2C: return s().system.flow.sys_step_data[1];
         case V::OptionAutoAim: return settings().auto_aim_off;
+        case V::OptionSureAim: return sh::config::settings().sureAim;
         case V::FpsCamera: return sh::input::camera_styles().first_person();
         case V::Control2d:
             return sh::config::settings().control2d;

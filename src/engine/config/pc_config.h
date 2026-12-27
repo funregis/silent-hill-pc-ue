@@ -325,6 +325,7 @@ struct Settings {
     int weaponWheel;
     int stealth;
     int gunReach;
+    int sureAim;
     int meleeAssist;
     int easyInteract;
     int largeStacks;

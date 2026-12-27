@@ -310,6 +310,8 @@
     "ui.options.stealth.help": "Con torcia e radio spente e senza correre, i mostri notano Harry da metà distanza. Originale: no.",
     "ui.options.gun_reach": "Maggiore gittata",
     "ui.options.gun_reach.help": "Le armi da fuoco colpiscono e mirano tre volte più lontano. Originale: no.",
+    "ui.options.sure_aim": "Tiri agganciati precisi",
+    "ui.options.sure_aim.help": "Un colpo al nemico agganciato va dritto a segno, nella nebbia e oltre gli alberi sottili. Originale: no.",
     "ui.options.melee_assist": "Aiuto corpo a corpo",
     "ui.options.melee_assist.help": "Un colpo a vuoto colpisce il mostro proprio davanti a Harry. Originale: no.",
     "ui.options.easy_interact": "Interazione facilitata",

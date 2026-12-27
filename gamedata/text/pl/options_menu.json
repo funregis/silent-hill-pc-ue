@@ -310,6 +310,8 @@
     "ui.options.stealth.help": "Przy zgaszonej latarce i radiu i bez biegania potwory dostrzegają Harry'ego z połowy odległości. Oryginał: wył.",
     "ui.options.gun_reach": "Większy zasięg broni",
     "ui.options.gun_reach.help": "Broń palna trafia i celuje trzy razy dalej. Oryginał: wył.",
+    "ui.options.sure_aim": "Celne strzały",
+    "ui.options.sure_aim.help": "Strzał do namierzonego wroga leci prosto w niego, także we mgle i zza cienkich drzew. Oryginał: wył.",
     "ui.options.melee_assist": "Pomoc w walce wręcz",
     "ui.options.melee_assist.help": "Chybiony cios trafia potwora tuż przed Harrym. Oryginał: wył.",
     "ui.options.easy_interact": "Łatwiejsza interakcja",

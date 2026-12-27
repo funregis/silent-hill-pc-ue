@@ -310,6 +310,8 @@
     "ui.options.stealth.help": "Com a lanterna e o rádio desligados e sem correr, os monstros notam Harry a metade da distância. Original: não.",
     "ui.options.gun_reach": "Maior alcance das armas",
     "ui.options.gun_reach.help": "As armas de fogo atingem e miram três vezes mais longe. Original: não.",
+    "ui.options.sure_aim": "Tiros certeiros na mira",
+    "ui.options.sure_aim.help": "Um tiro no inimigo fixado vai direto a ele, no nevoeiro e atrás de árvores finas. Original: não.",
     "ui.options.melee_assist": "Ajuda corpo a corpo",
     "ui.options.melee_assist.help": "Um golpe falhado atinge o monstro logo à frente de Harry. Original: não.",
     "ui.options.easy_interact": "Interação facilitada",

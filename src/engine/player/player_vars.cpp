@@ -117,6 +117,7 @@ const PlayerVarName kNames[] = {
     {"timer_2c", PlayerVar::Timer2C, true},
     // Game options and PC settings.
     {"option_auto_aim", PlayerVar::OptionAutoAim, false},
+    {"option_sure_aim", PlayerVar::OptionSureAim, false},
     {"fps_camera", PlayerVar::FpsCamera, false},
     {"control_2d", PlayerVar::Control2d, false},
     {"demo", PlayerVar::Demo, false},

@@ -310,6 +310,8 @@
     "ui.options.stealth.help": "關閉手電筒和收音機且不奔跑時，怪物察覺哈里的距離減半。原版：關。",
     "ui.options.gun_reach": "槍械射程增加",
     "ui.options.gun_reach.help": "槍械的射程和瞄準距離為三倍。原版：關。",
+    "ui.options.sure_aim": "精準鎖定射擊",
+    "ui.options.sure_aim.help": "射向已鎖定敵人的子彈會直接命中，霧中或隔著細樹也一樣。原版：關。",
     "ui.options.melee_assist": "近戰輔助",
     "ui.options.melee_assist.help": "揮空時會擊中哈里正前方的怪物。原版：關。",
     "ui.options.easy_interact": "更易互動",

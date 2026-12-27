@@ -163,6 +163,7 @@ public:
         return sh::play::push_percent(blow_of(row));
     }
     int gun_reach_times() const override { return sh::play::gun_reach_times(); }
+    bool sure_aim() const override { return sh::config::settings().sureAim != 0; }
     MeleeAssist melee_assist() const override {
         const sh::play::ModernPlayData& d = sh::play::data();
         return {sh::config::settings().meleeAssist != 0, static_cast<std::int32_t>(d.melee_near_m * 4096.0),
@@ -206,15 +207,16 @@ public:
         }
     }
 
-    cb::ShotTrace trace_shot(const cb::Vec3& from, const cb::Vec3& offset, int exclude_slot, bool fat) override {
+    cb::ShotTrace trace_shot(const cb::Vec3& from, const cb::Vec3& offset, int exclude_slot, bool fat,
+                             bool past_posts) override {
         // The game kept the trace in one static record between shots; so does this.
         static cg::RayRecord trace;
         const ent::Vec3 start = vec(from);
         ent::Vec3 ray = vec(offset);
         g_bulletHitActive = fat ? 1 : 0;
         const bool hit = wg::trace(cg::world_record(trace),
-                                   cg::world_vec(start), cg::world_vec(ray), wg::TraceKind::Chara,
-                                   chara(exclude_slot));
+                                   cg::world_vec(start), cg::world_vec(ray),
+                                   past_posts ? wg::TraceKind::PastPosts : wg::TraceKind::Chara, chara(exclude_slot));
         g_bulletHitActive = 0;
         cb::ShotTrace out;
         out.hit = hit;

@@ -310,6 +310,8 @@
     "ui.options.stealth.help": "손전등과 라디오를 끄고 달리지 않으면 괴물이 절반 거리에서만 해리를 알아챕니다. 원작: 끔.",
     "ui.options.gun_reach": "총기 사거리 증가",
     "ui.options.gun_reach.help": "총이 세 배 먼 곳까지 맞고 조준합니다. 원작: 끔.",
+    "ui.options.sure_aim": "정확한 조준 사격",
+    "ui.options.sure_aim.help": "조준된 적에게 쏜 총알은 안개 속이나 가는 나무 너머로도 곧장 맞습니다. 원작: 끔.",
     "ui.options.melee_assist": "근접 공격 보조",
     "ui.options.melee_assist.help": "빗나간 공격이 해리 바로 앞의 괴물을 맞힙니다. 원작: 끔.",
     "ui.options.easy_interact": "쉬운 상호작용",

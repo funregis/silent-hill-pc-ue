@@ -310,6 +310,8 @@
     "ui.options.stealth.help": "Ohne Taschenlampe und Radio und ohne zu rennen bemerken Monster Harry erst aus halber Entfernung. Original: aus.",
     "ui.options.gun_reach": "Größere Schussweite",
     "ui.options.gun_reach.help": "Schusswaffen treffen und zielen dreimal so weit. Original: aus.",
+    "ui.options.sure_aim": "Präzise Zielschüsse",
+    "ui.options.sure_aim.help": "Ein Schuss auf den anvisierten Gegner trifft auch im Nebel und an dünnen Bäumen vorbei. Original: aus.",
     "ui.options.melee_assist": "Nahkampfhilfe",
     "ui.options.melee_assist.help": "Ein Fehlschlag trifft das Monster direkt vor Harry. Original: aus.",
     "ui.options.easy_interact": "Leichteres Interagieren",

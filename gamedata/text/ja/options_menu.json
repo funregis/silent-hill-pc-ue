@@ -310,6 +310,8 @@
     "ui.options.stealth.help": "ライトとラジオを消して走らなければ、敵がハリーに気づく距離が半分になります。オリジナル：オフ。",
     "ui.options.gun_reach": "銃の射程延長",
     "ui.options.gun_reach.help": "銃の射程と照準距離が3倍になります。オリジナル：オフ。",
+    "ui.options.sure_aim": "ロックオン射撃の精度",
+    "ui.options.sure_aim.help": "ロックした敵への銃撃は、霧の中や細い木越しでもまっすぐ届きます。オリジナル：オフ。",
     "ui.options.melee_assist": "近接攻撃の補助",
     "ui.options.melee_assist.help": "空振りしても、ハリーの目の前の敵に当たります。オリジナル：オフ。",
     "ui.options.easy_interact": "調べやすさ",

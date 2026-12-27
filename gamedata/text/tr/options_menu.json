@@ -310,6 +310,8 @@
     "ui.options.stealth.help": "Fener ve radyo kapalıyken ve koşmadan, canavarlar Harry'yi yarı mesafeden fark eder. Orijinal: kapalı.",
     "ui.options.gun_reach": "Uzun Silah Menzili",
     "ui.options.gun_reach.help": "Ateşli silahlar üç kat uzağa vurur ve nişan alır. Orijinal: kapalı.",
+    "ui.options.sure_aim": "İsabetli Kilitli Atış",
+    "ui.options.sure_aim.help": "Nişan alınan düşmana atış siste ve ince ağaçların ardında da doğruca ona gider. Orijinal: kapalı.",
     "ui.options.melee_assist": "Yakın Dövüş Yardımı",
     "ui.options.melee_assist.help": "Iskalayan vuruş Harry'nin hemen önündeki canavara değer. Orijinal: kapalı.",
     "ui.options.easy_interact": "Kolay Etkileşim",

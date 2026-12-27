@@ -310,6 +310,8 @@
     "ui.options.stealth.help": "With the flashlight and the radio off and without running, monsters notice Harry from half as far. Original: off.",
     "ui.options.gun_reach": "Longer Gun Range",
     "ui.options.gun_reach.help": "Guns strike and aim three times as far. Original: off.",
+    "ui.options.sure_aim": "True Locked Shots",
+    "ui.options.sure_aim.help": "A shot at the enemy the aim holds goes straight to it, in fog and past thin trees. Original: off.",
     "ui.options.melee_assist": "Close Combat Help",
     "ui.options.melee_assist.help": "A swing that misses strikes the monster right in front of Harry. Original: off.",
     "ui.options.easy_interact": "Easier Interaction",

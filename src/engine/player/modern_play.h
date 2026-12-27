@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The modern play options (config.cfg dodge, hit_feel, stealth, weapon_wheel, gun_reach, melee_assist,
+// The modern play options (config.cfg dodge, hit_feel, stealth, weapon_wheel, gun_reach, sure_aim, melee_assist,
 // easy_interact, large_stacks): their numbers
 // (gamedata/config/modern_play.json), and the state of the dodge and of a blow's weight over the frames. The running
 // game's side is entities/game/modern_play_host.h.

@@ -371,6 +371,32 @@ local function npc_centre(n)
     return s32(n.pos_x + n.box_offset_x), s32(n.pos_y + n.box_offset_y), s32(n.pos_z + n.box_offset_z)
 end
 
+-- GAMEPLAY CHANGE (sure_aim): the point of NPC `i` a gun held at (ox, oy, oz) can strike, nil when it is hidden. The
+-- original asks for the middle of the body alone, and a trunk, a post or the edge of a car before it is enough to
+-- lose the monster: with the option a gun aims past thin trunks and posts, and at what else shows of the body.
+local function point_in_sight(i, ox, oy, oz)
+    local n = npc(i)
+    local x, y, z = npc_centre(n)
+    local sure = h.option_sure_aim ~= 0 and gun(h.weapon_attack) and 1 or 0
+    local function seen(at, bullet)
+        local hit, slot = sh.entity.ray_trace_slot(0, ox, oy, oz, s32(x - ox), s32(at - oy), s32(z - oz), bullet, sure)
+        return hit ~= 0 and slot == i + 1
+    end
+    if seen(y, 0) then
+        return x, y, z
+    end
+    if sure ~= 0 then
+        local top, height = s32(n.pos_y + n.box_top), n.box_height - n.box_top
+        for eighth = 1, 7, 2 do
+            local at = s32(top + height * eighth // 8)
+            if seen(at, 1) then
+                return x, at, z
+            end
+        end
+    end
+    return nil
+end
+
 local function sq6(x)
     local v = asr(x, 6)
     return s32(v * v)
@@ -481,9 +507,7 @@ local function target_search(span, range, mode)
                 found[a], found[b] = found[b], found[a]
             end
         end
-        local x, y, z = npc_centre(npc(found[a]))
-        local hit, slot = sh.entity.ray_trace_slot(0, ox, oy, oz, s32(x - ox), s32(y - oy), s32(z - oz))
-        if hit ~= 0 and slot == found[a] + 1 then
+        if point_in_sight(found[a], ox, oy, oz) ~= nil then
             pick = a
             break
         end
@@ -513,7 +537,10 @@ local function target_angles(i, cone)
         return nil
     end
     local ox, oy, oz = h.attack_x, h.attack_y, h.attack_z
-    local x, y, z = npc_centre(npc(i))
+    local x, y, z = point_in_sight(i, ox, oy, oz)
+    if x == nil then
+        x, y, z = npc_centre(npc(i))
+    end
     local dx, dy, dz = s32(x - ox), s32(y - oy), s32(z - oz)
     local mag0 = flat_length(dx, dz)
     local yaw0 = s16(sh.math.atan2(dx, dz))

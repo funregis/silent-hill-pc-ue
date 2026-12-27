@@ -437,6 +437,7 @@ sh.menu.define{
         setting("weapon_wheel"),
         setting("stealth"),
         setting("gun_reach"),
+        setting("sure_aim"),
         setting("melee_assist"),
         setting("easy_interact"),
         setting("large_stacks"),

@@ -490,6 +490,7 @@ inline constexpr Setting kSettings[] = {
     keys::flag("weapon_wheel", &keys::C::weaponWheel, 1, "GAMEPLAY CHANGE: the wheel key slows time and offers the arms"),
     keys::flag("stealth", &keys::C::stealth, 1, "GAMEPLAY CHANGE: walking dark and silent hides Harry"),
     keys::flag("gun_reach", &keys::C::gunReach, 1, "GAMEPLAY CHANGE: the guns reach three times as far"),
+    keys::flag("sure_aim", &keys::C::sureAim, 1, "GAMEPLAY CHANGE: a shot at the locked enemy goes to it"),
     keys::flag("melee_assist", &keys::C::meleeAssist, 1, "GAMEPLAY CHANGE: a swing takes a monster close by"),
     keys::flag("easy_interact", &keys::C::easyInteract, 1, "GAMEPLAY CHANGE: the action button reaches wider"),
     keys::flag("large_stacks", &keys::C::largeStacks, 1, "GAMEPLAY CHANGE: Harry carries up to 999 of an item"),

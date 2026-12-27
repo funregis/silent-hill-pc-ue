@@ -209,6 +209,7 @@ constexpr std::pair<const char*, int sh::config::Settings::*> kModernPlay[] = {
     {"weapon_wheel", &sh::config::Settings::weaponWheel},
     {"stealth", &sh::config::Settings::stealth},
     {"gun_reach", &sh::config::Settings::gunReach},
+    {"sure_aim", &sh::config::Settings::sureAim},
     {"melee_assist", &sh::config::Settings::meleeAssist},
     {"easy_interact", &sh::config::Settings::easyInteract},
     {"large_stacks", &sh::config::Settings::largeStacks},

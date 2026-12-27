@@ -36,6 +36,7 @@ Everything below is on by default unless it says otherwise. What changes the rul
 | **Weapon wheel** | Hold a key: time slows down, and weapons and healing items are picked with the mouse or the stick. | `weapon_wheel` |
 | **Stealth** | Flashlight off, radio off and walking, Harry is noticed from much nearer. | `stealth` |
 | **Guns that reach** | Harry's guns strike, and his aim finds a target, three times as far. | `gun_reach` |
+| **Shots that go home** | A shot at the enemy the aim is locked on goes straight to it, in fog and past thin trees. | `sure_aim` |
 | **Blows that land** | A swing that misses strikes the monster pressed against Harry. | `melee_assist` |
 | **Easier to pick up and open** | The action button reaches a little farther and wider. | `easy_interact` |
 | **More in the pockets** | Harry carries up to 999 of each health item and ammunition, instead of 100 and 200. | `large_stacks` |
