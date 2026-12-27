@@ -27,6 +27,7 @@
 #include "render/world/world_scene_source.h"
 #include "engine/entities/anim_bank.h"
 #include "engine/entities/character_record.h"
+#include "engine/entities/game/modern_play_host.h"
 #include "engine/entities/game/shared_monsters.h"
 #include "engine/game_state/game_state.h"
 #include "engine/game_state/save_record.h"
@@ -1106,6 +1107,10 @@ void Session::draw_partner_bodies(std::vector<const void*>& lights) {
         bones[0].local.t[0] = b.x >> 4;
         bones[0].local.t[1] = b.y >> 4;
         bones[0].local.t[2] = b.z >> 4;
+        // The size of a body is not sent: every player is seen at the size this game gives its own (harry_size).
+        if (const std::int32_t size = sh::play::harry_body_scale(); size != 4096)
+            for (auto& row : bones[0].local.m)
+                for (std::int16_t& m : row) m = static_cast<std::int16_t>((std::int32_t{m} * size) >> 12);
         sh::entities::anim_bank().posed_like(bones.data(), own);
         // His weapon in his hand and his flashlight, as his game shows them.
         const int held = item.empty() ? -1 : sh::ids::item_number(item.c_str());

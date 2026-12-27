@@ -84,6 +84,11 @@ struct FrameLight {
     // A light a script gave a character to carry (sh.light.carry): part of the story, so it is shaded by every
     // renderer whatever the light settings are.
     bool carried = false;
+    // A street lamp (setting street_lamps): shaded by every renderer too, and it does what no other light does: the fog
+    // is thinner by this share on what stands in its light, and its own faces within `glow` of it shine.
+    bool street_lamp = false;
+    float clears_fog = 0;
+    float glow = 0;
 };
 
 // A flashlight a script gave a character (sh.light.carry "flashlight") beside the frame's own beam, in world units:
@@ -254,6 +259,9 @@ struct Frame {
     // The view depth the water surface is sorted at this frame (WaterSurface::slot in view units; 0: none).
     float water_depth = 0;
     std::vector<FrameLight> lights;
+    // Where it is dark and the street lamps shine: how far their light is seen (view units), whatever the flashlight
+    // makes of the fog. 0: the world's own fog.
+    float lamp_view = 0;
     FrameSun sun;
     // Whose body the frame's flashlight beam is held by (PrelitMesh::beam_holder), and the other flashlights.
     int beam_holder = 1;
@@ -264,6 +272,7 @@ struct Frame {
 };
 
 inline constexpr std::size_t kSceneLights = 32;
+inline constexpr std::size_t kSceneLamps = 16;  // scene.frag StreetLamps: the nearest street lamps in view
 inline constexpr std::size_t kSceneFlakes = 64;
 inline constexpr std::size_t kFlakeGrid = 16;    // scene.frag FlakeShadowSun
 inline constexpr std::size_t kFlakeList = 1024;
@@ -314,6 +323,13 @@ struct LightBlock {
     std::array<float, 4> lamp_far{};   // rgb 0..255
     std::array<float, 4> lamp_vec{};   // view axes, direction times intensity (Q12)
     std::array<float, 4> lamp_pos{};   // view space
+    // The street lamps for the fog they thin and the glow of their bulbs (scene.frag StreetLamps), with and without ray
+    // tracing; their light on the surfaces is that of any other light.
+    std::array<float, 4> street_info{};                          // x: how many, y: Frame::lamp_view
+    std::array<std::array<float, 4>, kSceneLamps> street_pos{};  // xyz, w: range
+    std::array<std::array<float, 4>, kSceneLamps> street_dir{};  // the cone's axis (zero: all around), w: outer cosine
+    std::array<std::array<float, 4>, kSceneLamps> street_look{};  // rgb, w: inner cone cosine
+    std::array<std::array<float, 4>, kSceneLamps> street_fog{};   // x: share of the fog taken off, y: glow's reach
 };
 
 // The PS1 frame state at the scene point: what the PS1 prims around the scene are drawn with.

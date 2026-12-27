@@ -744,7 +744,7 @@ Characters as the behaviour scripts of `gamedata/chara/` see them: spawning, bon
 | `sh.entity.ray_los(slot, x, y, z, dx, dy, dz) -> blocked, has_hit, ground_type, x, y, z, distance, ground_height` | A line-of-sight trace from the point along the offset (dx, dy, dz), ignoring the character's own body; returns the same values as sh.entity.ray_trace (blocked and has_hit are 1 or 0). |
 | `sh.entity.ray_trace(x, y, z, tx, ty, tz)` | Traces a ray through the world's collision. |
 | `sh.entity.ray_trace_chara(slot, x, y, z, dx, dy, dz) -> hit, is_chara` | Traces a ray from (x, y, z) along (dx, dy, dz) against the world and every character but slot's own; hit is 1 when it hit something and is_chara 1 when that was a character. Used by the Monster Cybil behaviour. |
-| `sh.entity.ray_trace_slot(slot, x, y, z, dx, dy, dz) -> hit, slot, x, y, z` | Traces a ray from a character: what it hit and where. |
+| `sh.entity.ray_trace_slot(slot, x, y, z, dx, dy, dz, [bullet], [past_posts]) -> hit, slot, x, y, z` | Traces a ray from a character: what it hit and where. bullet = 1: against the bodies as the player's bullets meet them (bullet_fat_hitbox); past_posts = 1: thin trunks and posts do not stop it, as a shot at a locked enemy (sure_aim). |
 | `sh.entity.ray_world(x0, y0, z0, x1, y1, z1)` | Traces a segment against the world's geometry. |
 | `sh.entity.remove(slot) -> 1 or 0` | Removes the character of a slot. |
 | `sh.entity.root_transform(slot)` | Places the character's root bone at its record position and rotation; errors when the character has no bones. |

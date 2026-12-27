@@ -34,8 +34,8 @@ enum class PlayerVar : std::uint8_t {
     PrevAltFire, FreeAimActive, FreeAimState, FreeAimStuck, FreeAimFireHeld, FreeAimRefire, FreeAimReleased, AimResume,
     AfkFraction, PrevAttackX, PrevAttackY, PrevAttackZ, TargetEnemyX, TargetEnemyY, TargetEnemyZ,
     ReloadRequest, ReloadStartKeyframe, ReloadEndKeyframe, PoweredAimKeyframe, WeaponClipIndex,
-    WeaponReloadSoundKeyframe, ShotYaw, ShotPitch, PostFireTrace, FlexX, Timer2C, OptionAutoAim, FpsCamera,
-    Control2d, Demo, InfiniteAmmo, AutoReload, OptionAutoReload, AimAssist, AltFireHeld, EquippedGun,
+    WeaponReloadSoundKeyframe, ShotYaw, ShotPitch, PostFireTrace, FlexX, Timer2C, OptionAutoAim, OptionSureAim,
+    FpsCamera, Control2d, Demo, InfiniteAmmo, AutoReload, OptionAutoReload, AimAssist, AltFireHeld, EquippedGun,
     EquippedWeapon, LastWeapon,
     // Damage, grabs and reactions.
     PendingAttack, Dead, DamageDisabled, GodMode, GrabReleaseTimer, PinTargetX, PinTargetZ, FlagTimerLimit,

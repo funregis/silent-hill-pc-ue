@@ -14,5 +14,5 @@
   "melee": {"near_m": 0.35, "half_angle_deg": 55},
   "interact": {"reach_m": 1.4, "half_angle_deg": 70},
   "stacks": {"limit": 999},
-  "weapon_wheel": {"slow_percent": 10, "pad_hold_s": 2}
+  "weapon_wheel": {"slow_percent": 10, "pad_hold_s": 1}
 }

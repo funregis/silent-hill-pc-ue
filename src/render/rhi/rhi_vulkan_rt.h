@@ -154,6 +154,7 @@ public:
             float nearClip = 0.0f;             // shadow rays stop this short of it
             bool shadows = true;
             bool gi = true;
+            float glow = 0.0f;  // a street lamp: its bulb shines in the fog around it this far (not used by the rays)
         };
         bool lights = false;
         std::vector<Light> mapLights;     // at most kMaxRayLights, the nearest first

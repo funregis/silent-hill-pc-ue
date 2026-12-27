@@ -55,6 +55,8 @@ struct GraphicsSettings {
     int surface_relief = 0;     // the lights see the relief drawn in the map's pictures: 0 off, 1 soft, 2 strong
     int ground_relief = 0;      // native Vulkan: the map's floors tessellated by their pictures: 0 off, 1 soft, 2 strong
     int extra_lights = 0;       // the lamps lights.json places by hand ("extra"), on every renderer (extra_lights)
+    int street_lamps = 1;       // the town's street lamps shine (effects/street_lamps.json), on every renderer
+    float street_lamps_intensity = 1.0f;
 };
 
 // Picture shape: aspect, widescreen and the world's projection scales.

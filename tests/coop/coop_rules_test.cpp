@@ -353,6 +353,15 @@ SH_TEST(coop_bone_rotation_survives_the_wire) {
     SH_CHECK(qi[0] == 0 && qi[1] == 0 && qi[2] == 0 && qi[3] == 16384);
 }
 
+SH_TEST(coop_bone_rotation_leaves_the_size_out) {
+    // The same turn on a body at 108 % (harry_size): the partner gets the turn alone.
+    const std::int16_t sized[3][3] = {{0, 0, 4424}, {0, 4424, 0}, {-4424, 0, 0}};
+    const std::int16_t plain[3][3] = {{0, 0, 4096}, {0, 4096, 0}, {-4096, 0, 0}};
+    const std::array<std::int16_t, 4> a = coop::quaternion_of(sized);
+    const std::array<std::int16_t, 4> b = coop::quaternion_of(plain);
+    for (std::size_t i = 0; i < a.size(); ++i) SH_CHECK(a[i] - b[i] <= 2 && b[i] - a[i] <= 2);
+}
+
 SH_TEST(coop_remote_body_blends_between_states) {
     coop::RemoteBody body;
     coop::BodyState out;

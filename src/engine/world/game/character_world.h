@@ -109,6 +109,7 @@ enum class TraceKind : std::uint8_t {
     Sight,  // the sight ray: one-sided walls, every character with the player
     Probe,  // the sight ray against geometry, ignoring pillars thinner than 0.3
     Eye,    // geometry only, ignoring those pillars: the alternate cameras look past a post
+    PastPosts,  // geometry and the characters, ignoring those pillars: the locked aim and its shot (sure_aim)
 };
 // Traces from `from` by `offset`, leaving out `excluded`. Returns whether something was hit.
 bool trace(RayTraceRecord& out, const Vec3& from, const Vec3& offset, TraceKind kind,

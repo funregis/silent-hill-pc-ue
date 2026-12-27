@@ -54,6 +54,7 @@ namespace sg = sh::game;
 constexpr std::uint32_t kFlashlightOffToggle = 1u << 1;  // the save's item toggle: the flashlight was switched off
 constexpr std::uint8_t kFlashToPreset = 1u << 0;
 constexpr std::uint8_t kFlashBoost = 1u << 1;
+constexpr std::uint8_t kPlaceDark = 1u << 1;  // the darkness in which the flashlight may be used
 constexpr std::uint8_t kFogFollowsFlashlight = 3;
 constexpr std::int32_t kOne = 4096;
 
@@ -215,7 +216,8 @@ void MapLighting::apply_to_atmosphere(const sg::EnvironmentState& state) {
     atm.set_lighting(p.light_mode, p.world_light_intensity, p.light_level_max,
                      mood_tint({p.world_tint[0], p.world_tint[1], p.world_tint[2]}), brightness, light, world);
     atm.set_fog(p.fog_mode != 0, p.fog_color.r, p.fog_color.g, p.fog_color.b);
-    const std::int32_t fog_distance = mood_fog_distance(p.fog_distance);
+    std::int32_t fog_distance = mood_fog_distance(p.fog_distance);
+    if (p.flags & kPlaceDark) fog_distance = static_cast<std::int32_t>(static_cast<float>(fog_distance) * night_fog_reach());
     atm.set_fog_distance(fog_distance, fog_distance + kOne);
     atm.state().tint_light_overlap = p.tint_light_overlap;
     if (p.tint_light_overlap != 0) {

@@ -41,5 +41,8 @@ int noise_percent();
 std::int32_t pursuit_frames();
 // How many times their own reach Harry's guns have (gun_reach).
 int gun_reach_times();
+// The Q12 size Harry's body is posed at (harry_size). A staged cutscene keeps the original's: its shots are framed on
+// it and the others' hands meet his. Everything else, a door or a telephone included, keeps the player's.
+std::int32_t harry_body_scale();
 
 }  // namespace sh::play

@@ -45,7 +45,7 @@ std::int32_t distance_to_cell(std::int32_t x_q8, std::int32_t z_q8, CellCoord ce
 std::int32_t padded_distance_to_cell(std::int32_t x, std::int32_t z, CellCoord cell, bool exterior) {
     std::int32_t distance = distance_to_cell(x >> 4, z >> 4, cell);
     if (exterior) {
-        distance -= 4096;
+        distance -= kCellPadding;
         if (distance < 0)
             distance = 0;
     }

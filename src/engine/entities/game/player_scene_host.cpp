@@ -12,6 +12,7 @@
 
 #include "engine/chara/behavior_host.h"
 #include "engine/entities/character_record.h"
+#include "engine/entities/game/modern_play_host.h"
 #include "engine/game_state/session.h"
 #include "engine/math/geometry_state.h"
 #include "engine/player/player_records.h"
@@ -269,7 +270,11 @@ int call(std::string_view fn, const Args& a, long long* out, char*, int) {
         if (s_coords != nullptr) {
             s_coords->world_current = 0;
             const sh::entities::Angles& r = s().system.characters.player.rotation;
-            sh::math::matrix_of(s_coords->local.m) = sh::math::rot_matrix_zxy_neg({r.x, r.y, r.z});
+            sh::math::Matrix3 rot = sh::math::rot_matrix_zxy_neg({r.x, r.y, r.z});
+            // GAMEPLAY CHANGE (harry_size): an interaction poses him at the size he is played at.
+            if (const std::int32_t size = sh::play::harry_body_scale(); size != 4096)
+                rot = sh::math::scale_matrix(rot, {size, size, size});
+            sh::math::matrix_of(s_coords->local.m) = rot;
         }
         return 0;
     }

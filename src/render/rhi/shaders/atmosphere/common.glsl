@@ -23,10 +23,11 @@ layout(std140, set = 0, binding = 0) uniform Atmosphere {
     vec4 u_shadowQ;   // x: map texel, z: light near, w: light far
     vec4 u_ao;        // x: strength, y: radius (view units), z: pixels per unit of x / z, w: volumetric on
     vec4 u_scatter;   // x: scattering, y: anisotropy, z: haze per view unit, w: shadow map on
-    vec4 u_lightInfo;  // x: map lights (rt_lights, lights.json)
-    vec4 u_lightPos[8];    // xyz: view space, w: range
-    vec4 u_lightColor[8];  // rgb, w: a spot's inner cone cosine
-    vec4 u_lightDir[8];    // xyz: a spot's axis (zero: a point light), w: outer cone cosine
+    vec4 u_lightInfo;  // x: map lights (rt_lights, lights.json), z: at night among street lamps: how far they are seen
+    vec4 u_lightPos[16];   // xyz: view space, w: range
+    vec4 u_lightColor[16];  // rgb, w: a spot's inner cone cosine
+    vec4 u_lightDir[16];   // xyz: a spot's axis (zero: a point light), w: outer cone cosine
+    vec4 u_lightGlow[4];   // four lights an entry: how far a street lamp's bulb shines around itself, 0 none
     vec4 u_sunDir;     // xyz: the way the sunlight travels (view space), w: the sun map's depth range (view units)
     vec4 u_sunColor;   // rgb, w: 1 god rays (the sun map is bound)
     mat4 u_sunMatrix;  // view space to the sun map's clip space
@@ -74,6 +75,10 @@ float Transmittance(float z) {
     if (u_fogRampP.w > 0.0) amt = max(amt, smoothstep(u_fogRampP.w * 0.85, u_fogRampP.w, z));
     return 1.0 - amt;
 }
+
+// At night among street lamps: what is left of their light at view depth z (scene.frag nightFog), the same with the
+// flashlight on and off.
+float NightLeft(float z) { return 1.0 - smoothstep(0.25 * u_lightInfo.z, u_lightInfo.z, z); }
 
 // Slice boundaries: the first slice is linear from the eye, the rest exponential up to where the fog is complete.
 float SliceDepth(float s) {

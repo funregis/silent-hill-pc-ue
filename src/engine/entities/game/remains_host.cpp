@@ -22,6 +22,7 @@
 #include "engine/effects/combat_effects.h"
 #include "engine/effects/map_effect_view.h"
 #include "engine/entities/entity_world.h"
+#include "engine/entities/game/npc_parts.h"
 #include "engine/game_state/game_state.h"
 #include "engine/game_state/game_state_world.h"
 #include "engine/game_state/session.h"
@@ -184,6 +185,7 @@ void note_lying(State& s, bool (*is_monster)(int)) {
         lying.corpse.palette = r.model.palette;
         lying.corpse.timer = r.timer;
         lying.corpse.variant = r.type_variant;
+        lying.corpse.hidden_parts = npc_parts::of(slot);
         lying.stains = std::move(pools[at]);
         s.lying[at] = std::move(lying);
     }
@@ -224,6 +226,7 @@ bool stand(State& s, const CorpseRemains& c) {
     r.model.anim.keyframe = c.keyframe;
     r.timer = c.timer;
     r.type_variant = c.variant;
+    npc_parts::set(slot, c.hidden_parts ? c.hidden_parts : sh::chara::default_hidden_parts(chara));
     r.health = -1;
     r.flags = static_cast<std::int16_t>(r.flags | kFlagDead | kFlagCameraExcluded | kFlagNoRadioStatic);
     s.statues[static_cast<std::size_t>(slot)] = c;

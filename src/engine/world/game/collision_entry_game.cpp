@@ -40,6 +40,11 @@ std::uint32_t Ray_CharaTraceQuery(wg::RayTraceRecord* out, const wd::Vec3* from,
     return wg::trace(*out, *from, *offset, wg::TraceKind::Chara, excluded);
 }
 
+std::uint32_t Ray_CharaPastPostsQuery(wg::RayTraceRecord* out, const wd::Vec3* from, wd::Vec3* offset,
+                                      CharacterRecord* excluded) {
+    return wg::trace(*out, *from, *offset, wg::TraceKind::PastPosts, excluded);
+}
+
 std::uint32_t WorldBridge_CellHasCollision(std::int32_t x, std::int32_t z) {
     return wg::cell_has_collision(x, z);
 }

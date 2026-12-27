@@ -32,6 +32,9 @@ void game_frame_tick();
 void game_map_load(const char* map, bool restored);  // restored: new game, load, continue or demo
 void game_room_update(int room);
 void game_cutscene_start(const char* game_path);
+// A staged cutscene (a DMS file moves the characters and the camera) runs; an event with only a message, bars or a
+// placed camera is none.
+bool staged_cutscene();
 // item.pickup: false when a handler cancelled it. The count a handler set is what item_pickup_count gives back
 // for the same item and flag until the item is added.
 bool game_item_pickup(int item, int count, int flag);

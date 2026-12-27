@@ -23,7 +23,7 @@ constexpr std::int32_t kOne = 4096;                   // 1.0 in Q12
 constexpr std::int32_t kMotorAudible = 256 * kOne;    // a gas sound level above this is heard
 constexpr std::int32_t kSoundLevelMax = 511 * kOne;
 constexpr std::int32_t kMaxShotDeviation = 170;       // Q12 turns
-constexpr std::int32_t kFreeAimShotCap = 5;           // 0.5 degrees
+constexpr std::int32_t kTrueShotCap = 5;              // 0.5 degrees: an alternate camera's shot, a sure_aim one
 constexpr int kSweepSteps = 4;                        // a melee swing is tested at four points per tick
 
 // A shot of several pellets (the shotgun's): its rays share one hit per target.
@@ -481,6 +481,14 @@ void strike_nearest(CombatView& view, AttackState& state, const WeaponAttack& ro
     if (nearest > 0) state.hit_mask |= strike(view, kPlayerSlot, state, nearest, point, scale);
 }
 
+// GAMEPLAY CHANGE (sure_aim): the shot goes to the enemy the player's aim is locked on. The original scatters it by up
+// to 15 degrees in fog, however close the target, and a trunk or a post in the line stops it.
+bool sure_shot(const CombatView& view, int slot) {
+    if (slot != kPlayerSlot || !view.sure_aim() || view.alternate_camera()) return false;
+    const int npc = view.target_npc();
+    return npc >= 0 && view.combatant(npc + 1).traits.enemy;
+}
+
 struct ShotPlan {
     std::int32_t deviation = 0;   // largest random deviation of a ray from the aim
     int distance_band = -1;       // AttackStat of a single-ray gun's shot, -1 when it had no target
@@ -545,8 +553,9 @@ ShotPlan plan_single_shot(CombatView& view, int slot, const Combatant& self, con
     }
 
     plan.deviation = mul_q12_wide(deviation, view.random_q12());
-    if (view.alternate_camera() && slot == kPlayerSlot && plan.deviation > kFreeAimShotCap) {
-        plan.deviation = kFreeAimShotCap;
+    const bool aims_true = (view.alternate_camera() && slot == kPlayerSlot) || sure_shot(view, slot);
+    if (aims_true && plan.deviation > kTrueShotCap) {
+        plan.deviation = kTrueShotCap;
     }
     return plan;
 }
@@ -647,6 +656,7 @@ std::int32_t run_attack(CombatView& view, int slot, AttackState& state) {
             const int pellets = row.pellets();
             const std::int32_t step = stride * sector;
             const Combatant self = view.combatant(slot);
+            const bool past_posts = sure_shot(view, slot);
 
             std::int32_t deviation = row.spread_q12();
             if (interval == 0 && pellets == 1) {
@@ -660,7 +670,7 @@ std::int32_t run_attack(CombatView& view, int slot, AttackState& state) {
                 const Direction d = direction_of(yaw, pitch);
                 const ShotTrace ahead =
                     view.trace_shot(state.origin, Vec3{mul_q12(reach, d.x), mul_q12(reach, d.y), mul_q12(reach, d.z)},
-                                    slot, view.bullet_fat_hitbox());
+                                    slot, view.bullet_fat_hitbox(), past_posts);
                 const std::int32_t far = ahead.hit ? planar_distance(state.origin, ahead.point) : reach;
                 if (far > row.reach_q12) {
                     deviation = static_cast<std::int32_t>(std::int64_t{deviation} * row.reach_q12 / far);
@@ -682,7 +692,7 @@ std::int32_t run_attack(CombatView& view, int slot, AttackState& state) {
                         view.rumble(5);
                     }
                     const bool fat = view.bullet_fat_hitbox() && slot == kPlayerSlot;
-                    const ShotTrace trace = view.trace_shot(state.origin, state.segment[0], slot, fat);
+                    const ShotTrace trace = view.trace_shot(state.origin, state.segment[0], slot, fat, past_posts);
                     if (trace.hit && !trace.character && slot == kPlayerSlot) {
                         view.bullet_impact(trace.point, state.segment[0], state.origin);
                     } else if (!trace.hit && slot == kPlayerSlot) {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The modern play options (config.cfg dodge, hit_feel, stealth, weapon_wheel, gun_reach, melee_assist,
-// easy_interact, large_stacks): their numbers
+// The modern play options (config.cfg dodge, hit_feel, stealth, weapon_wheel, gun_reach, sure_aim, melee_assist,
+// easy_interact, large_stacks, harry_size): their numbers
 // (gamedata/config/modern_play.json), and the state of the dodge and of a blow's weight over the frames. The running
 // game's side is entities/game/modern_play_host.h.
 #pragma once
@@ -36,7 +36,7 @@ struct ModernPlayData {
     int sight_percent = 50;
     int noise_percent = 40;
     int wheel_slow_percent = 10;
-    double wheel_pad_hold_s = 2.0;
+    double wheel_pad_hold_s = 1.0;
     int gun_reach_times = 3;
     double melee_near_m = 0.35;
     double melee_half_angle_deg = 55.0;

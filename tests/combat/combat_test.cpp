@@ -47,16 +47,22 @@ public:
     MeleeAssist melee_assist() const override { return assist; }
     MeleeAssist assist;
     std::vector<Vec3> rays;
+    bool ray_past_posts = false;
+    bool sure_aim() const override { return sure; }
+    bool sure = false;
     int extra_push_percent(const sh::items::WeaponAttack&) const override { return extra_push; }
     int extra_push = 0;
     bool alternate_camera() const override { return false; }
     bool bullet_fat_hitbox() const override { return false; }
     bool melee_once_per_swing() const override { return false; }
-    int target_npc() const override { return -1; }
-    bool foggy() const override { return false; }
+    int target_npc() const override { return target; }
+    int target = -1;
+    bool foggy() const override { return fog; }
+    bool fog = false;
     std::int32_t aim_time() const override { return 0; }
     int hyper_blaster_color() const override { return 0; }
-    std::int32_t random_q12() override { return 0; }
+    std::int32_t random_q12() override { return random; }
+    std::int32_t random = 0;
     sh::items::WeaponAttack attack_row(int) const override { return row; }
     int attack_count() const override { return 70; }
     Combatant combatant(int slot) const override {
@@ -76,8 +82,9 @@ public:
     int attack_received(int slot) const override { return received[static_cast<std::size_t>(slot)]; }
     void set_attack_received(int slot, int a) override { received[static_cast<std::size_t>(slot)] = a; }
     void set_attacker(int, int) override {}
-    ShotTrace trace_shot(const Vec3&, const Vec3& offset, int, bool) override {
+    ShotTrace trace_shot(const Vec3&, const Vec3& offset, int, bool, bool past_posts) override {
         rays.push_back(offset);
+        ray_past_posts = past_posts;
         return {};
     }
     bool line_blocked(const Vec3&, const Vec3&) override { return false; }
@@ -288,6 +295,35 @@ SH_TEST(combat_gun_reach_lengthens_the_ray) {
         request_attack(v, 1, 32, kPlayerSlot, Vec3{0, -4096, 0}, 1, 0, 1024);
         SH_CHECK(!v.rays.empty() && std::abs(v.rays.back().z - times * 12 * 4096) < 64);
     }
+}
+
+// sure_aim: in the fog a shot at the locked enemy goes where it aims, past thin posts; without a lock, or with the
+// option off, it scatters as the original's.
+SH_TEST(combat_sure_aim_keeps_the_locked_shot_true) {
+    const auto shoot = [](bool sure, int target) {
+        FakeView v;
+        v.chars[0] = body(0, 0, 1);
+        v.chars[1] = body(0, 8 * 4096, 2);
+        v.chars[1].traits.enemy = true;
+        v.row.hit_type = sh::items::WeaponAttack::kHitRay;
+        v.row.gun_shot = true;
+        v.row.reach_q12 = 12 * 4096;
+        v.row.shape[4] = 68;  // the handgun's spread
+        v.row.shape[3] = 1;   // one ray per shot
+        v.row.keyframe_length = 5;
+        v.fog = true;
+        v.random = 4095;
+        v.sure = sure;
+        v.target = target;
+        v.clocks[0] = SwingClock{3, 2 * 4096};
+        request_attack(v, 1, 32, kPlayerSlot, Vec3{0, -4096, 0}, 1, 0, 1024);
+        SH_CHECK(v.rays.size() == 1);
+        SH_CHECK(v.ray_past_posts == (sure && target >= 0));
+        return v.rays.empty() ? 0 : std::max(std::abs(v.rays.back().x), std::abs(v.rays.back().y));
+    };
+    SH_CHECK(shoot(true, 0) < 4096 / 5);
+    SH_CHECK(shoot(false, 0) > 4096);
+    SH_CHECK(shoot(true, -1) > 4096);
 }
 
 // dodge: nothing reaches a player who evades, and the same swing still can once he does not.

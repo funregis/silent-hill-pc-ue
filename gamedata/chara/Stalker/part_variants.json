@@ -6,6 +6,7 @@
       "name": "variant",
       "shift": 0,
       "bits": 4,
+      "default": 2,
       "variants": {
         "1": {
           "hide": [6],

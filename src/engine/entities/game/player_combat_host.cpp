@@ -32,6 +32,7 @@ int HarryAttack_Info(int attack, int* reach, int* hit_start, int* hit_length);
 void Player_WeaponModelStateSet(std::int32_t state, std::int8_t weapon_attack);
 extern std::int32_t g_bulletHitActive;  // pc_glue_host.cpp
 bool Ray_CharaTraceQuery(sh::game::RayHit* trace, const std::int32_t* from, std::int32_t* offset, void* excluded);
+bool Ray_CharaPastPostsQuery(sh::game::RayHit* trace, const std::int32_t* from, std::int32_t* offset, void* excluded);
 bool Ray_TraceQuery(sh::game::RayHit* trace, const std::int32_t* from, const std::int32_t* to);
 std::int32_t ShAim_FindTarget(const std::int32_t* position, const std::int32_t* forward, std::int32_t range,
                               std::int32_t* aim_point);
@@ -234,9 +235,10 @@ int call(std::string_view fn, const Args& a, long long* out, char* err, int errC
         return 0;
     }
     if (fn == "ray_trace_slot") {
-        // ray_trace_slot(slot, x, y, z, dx, dy, dz, [bullet]) -> hit, the slot of the character hit (-1 none), the
-        // point. The ray runs from (x, y, z) along (dx, dy, dz) against the world and the characters but `slot`'s;
-        // bullet = 1: against their bodies as the player's bullets meet them (bullet_fat_hitbox).
+        // ray_trace_slot(slot, x, y, z, dx, dy, dz, [bullet], [past_posts]) -> hit, the slot of the character hit (-1
+        // none), the point. The ray runs from (x, y, z) along (dx, dy, dz) against the world and the characters but
+        // `slot`'s; bullet = 1: against their bodies as the player's bullets meet them (bullet_fat_hitbox);
+        // past_posts = 1: thin trunks and posts do not stop it, as a shot at a locked enemy (sure_aim).
         ent::CharacterRecord* r = slots.record(static_cast<int>(a.integer(0, -1)));
         if (r == nullptr) {
             return fail(err, errCap, "bad character slot");
@@ -245,7 +247,10 @@ int call(std::string_view fn, const Args& a, long long* out, char* err, int errC
         Vec offset = vec(a, 4);
         sh::game::RayHit trace{};
         g_bulletHitActive = a.integer(7, 0) != 0 && sh::config::settings().bulletFatHitbox != 0 ? 1 : 0;
-        out[0] = Ray_CharaTraceQuery(&trace, from.v, offset.v, r) ? 1 : 0;
+        out[0] = (a.integer(8, 0) != 0 ? Ray_CharaPastPostsQuery(&trace, from.v, offset.v, r)
+                                       : Ray_CharaTraceQuery(&trace, from.v, offset.v, r))
+                     ? 1
+                     : 0;
         g_bulletHitActive = 0;
         out[1] = trace.character != nullptr ? slots.slot_of(trace.character) : -1;
         out[2] = trace.target[0], out[3] = trace.target[1], out[4] = trace.target[2];

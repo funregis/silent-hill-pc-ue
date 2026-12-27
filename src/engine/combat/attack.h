@@ -144,6 +144,8 @@ public:
     virtual int extra_push_percent(const sh::items::WeaponAttack& /*row*/) const { return 0; }
     // The player's guns reach this many times their row's reach (GAMEPLAY CHANGE gun_reach).
     virtual int gun_reach_times() const { return 1; }
+    // The player's shot at the enemy his aim is locked on flies true, past thin posts (GAMEPLAY CHANGE sure_aim).
+    virtual bool sure_aim() const { return false; }
     // A swing of the player's that struck nothing takes the nearest monster within `reach` (Q12) past the weapon's and
     // `half_angle` (Q12 turns) of his front (GAMEPLAY CHANGE melee_assist).
     struct MeleeAssist {
@@ -185,7 +187,9 @@ public:
     virtual void set_attacker(int slot, int attacker_npc) = 0;  // the player's record of who hit him
 
     // World.
-    virtual ShotTrace trace_shot(const Vec3& from, const Vec3& offset, int exclude_slot, bool fat_hitbox) = 0;
+    // `past_posts`: thin pillars (trunks, posts) do not stop the shot.
+    virtual ShotTrace trace_shot(const Vec3& from, const Vec3& offset, int exclude_slot, bool fat_hitbox,
+                                 bool past_posts) = 0;
     virtual bool line_blocked(const Vec3& from, const Vec3& to) = 0;  // walls between two points
 
     // Effects.

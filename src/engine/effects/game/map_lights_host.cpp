@@ -21,6 +21,7 @@
 #include "engine/effects/map_lighting_config.h"
 #include "engine/effects/map_lights.h"
 #include "engine/effects/named_effects_host.h"
+#include "engine/effects/street_lamps.h"
 #include "engine/game_state/game_state.h"
 #include "engine/game_state/session.h"
 #include "engine/gameflow/anim_slots.h"
@@ -198,6 +199,54 @@ const fx::MapLights& lights_of(int map) {
         SH_LOG("[FX] %zu map lights%s from %s", l.lights.lights.size(), l.lights.sun ? " and a sun" : "",
                source.c_str());
     return l.lights;
+}
+
+// The lamps of effects/street_lamps.json that stand in the current map, as the frame takes them (intensity 1).
+struct TownLamps {
+    std::vector<sh::scene::FrameLight> lights;
+    fx::StreetLampNight night;
+};
+const TownLamps& street_lamps_of(int map) {
+    struct Lamps : TownLamps {
+        int map = -2;
+        std::uint32_t epoch = sh::mods::kNeverRead;
+    };
+    static Lamps s;
+    if (s.map == map && !sh::mods::data_stale(s.epoch)) return s;
+    s.map = map;
+    s.lights.clear();
+    s.night = {};
+    const char* name = sh::game_state::map_name(map);
+    if (name == nullptr) return s;
+    std::string source;
+    const auto r = fx::load_street_lamps(fx::named::gamedata_dir(), fx::named::mods_dir(), &source);
+    if (!r) {
+        SH_ERR("[FX] %s - the street lamps stay dark", r.error().c_str());
+        return s;
+    }
+    s.night = r.value().night;
+    for (const fx::StreetLamps& l : r.value().lamps) {
+        if (std::find(l.maps.begin(), l.maps.end(), name) == l.maps.end()) continue;
+        sh::scene::FrameLight out;
+        out.color = {l.color[0] * l.intensity, l.color[1] * l.intensity, l.color[2] * l.intensity};
+        out.range = l.range * kUnitsPerMetre;
+        out.radius = l.radius * kUnitsPerMetre;
+        out.near_clip = l.near_clip * kUnitsPerMetre;
+        out.street_lamp = true;
+        out.clears_fog = l.clears_fog;
+        out.glow = l.glow * kUnitsPerMetre;
+        if (l.spot) {
+            out.cos_inner = std::cos(l.cone_inner * 3.14159265f / 180.0f);
+            out.cos_outer = std::cos(l.cone_outer * 3.14159265f / 180.0f);
+        }
+        for (const fx::StreetLampPlace& p : l.places) {
+            for (std::size_t i = 0; i < 3; ++i) out.position[i] = p.position[i] * kUnitsPerMetre;
+            if (l.spot) out.direction = p.direction;
+            s.lights.push_back(out);
+        }
+    }
+    if (!s.lights.empty()) SH_LOG("[FX] %zu street lamps from %s", s.lights.size(), source.c_str());
+    return s;
 }
 
 // The axis of a held light's shadow map: from the flame through the vertical axis of Harry's body, tipped down.
@@ -396,6 +445,9 @@ void set_partner_flashlights(std::vector<const void*> bones) { g_partner_lights 
 void describe_map_lights() {
     sh::scene::Frame& f = sh::scene::current_frame();
     f.lights.clear();
+    f.lamp_view = 0;
+    fx::night_fog_reach() = 1.0f;
+    fx::night_view() = 0.0f;
     f.sun = {};
     const int map = sh::game_state::current_map();
     const MapLights& data = lights_of(map);
@@ -440,6 +492,19 @@ void describe_map_lights() {
         out.gi = l.gi;
         out.extra = l.extra;
         f.lights.push_back(out);
+    }
+    const sh::render::GraphicsSettings& graphics = sh::render::graphics();
+    if (graphics.street_lamps != 0 && graphics.street_lamps_intensity > 0.0f) {
+        const TownLamps& town = street_lamps_of(map);
+        for (sh::scene::FrameLight lamp : town.lights) {
+            for (float& c : lamp.color) c *= graphics.street_lamps_intensity;
+            f.lights.push_back(lamp);
+        }
+        if (!town.lights.empty() && place_dark()) {
+            f.lamp_view = town.night.view * kUnitsPerMetre;
+            fx::night_fog_reach() = town.night.fog;
+            fx::night_view() = town.night.view;
+        }
     }
     const bool sun_listed = data.sun && flags_hold(data.sun->flags_set, data.sun->flags_clear, data.sun->any_of);
     if (sun_listed && !place_dark()) {

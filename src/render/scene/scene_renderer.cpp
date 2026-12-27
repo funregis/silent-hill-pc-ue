@@ -102,7 +102,7 @@ struct FrameBlock {
 };
 static_assert(sizeof(FrameBlock) == 64 + 16 * (9 + 3 * kSceneLights + kSceneFlakes + 3 + kFlakeGrid * kFlakeGrid / 2 +
                                               kFlakeList / 4 + kLightTiles / 4 + 3 * kSceneCeilings + 2 +
-                                              2 * kSceneBeams + 5 + 130));
+                                              2 * kSceneBeams + 5 + 1 + 4 * kSceneLamps + 130));
 
 PictureBlock picture_block() {
     PictureBlock b;
@@ -1915,7 +1915,8 @@ Result<void> SceneRenderer::draw(RenderPass& pass, const Frame& frame, const Vie
     // The fog is the draw distance: in colour what lies wholly past it is left out, in a shadow layer what lies
     // wholly outside the light's frustum (RENDER.md 7.7). The fog as this draw shades it, the viewer's included.
     DrawCull cull;
-    if (!casters) cull.cut_z = fog_draw_cutoff(fog_ramp, fs.fog[3], fs.modes[1] > 0.5f);
+    // At night the street lamps show the town past the black fog, up to where they are seen themselves.
+    if (!casters) cull.cut_z = std::max(fog_draw_cutoff(fog_ramp, fs.fog[3], fs.modes[1] > 0.5f), frame.lamp_view);
     // A thing seen for itself (previews) is no part of the world the camera stands in.
     const float cut = layer == Layer::Color && frame.world ? view_cut() : 0.0f;
     cull.near_z = kNearPlane;

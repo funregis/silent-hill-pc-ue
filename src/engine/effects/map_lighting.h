@@ -80,6 +80,17 @@ inline WorldMood& world_mood() {
     static WorldMood mood;
     return mood;
 }
+// How much farther the fog of a dark place lets one see because its street lamps shine (street_lamps.json "night"),
+// in shares of the preset's; the picture only, never what the enemies see.
+inline float& night_fog_reach() {
+    static float reach = 1.0f;
+    return reach;
+}
+// How far those lamps are seen, in metres: the scenery is drawn at least that far; 0 where none shines in the dark.
+inline float& night_view() {
+    static float metres = 0.0f;
+    return metres;
+}
 // The preset's fog distance and tint in that air.
 inline std::int32_t mood_fog_distance(std::int32_t distance) {
     return static_cast<std::int32_t>(std::int64_t{distance} * std::clamp(world_mood().fog_reach, 1024, 16384) / 4096);

@@ -1362,8 +1362,8 @@
       "description": "Traces a ray from (x, y, z) along (dx, dy, dz) against the world and every character but slot's own; hit is 1 when it hit something and is_chara 1 when that was a character. Used by the Monster Cybil behaviour."
     },
     "sh.entity.ray_trace_slot": {
-      "signature": "sh.entity.ray_trace_slot(slot, x, y, z, dx, dy, dz) -> hit, slot, x, y, z",
-      "description": "Traces a ray from a character: what it hit and where."
+      "signature": "sh.entity.ray_trace_slot(slot, x, y, z, dx, dy, dz, [bullet], [past_posts]) -> hit, slot, x, y, z",
+      "description": "Traces a ray from a character: what it hit and where. bullet = 1: against the bodies as the player's bullets meet them (bullet_fat_hitbox); past_posts = 1: thin trunks and posts do not stop it, as a shot at a locked enemy (sure_aim)."
     },
     "sh.entity.ray_world": {
       "signature": "sh.entity.ray_world(x0, y0, z0, x1, y1, z1)",

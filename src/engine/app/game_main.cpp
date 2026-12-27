@@ -743,6 +743,8 @@ void apply_texture_filter() {
 // The rest of the picture's look, all of it changeable later from Options and the console.
 void apply_graphics_settings() {
     auto& graphics = sh::render::graphics();
+    graphics.street_lamps = sh::config::settings().streetLamps;
+    graphics.street_lamps_intensity = sh::config::settings().streetLampsIntensity;
     auto& picture = sh::render::picture();
     auto& precise = sh::render::precise();
     auto& flashlight = sh::render::flashlight();

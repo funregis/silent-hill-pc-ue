@@ -19,6 +19,7 @@
 #include "engine/mods/data_reload.h"
 #include "engine/player/harry_states.h"
 #include "engine/player/player.h"
+#include "engine/runtime/game_hooks.h"
 #include "engine/vfs/vfs_data_json.h"
 
 namespace sh::play {
@@ -165,6 +166,11 @@ void slow_for_wheel(bool open) { state().wheel = open; }
 std::uint32_t wheel_pad_hold_ms() { return static_cast<std::uint32_t>(std::lround(data().wheel_pad_hold_s * 1000.0)); }
 
 std::int32_t pursuit_frames() { return static_cast<std::int32_t>(std::lround(data().pursuit_s * 60.0)); }
+
+std::int32_t harry_body_scale() {
+    if (sh::hooks::staged_cutscene()) return 4096;
+    return static_cast<std::int32_t>(std::lround(sh::config::settings().harrySize * 40.96f));
+}
 
 int gun_reach_times() { return sh::config::settings().gunReach != 0 ? data().gun_reach_times : 1; }
 
