@@ -47,6 +47,8 @@ jobs:
       # The oldest macOS the package runs on; the dependencies are built for the same one.
       MACOSX_DEPLOYMENT_TARGET: '13.3'
       SH_MACOS_ARCH: ${{ matrix.arch }}
+      GLSLANG_VERSION: '16.7.0'
+      GLSLANG_COMMIT: d1af4663be4afac702c852479b233a93272165b9
       SDL_AUDIODRIVER: dummy
       SDL_AUDIO_DRIVER: dummy
       # On macOS the game answers it with hidden Cocoa windows (src/engine/desktop/video_driver.h).
@@ -60,24 +62,34 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Build tools only; no library of Homebrew is linked into the package.
-      # coreutils: the scripts expect the GNU sha256sum, nproc and cp --parents.
-      # glslang: the SPIR-V of renderer = vulkan (MoltenVK). On the Intel runner
-      # Homebrew builds coreutils from its source and ftp.gnu.org often times
-      # out there: the source is then put in Homebrew's cache from a GNU mirror,
-      # and Homebrew still checks its hash.
+      # CMake and Ninja are on the runner. glslang (the SPIR-V of renderer =
+      # vulkan) is not taken from Homebrew: it has no finished packages for
+      # Intel any more and first compiles a newer CMake, 45 minutes in all.
       - name: Install build tools
+        run: brew install nasm
+
+      - name: Cache glslang
+        id: glslang
+        uses: actions/cache@v4
+        with:
+          path: third_party/deps/glslang
+          key: glslang-${{ env.GLSLANG_VERSION }}-macos-${{ runner.arch }}
+
+      - name: Build glslang
+        if: steps.glslang.outputs.cache-hit != 'true'
         run: |
-          brew install ninja nasm glslang
-          if ! brew install coreutils; then
-            url="$(brew info --json=v2 coreutils | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["formulae"][0]["urls"]["stable"]["url"])')"
-            file="$(brew --cache --build-from-source coreutils)"
-            for mirror in https://ftpmirror.gnu.org https://mirrors.ocf.berkeley.edu/gnu https://mirror.csclub.uwaterloo.ca/gnu; do
-              curl -fL --retry 3 --connect-timeout 20 -o "$file" "${url/https:\/\/ftp.gnu.org\/gnu/$mirror}" && break
-            done
-            brew install coreutils
-          fi
-          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+          src="$RUNNER_TEMP/glslang"
+          git init --quiet "$src"
+          git -C "$src" fetch --quiet --depth 1 https://github.com/KhronosGroup/glslang.git "$GLSLANG_COMMIT"
+          git -C "$src" -c advice.detachedHead=false checkout --quiet FETCH_HEAD
+          cmake -G Ninja -S "$src" -B "$src/build" -DCMAKE_BUILD_TYPE=Release \
+            -DENABLE_OPT=OFF -DGLSLANG_TESTS=OFF -DCMAKE_INSTALL_PREFIX="$PWD/third_party/deps/glslang"
+          cmake --build "$src/build" --target install
+
+      - name: Use glslang
+        run: |
+          third_party/deps/glslang/bin/glslang --version
+          echo "$PWD/third_party/deps/glslang/bin" >> "$GITHUB_PATH"
 
       - name: Cache dependency sources
         uses: actions/cache@v4
