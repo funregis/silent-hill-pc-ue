@@ -1,8 +1,11 @@
 name: Build macOS
 
-# Release build on macOS for Apple silicon (arm64) and Intel (x86_64, built
-# natively on an Intel runner), unit tests without a disc
-# image, a disk image with "Silent Hill PC.app" (tools/ci/package_dmg.sh) and
+# Release build on macOS for Apple silicon (arm64) and Intel (x86_64), both on
+# an Intel runner: GitHub has too few arm64 ones and cancels a job that waited
+# 15 minutes for one (December 2026). The arm64 program is cross-compiled, so
+# it is neither tested nor started here; "runner: macos-15" without "cross"
+# brings that back. retry-macos.yml tries again when no runner came.
+# Unit tests without a disc image, a disk image with "Silent Hill PC.app" (tools/ci/package_dmg.sh) and
 # the tar.gz package it is made from (tools/ci/package.sh: engine binaries, the
 # project's FFmpeg dylibs, MoltenVK, the repository's base gamedata/, licenses;
 # tools/ci/check_package.py checks the archive and starts the game from it).
@@ -34,7 +37,8 @@ jobs:
       matrix:
         include:
           - arch: arm64
-            runner: macos-15
+            runner: macos-15-intel
+            cross: true
           - arch: x86_64
             runner: macos-15-intel
     name: macos (${{ matrix.arch }})
@@ -42,6 +46,7 @@ jobs:
     env:
       # The oldest macOS the package runs on; the dependencies are built for the same one.
       MACOSX_DEPLOYMENT_TARGET: '13.3'
+      SH_MACOS_ARCH: ${{ matrix.arch }}
       SDL_AUDIODRIVER: dummy
       SDL_AUDIO_DRIVER: dummy
       # On macOS the game answers it with hidden Cocoa windows (src/engine/desktop/video_driver.h).
@@ -105,12 +110,14 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON
           -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET"
+          ${{ matrix.cross && '-DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/macos.cmake' || '' }}
 
       - name: Build
         run: cmake --build build --parallel "$(sysctl -n hw.ncpu)"
 
       # Tests that need the disc image look for data/ in the tree and skip without it.
       - name: Unit tests
+        if: ${{ !matrix.cross }}
         working-directory: build/tests
         run: ./sh_tests
 
@@ -129,7 +136,7 @@ jobs:
       # The archive as a user gets it, unpacked into an empty directory: every
       # imported library a system one, and the game starts (--version, --help).
       - name: Check the package
-        run: python3 -I tools/ci/check_package.py check dist/*.tar.gz macos --run
+        run: python3 -I tools/ci/check_package.py check dist/*.tar.gz macos ${{ matrix.cross && ' ' || '--run' }}
 
       # Optional Developer ID signing and notarization: with these repository
       # secrets the app opens without a warning. Without them it is signed ad
@@ -170,9 +177,14 @@ jobs:
           hdiutil attach -nobrowse -readonly -mountpoint "$mnt" dist/*.dmg
           app="$mnt/Silent Hill PC.app"
           codesign --verify --strict --deep "$app"
-          HOME="$RUNNER_TEMP/home" "$app/Contents/MacOS/SilentHillPC-ue" --version | tee "$RUNNER_TEMP/version.txt"
-          grep -q "Silent Hill PC" "$RUNNER_TEMP/version.txt"
-          test -f "$RUNNER_TEMP/home/Library/Application Support/Silent Hill PC/gamedata/game.json"
+          for file in "$app/Contents/MacOS/"*; do
+            lipo "$file" -verify_arch '${{ matrix.arch }}'
+          done
+          if '${{ !matrix.cross }}'; then
+            HOME="$RUNNER_TEMP/home" "$app/Contents/MacOS/SilentHillPC-ue" --version | tee "$RUNNER_TEMP/version.txt"
+            grep -q "Silent Hill PC" "$RUNNER_TEMP/version.txt"
+            test -f "$RUNNER_TEMP/home/Library/Application Support/Silent Hill PC/gamedata/game.json"
+          fi
           # A hosted runner now and then holds the image a moment after the app exits ("Resource busy"):
           # retry, and force the last attempt, so the check itself never fails the build.
           for attempt in 1 2 3 4 5; do

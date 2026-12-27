@@ -15,19 +15,25 @@
 # when it is there. MACOSX_DEPLOYMENT_TARGET (default 13.3) is the oldest macOS the libraries run on; the game must
 # be configured with the same CMAKE_OSX_DEPLOYMENT_TARGET.
 #
+# SH_MACOS_ARCH (default: this machine's CPU) is the CPU to build for. Another one than the machine's is cross-compiled
+# with cmake/toolchains/macos.cmake, which the game then needs too.
+#
 # Usage: tools/macos-deps/build.sh [--clean]
 set -euo pipefail
 
 [[ "$(uname -s)" == Darwin ]] || { echo "macos-deps: this script builds on macOS" >&2; exit 2; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-HOST="darwin-$(uname -m)"
+export SH_MACOS_ARCH="${SH_MACOS_ARCH:-$(uname -m)}"
+HOST="darwin-$SH_MACOS_ARCH"
 DEPS_DIR="$ROOT/third_party/deps"
 SRC_DIR="${SH_WIN_DEPS_SRC:-$DEPS_DIR/src}"
 BUILD_DIR="$DEPS_DIR/build/$HOST"
 PREFIX="${SH_MACOS_DEPS_PREFIX:-$DEPS_DIR/$HOST}"
 JOBS="${JOBS:-$(sysctl -n hw.ncpu)}"
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.3}"
+# CMake reads it by itself, in tools/opus/build.sh too.
+[[ "$SH_MACOS_ARCH" == "$(uname -m)" ]] || export CMAKE_TOOLCHAIN_FILE="$ROOT/cmake/toolchains/macos.cmake"
 
 if [[ "${1:-}" == "--clean" ]]; then
     rm -rf "$BUILD_DIR" "$PREFIX"

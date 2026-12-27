@@ -4,7 +4,8 @@
 # tools/win-deps/fetch.sh (FFmpeg, pinned tag + commit) into
 # third_party/deps/src/FFmpeg; nothing is installed into the system.
 #
-#   native (default)  third_party/deps/<os>-<cpu>/  (e.g. linux-x86_64): lib*.so.N; macOS: lib*.N.dylib
+#   native (default)  third_party/deps/<os>-<cpu>/  (e.g. linux-x86_64): lib*.so.N; macOS: lib*.N.dylib, for the CPU
+#                     SH_MACOS_ARCH when it is set
 #   --mingw           third_party/deps/x86_64-w64-mingw32/ (or SH_WIN_DEPS_PREFIX): *-N.dll
 #
 # Only what a mod movie needs is enabled: the mov/mp4 demuxer, H.264/HEVC/AAC
@@ -37,7 +38,9 @@ if [[ $MINGW -eq 1 ]]; then
     TARGET_FLAGS=(--enable-cross-compile --target-os=mingw32 --arch=x86_64
                   "--cross-prefix=$TRIPLE-" --extra-ldflags=-static-libgcc)
 else
-    HOST="$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m)"
+    CPU="$(uname -m)"
+    [[ "$(uname -s)" == Darwin ]] && CPU="${SH_MACOS_ARCH:-$CPU}"
+    HOST="$(uname -s | tr '[:upper:]' '[:lower:]')-$CPU"
     PREFIX="${SH_FFMPEG_PREFIX:-$DEPS_DIR/$HOST}"
     BUILD_DIR="$DEPS_DIR/build/$HOST/FFmpeg"
     # The libraries need each other (avformat asks for avcodec and avutil): the run path $ORIGIN makes each find
@@ -47,6 +50,8 @@ else
     TARGET_FLAGS=("--extra-ldsoflags=-Wl,@$ORIGIN_FLAGS")
     # macOS has no run path $ORIGIN: there each library names itself, and so the others, by @loader_path.
     [[ "$(uname -s)" == Darwin ]] && TARGET_FLAGS=("--install-name-dir=@loader_path")
+    [[ "$CPU" == "$(uname -m)" ]] || TARGET_FLAGS+=(--enable-cross-compile --target-os=darwin "--arch=$CPU"
+                                                    "--cc=clang -arch $CPU")
 fi
 
 [[ $CLEAN -eq 1 ]] && rm -rf "$BUILD_DIR"
