@@ -7,6 +7,7 @@
 #include "framework/sh_test.h"
 
 #include "input/bind/double_tap.h"
+#include "input/bind/long_press.h"
 #include "input/bind/pad_chord.h"
 
 #include <set>
@@ -222,4 +223,20 @@ SH_TEST(double_tap_tells_two_presses_from_one) {
     t.step(7000, true);
     t.hold_off();
     SH_CHECK(run(7010, 8000, true) == 0 && run(8000, 8500, false) == 0);
+}
+
+SH_TEST(long_press_acts_after_its_wait_until_let_go) {
+    sh::input::LongPress p;
+    const auto run = [&](std::uint32_t from, std::uint32_t to, bool down) {
+        int on = 0;
+        for (std::uint32_t ms = from; ms < to; ms += 10) on += p.step(ms, down, 2000);
+        return on;
+    };
+    // A click, and one let go just before the wait ends: nothing. The next press counts from its own start.
+    SH_CHECK(run(1000, 1100, true) == 0 && run(1100, 1200, false) == 0);
+    SH_CHECK(run(1200, 3200, true) == 0 && run(3200, 3210, false) == 0);
+    SH_CHECK(run(3210, 5210, true) == 0 && run(5210, 6210, true) == 100);
+    SH_CHECK(run(6210, 6300, false) == 0);
+    // No wait: at once.
+    SH_CHECK(p.step(7000, true, 0));
 }
