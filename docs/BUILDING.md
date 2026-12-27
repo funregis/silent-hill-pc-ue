@@ -287,10 +287,12 @@ What differs from the desktop build:
 
 An icon on the home screen needs a title: a fake-signed `eboot.bin` in a package, for a console whose jailbreak installs packages of its firmware. `tools/ps5/title/link.sh` links the objects of section 6.2 again as one, with a Mesa RADV inside the program, since a title loads no library of its own.
 
-1. Clone [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan) at `7f492b4c6f67` and, beside it, [PS5_Mesa](https://github.com/mihawk-99/PS5_Mesa) with commit `1ba9874f4786`. Beyond section 6.1 they need meson 1.4 or newer, rsync, flex, bison, mako, and LLVM 18's development packages with libclc, the SPIR-V translator and compiler-rt.
-2. In PS5_Vulkan: `./tools/setup-native-dependencies.sh`, `./tools/build-radv.sh release`, `./tools/rebuild-libc.sh`, then copy `build/runtime-shim/ps5-native-tool` to `build/host/`.
-3. `bash tools/ps5/title/link.sh <PS5_Vulkan> .tmp/ps5-dist/SilentHillPC-dev-ps5/SilentHillPC-ue <out>` makes `<out>/PPSA91999/`.
-4. Copy the imported `gamedata/` into that folder, without replacing files, and pack it on your own machine with `ultrapkg-tool` of [ps5-ultrapack](https://github.com/knutwurst/ps5-ultrapack) (`16e1ffb41345`, .NET SDK 9 or newer). A package with imported data holds the game's files: it is for the console of whoever owns the disc and is not to be passed on.
+The *Build PS5* workflow (`.github/workflows/build-ps5.yml`) does steps 1 to 3 on every push and offers the folder as its artifact, `SilentHillPC-ps5`; how a player makes the package from it is in [its README](../tools/ps5/title/kit/README.txt). By hand, after section 6.2:
+
+1. `bash tools/ps5/title/deps.sh` builds what comes from [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan) and [PS5_Mesa](https://github.com/mihawk-99/PS5_Mesa), pinned, in `third_party/deps/ps5-title/`. Beyond section 6.1 it needs meson 1.4 or newer, rsync, flex, bison, mako, and LLVM 18's development packages with libclc, the SPIR-V translator and compiler-rt (the workflow lists Ubuntu's).
+2. `bash tools/ps5/title/link.sh third_party/deps/ps5-title/PS5_Vulkan .tmp/ps5-dist/SilentHillPC-dev-ps5/SilentHillPC-ue <out>` makes `<out>/PPSA91999/`.
+3. `bash tools/ps5/title/kit.sh <out> dev` adds the packing tool for Windows (.NET SDK 9 or newer), `make-fpkg.bat` and the instructions.
+4. On Windows, drop the PC game's folder on `make-fpkg.bat`. Elsewhere, copy the imported `gamedata/` into that folder, without replacing files, and pack it on your own machine with `ultrapkg-tool` of [ps5-ultrapack](https://github.com/knutwurst/ps5-ultrapack) (`16e1ffb41345`, .NET SDK 9 or newer). A package with imported data holds the game's files: it is for the console of whoever owns the disc and is not to be passed on.
 
 ```sh
 ultrapkg-tool build <out>/PPSA91999 <pkg dir> --content-id UP9000-PPSA91999_00-SILENTHILLPC0000 \

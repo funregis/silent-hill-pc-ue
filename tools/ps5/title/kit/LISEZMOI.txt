@@ -1,0 +1,49 @@
+Silent Hill PC Ultimate Edition pour une PlayStation 5 qui lance des homebrews
+Version @VERSION@
+==============================================================================
+
+Le fpkg se fabrique sur votre PC Windows, car il doit contenir les données de votre propre disque. Ce téléchargement ne
+contient rien du jeu. Le .pkg terminé, lui, en contient : gardez-le pour votre console et ne le partagez pas.
+
+ATTENTION : vous êtes entièrement responsable de l'utilisation de ce jeu sur votre PS5. Lancer des homebrews peut
+abîmer la console, la rendre inutilisable, effacer ses données ou la faire bannir des services en ligne. Les auteurs du
+projet déclinent toute responsabilité et ne donnent aucune garantie.
+
+Il faut
+   - une PS5 dont le jailbreak installe les faux paquets. Le jeu n'a été lancé que sur le firmware 13.60.
+   - la version Windows de ce jeu, lancée une fois avec l'image de votre disque importée : son dossier contient alors un
+     dossier gamedata avec version.cfg dedans.
+   - de la place libre : environ quatre fois la taille des dossiers gamedata et mods du jeu PC.
+
+1. Fabriquer le fpkg
+   - Dézipper ce téléchargement à un endroit court, par exemple C:\ps5.
+   - Faire glisser le dossier du jeu PC (celui qui contient gamedata) sur make-fpkg.bat. Ce dossier est seulement lu.
+     Les mods suivent, avec leur ordre ; config.cfg n'est pas repris.
+   - Le fichier .pkg arrive dans le dossier fpkg.
+   - Windows peut avertir que l'outil est inconnu : il n'est pas signé. C'est ultrapkg-tool, du projet libre
+     https://github.com/knutwurst/ps5-ultrapack (version 16e1ffb), compilé sans changement.
+
+2. Préparer la console
+   - La jailbreaker comme d'habitude. Sur le firmware 13.60, charger ensuite kstuff-ng 1.04 ou plus récent
+     (https://github.com/EchoStretch/kstuff-ng/releases) et attendre "FPKG patch installed successfully".
+
+3. Installer et jouer
+   - Installer le .pkg avec l'installeur de paquets habituel, puis lancer "Silent Hill PC UE".
+   - Pour mettre à jour, installer le nouveau .pkg par-dessus l'ancien. Désinstaller le jeu efface aussi ses
+     sauvegardes et ses réglages.
+   - Le clic du pavé tactile ouvre l'inventaire, OPTIONS met en pause.
+
+Si ça ne marche pas
+   - Refus à l'installation : noter le code d'erreur.
+   - Écran noir ou fermeture : lire le journal du noyau (klogsrv, port 3232) pendant le lancement. Les lignes du jeu
+     commencent par [SilentHillPC].
+   - make-fpkg.bat échoue : lire fpkg-log.txt, à côté.
+   - Le dossier PPSA91999, une fois rempli par make-fpkg.bat, peut aussi être copié dans /data/homebrew/ et monté avec
+     ShadowMountPlus au lieu d'installer le .pkg.
+   - Un mod n'est pas actif : l'activer dans Options > Mods, fermer le jeu et le relancer.
+
+Absents de la version PS5 : jeu en ligne, écran partagé, lancer de rayons, HDR et films mp4 des mods. Les options que la
+console ne peut pas changer sont grisées.
+
+Code source et licences : https://github.com/funregis/silent-hill-pc-ue, et le dossier licenses de PPSA91999.
+Sans lien avec Konami ni Sony Interactive Entertainment.

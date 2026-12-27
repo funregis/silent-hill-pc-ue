@@ -4,6 +4,7 @@
 [![Build Linux](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-linux.yml/badge.svg?branch=detailed-characters)](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-linux.yml)
 [![Build macOS](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-macos.yml/badge.svg?branch=detailed-characters)](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-macos.yml)
 [![Build Android](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-android.yml/badge.svg?branch=detailed-characters)](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-android.yml)
+[![Build PS5](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-ps5.yml/badge.svg?branch=detailed-characters)](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-ps5.yml)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-say_thanks-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/funregis)
 
 **This is a fork** of [Silent Hill PC](https://github.com/keklick1337/silent-hill-pc) by [keklick1337](https://github.com/keklick1337), a from-scratch engine that plays **Silent Hill** (PlayStation, 1999) from **your own disc image**. *[En français](#en-français)*
@@ -127,13 +128,27 @@ Status: in development. I play and test this fork on Windows; the other systems 
 
 ## Download and play
 
-1. Get the latest build from the [Windows builds page](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-windows.yml?query=branch%3Adetailed-characters): open the newest run with a green mark and take `SilentHillPC-windows-x86_64` under *Artifacts* (GitHub asks you to sign in). [Linux](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-linux.yml?query=branch%3Adetailed-characters), [macOS](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-macos.yml?query=branch%3Adetailed-characters) and [Android](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-android.yml?query=branch%3Adetailed-characters) are built the same way.
+1. Get the latest build from the [Windows builds page](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-windows.yml?query=branch%3Adetailed-characters): open the newest run with a green mark and take `SilentHillPC-windows-x86_64` under *Artifacts* (GitHub asks you to sign in). [Linux](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-linux.yml?query=branch%3Adetailed-characters), [macOS](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-macos.yml?query=branch%3Adetailed-characters) and [Android](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-android.yml?query=branch%3Adetailed-characters) are built the same way, and there is a version for a [PlayStation 5 that runs homebrew](#on-a-playstation-5).
 2. Unpack it anywhere you can write to, and put your disc image beside the executable (or in a `data/` folder next to it).
 3. Start `SilentHillPC-ue`. The first start asks for language and graphics, then imports the disc once (from half a minute to a few minutes).
 
 **Updating:** unpack the new build over the old folder. Settings, saves, mods and the imported data stay. The game no longer looks for updates by itself: its notice announced the releases of the original project, which do not contain what this fork adds. A `config.cfg` from before this change keeps `check_updates = 1`; set it to 0 there, or switch it off in *Options > Interface > Check for Updates*.
 
 macOS, Android, command-line options, the Linux menu entry and more: **[docs/PLAYING.md](docs/PLAYING.md)**.
+
+### On a PlayStation 5
+
+For a console that already runs homebrew and installs fake packages; it has been started on firmware 13.60 only. Nothing here unlocks a console.
+
+> [!WARNING]
+> **You use this game on your PS5 entirely at your own risk.** Running homebrew can damage your console, make it unusable, lose its data or get it banned from online services. You alone are responsible for what happens to it: the authors of this project accept no liability, and there is no warranty of any kind.
+
+1. On a Windows computer, play this version once so that your disc is imported.
+2. Take `SilentHillPC-ps5` from the newest green run of [Build PS5](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-ps5.yml?query=branch%3Adetailed-characters), under *Artifacts*, and unzip it into a short path.
+3. Drag the PC game's folder onto `make-fpkg.bat`. It adds your imported data and your mods, and writes the `.pkg` into the `fpkg` folder.
+4. On a jailbroken 13.60 console, load [kstuff-ng](https://github.com/EchoStretch/kstuff-ng/releases) 1.04 or newer, install the `.pkg` and start *Silent Hill PC UE*.
+
+The `.pkg` holds the data of your disc: keep it for your own console. The [full instructions](tools/ps5/title/kit/README.txt) are also in the download, with what to look at when something fails. Online play, split screen, ray tracing and HDR are not in this version.
 
 ## Controls
 
@@ -191,6 +206,7 @@ C'est la version du jeu que j'aurais aimé avoir quand il est sorti : la même v
 - **Image** : ray tracing plus stable, relief des surfaces, sol humide, relief du sol, DLSS, DLAA et FSR.
 - **Fluidité** : chargements en arrière-plan, textures compressées dans la mémoire vidéo, cache de textures, meilleur partage entre les cœurs du processeur.
 - **Mods** : brouillard, lumière du monde, puissance de la lampe et santé des monstres réglables en Lua.
+- **PlayStation 5** : une version pour les consoles qui lancent des homebrews, à prendre dans [Build PS5](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-ps5.yml?query=branch%3Adetailed-characters). Son mode d'emploi en français est le fichier `LISEZMOI.txt` du téléchargement. **Attention : vous êtes entièrement responsable de l'utilisation de ce jeu sur votre PS5. Cela peut abîmer la console, la rendre inutilisable, effacer ses données ou la faire bannir des services en ligne.** Les auteurs du projet déclinent toute responsabilité et ne donnent aucune garantie.
 
 **Les mods pour lesquels cette version a été optimisée** (ils ne sont ni dans ce dépôt ni dans les versions à télécharger, et le jeu s'en passe très bien) :
 
