@@ -16,7 +16,11 @@ It is the version of the game I would have liked to have when it came out: the s
 
 The engine, the import of the disc, the tools, the translations and the online co-op are the work of keklick1337 and the contributors of the original project. Without them there would be nothing here to add to.
 
-If this version gave you a good evening, you can say thanks here: **[ko-fi.com/funregis](https://ko-fi.com/funregis)**. It is a tip and nothing else: the game is free, complete, and nothing is sold or kept back.
+There is also a [PlayStation 5 build](#on-a-playstation-5) for consoles that run homebrew, **tested on firmware 13.60 only**.
+
+If this version gave you a good evening, you can say thanks on **[ko-fi.com/funregis](https://ko-fi.com/funregis)**. It is a tip and nothing else: the game is free, complete, and nothing is sold or kept back.
+
+[![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-ko--fi.com%2Ffunregis-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/funregis)
 
 ## What this fork adds
 
@@ -72,39 +76,39 @@ Lua can now set the reach of the fog, the light of the world, the power of the f
 
 The AI texture upscaler of the original project. Texture packs made beforehand work as mods.
 
-## The mods this version was made for
+## The mod this version was made for
 
-The fork grew together with four mods that I play it with, and most of the work on loading, video memory and detailed models was done to run them smoothly. They are not in this repository nor in the builds, and the game does not need them.
+The fork grew together with the mod I play it with, **Silent Hill Ultimate Mod**, and most of the work on loading, video memory and detailed models was done to run it smoothly. It used to be several mods and is now a single one. **It cannot be downloaded**: much of it is made from the pictures and models of the game, which belong to Konami, so it stays for my personal use. It is not in this repository nor in the builds, and the game does not need it.
 
-- **Open Houses**: the closed doors of the town open. 97 houses and 116 shops, bars, offices and motel rooms of Old Silent Hill, Central Silent Hill and the resort area can be entered, each furnished after its front, without a loading screen.
+What is in it:
+
+- **Open houses**: the closed doors of the town open. 97 houses and 116 shops, bars, offices and motel rooms of Old Silent Hill, Central Silent Hill and the resort area can be entered, each furnished after its front, without a loading screen.
     - Inside: monsters, harmless shades, ammunition and first aid, a voice weeping or screaming somewhere, notes to read, safes to open, telephones that ring.
     - A flashlight that weakens and batteries to find (one lasts 30 minutes), a fog that closes in and lifts, buildings that turn into the other side for a minute.
     - A story of its own, the trail of the missing Garland family over seven places, with its own ending.
     - The paper map marks the places already searched, and a *Survival* choice of the new game makes supplies rarer and monsters tougher.
-- **Textures 2026**: more than a thousand pictures of the scenery redone in high definition, up to 2048 x 2048.
-- **Characters 2026**: the characters and the monsters with rounder models and repainted in high definition.
-- **Trees and awnings 2026**: real trees in 3D and awnings redone in the streets.
+- **Textures**: more than a thousand pictures of the scenery redone in high definition, up to 2048 x 2048, with the blood and the pictures Harry looks at up close.
+- **Characters**: the characters and the monsters with rounder models and repainted in high definition.
+- **Streets and school**: real trees in 3D, awnings and the doors of the school redone.
 
-What they asked of the engine: decoding pictures in the background, packed textures and mip chains, models drawn by several threads, up to 1024 strokes on the paper map, and the new Lua functions for the fog, the light, the flashlight and the health of monsters.
-
-The last three are made from the pictures and models of the game, which belong to Konami, so they are for personal use and are not shared here.
+What it asked of the engine: decoding pictures in the background, packed textures and mip chains, models drawn by several threads, up to 1024 strokes on the paper map, and the new Lua functions for the fog, the light, the flashlight and the health of monsters.
 
 ## Screenshots
 
-This version with its four mods (Open Houses, Textures 2026, Characters 2026, Trees and awnings 2026), Vulkan renderer with ray tracing, 1920x1080. The views were framed with the free camera, in the clearest of the mod's changing fogs, with volumetric fog off and the textures at half their size.
+This version with its mod, Vulkan renderer with ray tracing, 1920x1080. The views were framed with the free camera, in the clearest of its changing fogs, with volumetric fog off and the textures at half their size.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/mods-cafe.jpg" alt="Shop front under torn red awnings behind a street tree"><br>A street of the old town: the 3D trees, the rebuilt awnings and the 2026 textures on the shop fronts.</td>
+    <td width="50%"><img src="docs/images/mods-cafe.jpg" alt="Shop front under torn red awnings behind a street tree"><br>A street of the old town: the 3D trees, the rebuilt awnings and the new textures on the shop fronts.</td>
     <td width="50%"><img src="docs/images/mods-street.jpg" alt="Street corner with trees and a boarded building in the fog"><br>The same corner from further away: every tree has a real trunk and crown, and the fog still closes the street.</td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/images/mods-trees.jpg" alt="Street trees along a pavement in the fog"><br>Trees along the pavement: bark, leaves and grass at the foot, in place of the flat pictures of 1999.</td>
-    <td width="50%"><img src="docs/images/mods-kitchen.jpg" alt="Kitchen of an added house"><br>Open Houses: the kitchen of one of the 97 houses that can now be entered.</td>
+    <td width="50%"><img src="docs/images/mods-kitchen.jpg" alt="Kitchen of an added house"><br>The kitchen of one of the 97 houses that can now be entered.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/mods-diner.jpg" alt="Bar with tables and a counter in an added building"><br>Open Houses: a bar, one of the 116 shops and public places added behind doors that used to stay shut.</td>
-    <td width="50%"><img src="docs/images/mods-shop.jpg" alt="Grocery shelves in an added shop"><br>Open Houses: a grocery with its shelves, where supplies, notes and monsters may wait.</td>
+    <td width="50%"><img src="docs/images/mods-diner.jpg" alt="Bar with tables and a counter in an added building"><br>A bar, one of the 116 shops and public places added behind doors that used to stay shut.</td>
+    <td width="50%"><img src="docs/images/mods-shop.jpg" alt="Grocery shelves in an added shop"><br>A grocery with its shelves, where supplies, notes and monsters may wait.</td>
   </tr>
 </table>
 
@@ -122,7 +126,7 @@ Status: in development. I play and test this fork on Windows; the other systems 
 ## What you need
 
 - A disc image of **Silent Hill, NTSC USA, version 1.1 (`SLUS-007.07`)** made from your own disc: `.bin` + `.cue`, a `.bin` alone or a raw `.iso`, always with full 2352-byte sectors, or a `.zip` of them. An ordinary 2048-byte `.iso` does not work: it has lost the audio and video. PAL and Japanese discs are untested.
-- Windows 10/11 (64-bit), Linux with glibc 2.39 or newer, macOS 13.3 or newer, or Android with Vulkan.
+- Windows 10/11 (64-bit), Linux with glibc 2.39 or newer, macOS 13.3 or newer, or Android with Vulkan. The [PlayStation 5 build](#on-a-playstation-5) needs a console that runs homebrew and is tested on firmware 13.60 only.
 - A GPU with OpenGL 3.3, or Vulkan for the newer graphics. Without a GPU the game still runs, slowly, on the CPU.
 - About 2 GB of free disk space.
 
@@ -138,7 +142,7 @@ macOS, Android, command-line options, the Linux menu entry and more: **[docs/PLA
 
 ### On a PlayStation 5
 
-For a console that already runs homebrew and installs fake packages; it has been started on firmware 13.60 only. Nothing here unlocks a console.
+For a console that already runs homebrew and installs fake packages. **It is tested on firmware 13.60 only**; it may not work on another one. Nothing here unlocks a console.
 
 > [!WARNING]
 > **You use this game on your PS5 entirely at your own risk.** Running homebrew can damage your console, make it unusable, lose its data or get it banned from online services. You alone are responsible for what happens to it: the authors of this project accept no liability, and there is no warranty of any kind.
@@ -206,20 +210,20 @@ C'est la version du jeu que j'aurais aimé avoir quand il est sorti : la même v
 - **Image** : ray tracing plus stable, relief des surfaces, sol humide, relief du sol, DLSS, DLAA et FSR.
 - **Fluidité** : chargements en arrière-plan, textures compressées dans la mémoire vidéo, cache de textures, meilleur partage entre les cœurs du processeur.
 - **Mods** : brouillard, lumière du monde, puissance de la lampe et santé des monstres réglables en Lua.
-- **PlayStation 5** : une version pour les consoles qui lancent des homebrews, à prendre dans [Build PS5](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-ps5.yml?query=branch%3Adetailed-characters). Son mode d'emploi en français est le fichier `LISEZMOI.txt` du téléchargement. **Attention : vous êtes entièrement responsable de l'utilisation de ce jeu sur votre PS5. Cela peut abîmer la console, la rendre inutilisable, effacer ses données ou la faire bannir des services en ligne.** Les auteurs du projet déclinent toute responsabilité et ne donnent aucune garantie.
+- **PlayStation 5** : une version pour les consoles qui lancent des homebrews, **testée sur le firmware 13.60 uniquement**, à prendre dans [Build PS5](https://github.com/funregis/silent-hill-pc-ue/actions/workflows/build-ps5.yml?query=branch%3Adetailed-characters). Son mode d'emploi en français est le fichier `LISEZMOI.txt` du téléchargement. **Attention : vous êtes entièrement responsable de l'utilisation de ce jeu sur votre PS5. Cela peut abîmer la console, la rendre inutilisable, effacer ses données ou la faire bannir des services en ligne.** Les auteurs du projet déclinent toute responsabilité et ne donnent aucune garantie.
 
-**Les mods pour lesquels cette version a été optimisée** (ils ne sont ni dans ce dépôt ni dans les versions à télécharger, et le jeu s'en passe très bien) :
+**Le mod pour lequel cette version a été optimisée** s'appelle **Silent Hill Ultimate Mod**. C'étaient plusieurs mods, il n'y en a plus qu'un. **Il n'est pas à télécharger** : une grande partie est tirée des images et des modèles du jeu, qui appartiennent à Konami, et il reste à mon usage personnel. Il n'est ni dans ce dépôt ni dans les versions à télécharger, et le jeu s'en passe très bien. Il contient :
 
-- **Open Houses** : les portes fermées de la ville s'ouvrent. 97 maisons et 116 magasins, bars, bureaux et chambres de motel à visiter sans écran de chargement, avec leurs monstres, leurs munitions, des pleurs et des cris, des notes, des coffres et des téléphones qui sonnent. La lampe faiblit et il faut trouver des piles (30 minutes chacune), le brouillard change, certains bâtiments basculent de l'autre côté pendant une minute. Il y a aussi l'histoire de la famille Garland, disparue, avec sa propre fin, une carte qui marque les lieux fouillés et un mode *Survival*.
-- **Textures 2026** : plus de mille images des décors refaites en haute définition, jusqu'à 2048 x 2048.
-- **Personnages 2026** : les personnages et les monstres avec des modèles plus fins, repeints en haute définition.
-- **Arbres et auvents 2026** : de vrais arbres en 3D et des auvents refaits dans les rues.
-
-Les trois derniers sont tirés des images et des modèles du jeu, qui appartiennent à Konami : ils restent à usage personnel et ne sont pas distribués ici.
+- **Maisons ouvertes** : les portes fermées de la ville s'ouvrent. 97 maisons et 116 magasins, bars, bureaux et chambres de motel à visiter sans écran de chargement, avec leurs monstres, leurs munitions, des pleurs et des cris, des notes, des coffres et des téléphones qui sonnent. La lampe faiblit et il faut trouver des piles (30 minutes chacune), le brouillard change, certains bâtiments basculent de l'autre côté pendant une minute. Il y a aussi l'histoire de la famille Garland, disparue, avec sa propre fin, une carte qui marque les lieux fouillés et un mode *Survival*.
+- **Textures** : plus de mille images des décors refaites en haute définition, jusqu'à 2048 x 2048, avec le sang et les images que Harry regarde de près.
+- **Personnages** : les personnages et les monstres avec des modèles plus fins, repeints en haute définition.
+- **Rues et école** : de vrais arbres en 3D, des auvents et les portes de l'école refaits.
 
 Le moteur, l'import du disque, les outils, les traductions et le jeu en ligne sont l'œuvre de keklick1337 et des contributeurs du projet d'origine : merci à eux.
 
-Si cette version vous a fait passer un bon moment, vous pouvez me remercier ici : **[ko-fi.com/funregis](https://ko-fi.com/funregis)**. C'est un pourboire, rien d'autre : le jeu est gratuit et complet, et rien n'est vendu.
+Si cette version vous a fait passer un bon moment, vous pouvez me remercier sur **[ko-fi.com/funregis](https://ko-fi.com/funregis)**. C'est un pourboire, rien d'autre : le jeu est gratuit et complet, et rien n'est vendu.
+
+[![Me soutenir sur Ko-fi](https://img.shields.io/badge/Ko--fi-ko--fi.com%2Ffunregis-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/funregis)
 
 ## License and credits
 
