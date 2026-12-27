@@ -172,7 +172,7 @@ void phone_settings_after_config() {
     if (sh::config::settings().fpsCap != 30) sh::config::settings().fpsCap = 60;
     sh::config::settings().checkUpdates = 0;
     const std::optional<sh::gpu::BackendKind> named = sh::gpu::backend_from_name(sh::config::settings().renderer);
-    if (!named || *named == sh::gpu::BackendKind::Gl) set_text(sh::config::settings().renderer, "vulkan");
+    if (!named || *named != sh::gpu::BackendKind::Vulkan) set_text(sh::config::settings().renderer, "vulkan");
     RenderPreset_PlatformLimits(&sh::config::settings());
 #endif
 #ifdef __ANDROID__

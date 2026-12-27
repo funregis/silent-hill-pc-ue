@@ -51,7 +51,9 @@ Result<ModernPlayData> ModernPlayData::parse(std::string_view json) {
     const Value* stealth = doc.value().find("stealth");
     d.sight_percent = percent(stealth, "sight_percent", d.sight_percent, 5, 100);
     d.noise_percent = percent(stealth, "noise_percent", d.noise_percent, 0, 100);
-    d.wheel_slow_percent = percent(doc.value().find("weapon_wheel"), "slow_percent", d.wheel_slow_percent, 1, 100);
+    const Value* wheel = doc.value().find("weapon_wheel");
+    d.wheel_slow_percent = percent(wheel, "slow_percent", d.wheel_slow_percent, 1, 100);
+    d.wheel_pad_hold_s = number(wheel, "pad_hold_s", d.wheel_pad_hold_s, 0.0, 5.0);
     d.gun_reach_times = percent(doc.value().find("guns"), "reach_times", d.gun_reach_times, 1, 5);
     const Value* melee = doc.value().find("melee");
     d.melee_near_m = number(melee, "near_m", d.melee_near_m, 0.0, 2.0);
@@ -59,6 +61,7 @@ Result<ModernPlayData> ModernPlayData::parse(std::string_view json) {
     const Value* interact = doc.value().find("interact");
     d.interact_reach_m = number(interact, "reach_m", d.interact_reach_m, 0.0, 4.0);
     d.interact_half_angle_deg = number(interact, "half_angle_deg", d.interact_half_angle_deg, 0.0, 180.0);
+    d.stack_limit = percent(doc.value().find("stacks"), "limit", d.stack_limit, 0, 999);
     return Result<ModernPlayData>::ok(std::move(d));
 }
 

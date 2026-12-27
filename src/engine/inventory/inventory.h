@@ -143,6 +143,9 @@ public:
     ItemRule& operator[](int item);
     const ItemRule& operator[](int item) const;
 
+    // Items that stack hold at least `limit` in a slot; an item whose duplicates are dropped stays so.
+    void raise_stack_limits(std::uint16_t limit);
+
 private:
     std::vector<ItemRule> rules_;
     ItemRule scratch_;

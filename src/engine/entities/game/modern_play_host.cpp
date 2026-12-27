@@ -162,6 +162,8 @@ std::array<int, 2> picture_shake() { return state().feel.shake(); }
 
 void slow_for_wheel(bool open) { state().wheel = open; }
 
+std::uint32_t wheel_pad_hold_ms() { return static_cast<std::uint32_t>(std::lround(data().wheel_pad_hold_s * 1000.0)); }
+
 std::int32_t pursuit_frames() { return static_cast<std::int32_t>(std::lround(data().pursuit_s * 60.0)); }
 
 int gun_reach_times() { return sh::config::settings().gunReach != 0 ? data().gun_reach_times : 1; }

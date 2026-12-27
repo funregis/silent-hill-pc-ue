@@ -240,14 +240,16 @@ define_group("textures", {
     desktop(vulkan(setting("ground_relief"))),
 })
 
--- KHR ray tracing; the effects show while the master row is on. A phone or tablet has none: the trace alone took
--- 38 ms a frame on a 2024 flagship (render_preset.cpp switches the keys off there).
+local ray_tracing_rows = { key = "ray_tracing_rows" }
+-- KHR ray tracing; the effects show while the master row is on, and dimmed with it on a PlayStation 5. A phone or
+-- tablet has none: the trace alone took 38 ms a frame on a 2024 flagship (render_preset.cpp switches the keys off
+-- there).
 define_group("ray_tracing", {
     desktop(vulkan(setting("ray_tracing"))),
-    desktop(vulkan(setting("rt_shadows"), { key = "ray_tracing" })),
-    desktop(vulkan(setting("rt_reflections"), { key = "ray_tracing" })),
-    desktop(vulkan(setting("rt_gi"), { key = "ray_tracing" })),
-    desktop(vulkan(setting("rt_lights"), { key = "ray_tracing" })),
+    desktop(vulkan(setting("rt_shadows"), ray_tracing_rows)),
+    desktop(vulkan(setting("rt_reflections"), ray_tracing_rows)),
+    desktop(vulkan(setting("rt_gi"), ray_tracing_rows)),
+    desktop(vulkan(setting("rt_lights"), ray_tracing_rows)),
 })
 
 define_group("post", {
@@ -370,6 +372,8 @@ for _, row in ipairs{
     -- What a DualSense plays itself (src/audio/pad/dualsense_output.h, gamedata/config/pad_audio.json).
     desktop(setting("pad_speaker")),
     desktop(setting("pad_haptics")),
+    -- Harry's health on a controller's light bar (src/engine/input/health_light.h).
+    desktop(setting("pad_light")),
     -- A phone's own vibrator plays the rumble while no pad with motors is in use (src/input/phone_rumble.h).
     phone(setting("phone_vibration")),
     -- A drag over the free screen turns the alternate cameras (src/input/touch/touch_controls.h).
@@ -435,6 +439,7 @@ sh.menu.define{
         setting("gun_reach"),
         setting("melee_assist"),
         setting("easy_interact"),
+        setting("large_stacks"),
         game("weapon_control"),
         game("blood_color"),
         game("view_control"),

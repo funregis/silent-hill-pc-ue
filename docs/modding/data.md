@@ -113,7 +113,7 @@ One file per thing: `gamedata/items/<Name>.json` and `gamedata/weapons/<Name>.js
 - `group`: `health`, `keys`, `puzzle`, `melee`, `guns`, `ammo` or `portable`;
 - `pickup_count`: how many one pickup gives (handgun bullets 15, shells 6; default 1);
 - `world_model`: the model lying on the ground (`AIDKIT_N`, `DRINK_NE`, ...);
-- `inventory`: the item's rules on the inventory screen — `order`, `stack_limit`, `keep_when_empty`, `command`, `command_in_hand`, `pickup` (`item` / `special`), `pickup_once`, `name_tag`, `usable_ammo`, `selectable`, `examine_picture`, `heal` (a row of `health_items` in `config/gameplay.json`) and others; the shipped files of `gamedata/items/` show each of them in use.
+- `inventory`: the item's rules on the inventory screen — `order`, `stack_limit` (raised to 999 by the option `large_stacks`), `keep_when_empty`, `command`, `command_in_hand`, `pickup` (`item` / `special`), `pickup_once`, `name_tag`, `usable_ammo`, `selectable`, `examine_picture`, `heal` (a row of `health_items` in `config/gameplay.json`) and others; the shipped files of `gamedata/items/` show each of them in use.
 
 The name and the description are text, not item data: the keys `item.<Name>.name` and `item.<Name>.desc` in `text/<language>/items.json`.
 

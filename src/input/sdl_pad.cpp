@@ -4,7 +4,9 @@
 #include "audio/pad/dualsense_output.h"
 #include "engine/config/pc_config.h"
 #include "engine/debug/console_host.h"
+#include "engine/game_state/game_state.h"
 #include "engine/log/sh_log.h"
+#include "engine/player/player.h"
 #include "input/pad.h"
 #include "input/pointer_math.h"
 #include "input/stick_shape.h"
@@ -509,6 +511,7 @@ void PadSystem::update()
             if (target < 0 || target >= kPorts || !live(target))
                 target = 0;
             dualSense(target);
+            healthLight(target);
             if (rumbleTable_[0] && rumbleLength_[0] > 0 && live(target))
                 rumble(target, rumbleTable_[0], rumbleLength_[0]);
             phoneRumble(target);
@@ -609,8 +612,40 @@ void PadSystem::dualSense(int target)
     waveformSlot_ = DualSenseOutput::instance().update(frame) ? target : -1;
 }
 
+void PadSystem::setLight(Slot& slot, LightColour colour)
+{
+    if (colour == slot.light || !slot.gamepad)
+        return;
+    slot.light = colour;  // a pad without a light is asked once for each colour, and says no
+    SDL_SetGamepadLED(slot.gamepad, colour.red, colour.green, colour.blue);
+}
+
+void PadSystem::healthLight(int target)
+{
+    using sh::game_state::GameState;
+    const GameState state = sh::game_state::game_state();
+    const bool playing = state == GameState::InGame || state == GameState::MapEvent ||
+                         state == GameState::InventoryScreen;
+    // The map, the options and the loads come from the game and from the title alike: the light stays as it was.
+    const bool title = state < GameState::InGame;
+    const bool on = sh::config::settings().padLight != 0;
+    for (int i = 0; i < kPorts; ++i)
+    {
+        if (!live(i))
+            continue;
+        if (!on || title || i != target)
+            setLight(slots_[i], kIdleLight);
+        else if (playing)
+            setLight(slots_[i],
+                     health_light(static_cast<int>(sh::game::player().get(sh::game::PlayerVar::Health) >> 12)));
+    }
+}
+
 void PadSystem::release()
 {
+    for (int i = 0; i < kPorts; ++i)
+        if (live(i))
+            setLight(slots_[i], kIdleLight);
     sh::audio::DualSenseOutput& output = sh::audio::DualSenseOutput::instance();
     sh::audio::DualSenseOutput::Frame frame;
     if (live(activeSlot_))

@@ -15,6 +15,7 @@
 #include "engine/items/quick_actions.h"
 #include "input/pad.h"
 #include "input/bind/double_tap.h"
+#include "input/bind/long_press.h"
 #include "input/bind/pad_chord.h"
 #include "input/camera_style.h"
 #include "input/touch/touch_controls.h"
@@ -269,7 +270,11 @@ void ShActions_UpdateExtra(void) {
     }
     if (shoulders()[0].twice()) sh::play::request_dodge(sh::play::DodgeWay::Left);
     if (shoulders()[1].twice()) sh::play::request_dodge(sh::play::DodgeWay::Right);
-    sh::ui::weapon_wheel_update(key_held(b.wheel) || b.pad.held(kPadWheel), p.wheel);
+    // The key opens the wheel at once; the controller's button, the left stick's click, only when held for a while.
+    static sh::input::LongPress s_pad_wheel;
+    const bool pad_wheel = s_pad_wheel.step(static_cast<std::uint32_t>(SDL_GetTicks()), b.pad.held(kPadWheel),
+                                            sh::play::wheel_pad_hold_ms());
+    sh::ui::weapon_wheel_update(key_held(b.wheel) || pad_wheel, p.wheel);
     if (sh::ui::weapon_wheel_open()) {
         p.wheel = 0;
     }

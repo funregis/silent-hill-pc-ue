@@ -251,6 +251,14 @@ void Registry::native_setting(std::string name, NativeSetting s) { settings_[std
 void Registry::native_visible(std::string name, std::function<bool()> fn) { visible_[std::move(name)] = std::move(fn); }
 void Registry::native_enabled(std::string name, std::function<bool()> fn) { enabled_[std::move(name)] = std::move(fn); }
 
+bool Registry::lock_setting(std::string_view name, std::string help) {
+    const auto it = settings_.find(name);
+    if (it == settings_.end()) return false;
+    it->second.help = [help = std::move(help)]() { return help; };
+    native_enabled(it->first, []() { return false; });
+    return true;
+}
+
 bool Registry::has_native(std::string_view name) const {
     return values_.count(name) || actions_.count(name) || lists_.count(name) || settings_.count(name);
 }

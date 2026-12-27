@@ -1827,10 +1827,11 @@ void Session::take_give(int peer, const net::Give& g) {
     int taken = g.count;
     if (save.slot_count >= sh::game::SaveRecord::kItemSlots) {
         taken = 0;
+        const int limit = std::max<int>(255, sh::inventory::game::item_rules()[id].stack_limit);
         for (int i = 0; i < save.slot_count && taken == 0; ++i) {
             sh::game::SaveItem& held = save.items[i];
             if (held.item != id || item_role(g.item) != ItemRole::Consumable) continue;
-            taken = std::min<int>(g.count, std::max(0, 255 - held.count));
+            taken = std::min<int>(g.count, std::max(0, limit - held.count));
             held.count += taken;
         }
     } else {

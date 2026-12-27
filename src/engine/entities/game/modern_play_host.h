@@ -31,6 +31,8 @@ int step_clock(std::int32_t delta, int updates);
 std::array<int, 2> picture_shake();
 // The weapon wheel holds the clock while it is open.
 void slow_for_wheel(bool open);
+// How long the controller's button is held before the wheel opens, in milliseconds.
+std::uint32_t wheel_pad_hold_ms();
 
 // The share of their distance monsters see and hear Harry from.
 int sight_percent();
