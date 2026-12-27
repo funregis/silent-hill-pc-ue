@@ -116,7 +116,7 @@
     "finale_lightning_strike": {"haptic": 100},
     "finale_lightning_crack": {"haptic": 80}
   },
-  "heartbeat": {"speaker": 120, "haptic": 100},
+  "heartbeat": {"speaker": 160, "haptic": 100},
   "voice_lines": [
     {"line": 54, "speaker": 100, "room": 30},
     {"line": 53, "speaker": 100, "room": 30},
