@@ -15,6 +15,7 @@
 #include "engine/chara/chara_library.h"
 #include "engine/log/sh_log.h"
 #include "engine/chara/runtime/chara_models.h"
+#include "engine/chara/runtime/part_variants_host.h"
 #include "engine/world/part_variants.h"
 #include "engine/world/skeleton.h"
 #include "engine/chara/runtime/chara_data.h"
@@ -57,6 +58,49 @@ const sw::PartVariants* table(int charaId) {
 }
 
 }  // namespace
+
+namespace sh::chara {
+
+static_assert(sw::kSkeletonMaxParts <= 64, "HiddenParts has a bit for every part");
+
+std::optional<HiddenParts> hidden_parts(int chara) {
+    const sw::SkeletonRecord* skel = chara_models().skeleton(chara);
+    if (skel == nullptr || table(chara) == nullptr) return std::nullopt;
+    HiddenParts hidden = 0;
+    for (int p = 0; p < skel->parts_used; ++p) {
+        if ((static_cast<std::uint32_t>(skel->parts[p].model.flags) & sw::kPartHidden) != 0) {
+            hidden |= HiddenParts{1} << p;
+        }
+    }
+    return hidden;
+}
+
+void set_hidden_parts(int chara, HiddenParts hidden) {
+    sw::SkeletonRecord* skel = chara_models().skeleton(chara);
+    if (skel == nullptr || table(chara) == nullptr) return;
+    for (int p = 0; p < skel->parts_used; ++p) {
+        std::int32_t& flags = skel->parts[p].model.flags;
+        const std::uint32_t word = static_cast<std::uint32_t>(flags);
+        flags = static_cast<std::int32_t>(((hidden >> p) & 1u) != 0 ? (word | sw::kPartHidden)
+                                                                    : (word & ~sw::kPartHidden));
+    }
+}
+
+std::optional<HiddenParts> default_hidden_parts(int chara) {
+    const sw::PartVariants* variants = table(chara);
+    if (variants == nullptr) return std::nullopt;
+    std::vector<sw::PartToggle> toggles;
+    variants->toggles(variants->default_selector(), toggles);
+    HiddenParts hidden = 0;
+    for (const sw::PartToggle& t : toggles) {
+        if (t.part >= sw::kSkeletonMaxParts) continue;
+        const HiddenParts bit = HiddenParts{1} << t.part;
+        hidden = t.visible ? hidden & ~bit : hidden | bit;
+    }
+    return hidden;
+}
+
+}  // namespace sh::chara
 
 extern "C" void WorldGfx_HeldItemAttach(std::int32_t charaId, std::int32_t modelBone)
 {

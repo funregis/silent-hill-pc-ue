@@ -33,6 +33,7 @@ public:
     struct Slot {
         std::uint32_t shift = 0;
         std::uint32_t bits = 4;
+        std::uint32_t initial = 0;  // "default": the value of a character nobody chose one for, 0 none
         std::vector<std::uint8_t> hide;
         std::vector<Variant> variants;
     };
@@ -42,6 +43,9 @@ public:
     // Appends the toggles of `selector` to `out`, in the order they apply (a later toggle of
     // the same part wins).
     void toggles(std::uint32_t selector, std::vector<PartToggle>& out) const;
+
+    // The selector made of every slot's "default".
+    std::uint32_t default_selector() const;
 
     std::vector<Slot> slots;
 };

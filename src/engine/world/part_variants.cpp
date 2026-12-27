@@ -74,6 +74,7 @@ Result<PartVariants> PartVariants::parse(std::string_view text) {
         }
         Slot slot;
         if (!small(s, "shift", 0, 31, slot.shift, error) || !small(s, "bits", 1, 16, slot.bits, error) ||
+            !small(s, "default", 0, (1u << slot.bits) - 1u, slot.initial, error) ||
             !parts(s.find("hide"), slot.hide, error)) {
             return Result<PartVariants>::fail(error);
         }
@@ -107,6 +108,14 @@ Result<PartVariants> PartVariants::parse(std::string_view text) {
         pv.slots.push_back(std::move(slot));
     }
     return Result<PartVariants>::ok(std::move(pv));
+}
+
+std::uint32_t PartVariants::default_selector() const {
+    std::uint32_t selector = 0;
+    for (const Slot& slot : slots) {
+        selector |= slot.initial << slot.shift;
+    }
+    return selector;
 }
 
 void PartVariants::toggles(std::uint32_t selector, std::vector<PartToggle>& out) const {

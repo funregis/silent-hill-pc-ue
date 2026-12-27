@@ -18,6 +18,7 @@
 #include "engine/entities/game/radio_state.h"
 #include "engine/entities/entity_world.h"
 #include "engine/entities/game/entity_host.h"
+#include "engine/entities/game/npc_parts.h"
 #include "engine/entities/game/remains_host.h"
 #include "engine/entities/game/shared_monsters.h"
 #include "engine/entities/npc_director.h"
@@ -190,6 +191,7 @@ public:
     void pose_still(int slot, const ent::NpcRules::IdleClip* idle, std::int32_t idle_duration) override {
         if (ent::game::remains::is_statue(slot)) {
             link::npc_pose_frozen(slot, anim_);
+            ent::game::npc_parts::show(slot);
             return;
         }
         // Without a behaviour nothing writes the root's world transform: pose and place it here. Standing actors
@@ -252,6 +254,7 @@ public:
         }
     }
     void keep_pose(int slot) override {
+        ent::game::npc_parts::note(slot);
         KeptPose& k = kept_[static_cast<std::size_t>(slot)];
         int count = 0;
         const auto* bones = static_cast<const ent::BoneCoord*>(link::anim_bone_coords(anim_, count));
@@ -286,6 +289,7 @@ public:
         }
         // An update behind the game: the frame's own update shows the first part of the way from the frame before, the
         // last update before the next frame the newest pose (at fps_cap 30 every update is a frame and shows it).
+        ent::game::npc_parts::show(slot);
         const sh::loop::FrameTiming& t = sh::loop::frame_timing();
         const std::int32_t passed = frame_first_delta_ + (t.game_frame != 0 ? 0 : t.game_frame_open_delta);
         const std::int32_t way = frame_delta_ > 0 ? std::min<std::int32_t>(4096, (passed << 12) / frame_delta_) : 4096;

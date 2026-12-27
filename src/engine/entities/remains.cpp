@@ -144,6 +144,13 @@ std::string RemainsStore::to_json() const {
             w.member("palette", static_cast<int>(c.palette));
             w.member("timer", c.timer);
             w.member("variant", static_cast<int>(c.variant));
+            if (c.hidden_parts) {
+                w.key("hidden_parts").inline_next().begin_array();
+                for (int p = 0; p < 64; ++p) {
+                    if (((*c.hidden_parts >> p) & 1u) != 0) w.value(p);
+                }
+                w.end_array();
+            }
             w.end_object();
         }
         w.end_array();
@@ -208,6 +215,21 @@ Result<RemainsStore> RemainsStore::from_json(std::string_view text) {
                 r.integer(e, "palette", c.palette, false);
                 r.integer(e, "timer", c.timer, false);
                 r.integer(e, "variant", c.variant, false);
+                if (const json::Value* hidden = e.find("hidden_parts"); hidden != nullptr) {
+                    std::uint64_t bits = 0;
+                    if (!hidden->is_array()) {
+                        r.fail("\"hidden_parts\" is not a list");
+                    } else {
+                        for (const json::Value& p : hidden->array()) {
+                            if (!p.is_integer() || p.integer() < 0 || p.integer() > 63) {
+                                r.fail("a hidden part is not an integer 0..63");
+                                break;
+                            }
+                            bits |= std::uint64_t{1} << p.integer();
+                        }
+                    }
+                    c.hidden_parts = bits;
+                }
                 m.corpses.push_back(std::move(c));
             }
         }

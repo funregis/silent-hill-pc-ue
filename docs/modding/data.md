@@ -184,6 +184,7 @@ A folder per character: `chara/<Name>/character.json` (`Harry`, `Cheryl`, `Groan
 - **Look**: `blend_mode` (`average`, `additive`, `subtractive`), `shadow`, `camera_anchor`, `camera_offset_y`.
 - **Sounds**: `{"sounds": {"death": "groaner_damage"}}` — names of the sound registry; footsteps by surface: `{"footsteps": {"grass": "footstep_concrete"}}`.
 - **The rest**: `params`, `anims`, `controls`, `spawn`, `harry_reactions`, and the type properties below.
+- **Parts**: `part_variants.json` says which parts of the model show for each variant (a nurse's three heads). A slot's `hide` lists the parts put away before the variant's `show`, `default` the variant of a character nobody chose one for, such as a body put back by an older save.
 - **Lua**: `behavior.lua` (the behaviour), `actions.lua` (action hooks: `on_footstep`, `on_damage`, `on_death`, `on_attack`, `on_sound`), `fallback_ai.lua`. A mod's files are layers over the game's ([scripting.md](scripting.md#script-layers)).
 
 A patch of looks only (`model`, `textures`, `shadow`, `blend_mode`, `description`) changes no rule and needs no `"gameplay": true`. Any other key does.
