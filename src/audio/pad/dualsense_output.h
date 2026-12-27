@@ -4,6 +4,8 @@
 // The speaker and the actuators of a DualSense as outputs of the game's sound (engine/audio/pad_bus.h says which
 // sounds). On a cable the pad is a sound device of four channels, the last two the actuators, and SDL plays it. Over
 // Bluetooth it is no sound device: a thread writes the sound to it as output reports (engine/audio/pad_packet.h).
+// On a PlayStation 5 the console has an output of its own for each player's pad; the speaker plays there and the motors
+// stay SDL's rumble.
 //
 // The pad's own way in (buttons, light bar, plain rumble) stays SDL's; the rumble motors a DualSense imitates and its
 // waveforms exclude each other, so while the waveforms play here the motors' levels are part of them.
@@ -61,6 +63,9 @@ private:
     bool wait(const Target& target, int ms);  // false when the target changed meanwhile
     void play_usb(const Target& target);
     void play_bluetooth(const Target& target);
+#ifdef __PROSPERO__
+    void play_console(const Target& target);
+#endif
     void render(PadFrame* out, std::uint32_t frames, double rate);
     void open_link(Link link, bool speaker_allowed);
     static void SDLCALL on_stream_wants(void* self, SDL_AudioStream* stream, int needed, int total);

@@ -93,6 +93,7 @@ typedef struct
     int user;
     int handle;
     SDL_JoystickID id; // 0: no controller here
+    char path[24];     // "ps5-user:<user>", by which a program can open the user's other outputs
 } PS5_Pad;
 
 static PS5_Pad ps5_pads[PS5_MAX_USERS];
@@ -148,6 +149,7 @@ static void PS5_JoystickDetect(void)
         pad->user = users[i];
         if (users[i] != PS5_NO_USER) {
             pad->id = SDL_GetNextObjectID();
+            (void)SDL_snprintf(pad->path, sizeof(pad->path), "ps5-user:%d", users[i]);
             SDL_PrivateJoystickAdded(pad->id);
         }
     }
@@ -196,7 +198,8 @@ static const char *PS5_JoystickGetDeviceName(int device_index)
 
 static const char *PS5_JoystickGetDevicePath(int device_index)
 {
-    return NULL;
+    const PS5_Pad *pad = PS5_PadAt(device_index);
+    return pad ? pad->path : NULL;
 }
 
 static int PS5_JoystickGetDeviceSteamVirtualGamepadSlot(int device_index)
