@@ -156,7 +156,7 @@ The `.pkg` holds the data of your disc: keep it for your own console. The [full 
 
 ## Controls
 
-Everything can be rebound in *Options > Controls*. The controller uses the PlayStation layout. On a controller, hold the left stick pressed in (L3) for two seconds for the weapon wheel and press the right stick in (R3) to change the camera; LB or RB pressed twice hops to that side. Controller and touch controls: [docs/PLAYING.md](docs/PLAYING.md).
+Everything can be rebound in *Options > Controls*. The controller uses the PlayStation layout. On a controller, hold the left stick pressed in (L3) for a second for the weapon wheel and press the right stick in (R3) to change the camera; LB or RB pressed twice hops to that side. Controller and touch controls: [docs/PLAYING.md](docs/PLAYING.md).
 
 | Action | Keyboard and mouse |
 | --- | --- |
