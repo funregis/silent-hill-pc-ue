@@ -314,6 +314,8 @@
     "ui.options.melee_assist.help": "空振りしても、ハリーの目の前の敵に当たります。オリジナル：オフ。",
     "ui.options.easy_interact": "調べやすさ",
     "ui.options.easy_interact.help": "アクションボタンが少し遠くや横の物にも届きます。オリジナル：オフ。",
+    "ui.options.large_stacks": "所持数の拡大",
+    "ui.options.large_stacks.help": "回復アイテムと弾薬をそれぞれ999個まで持てます。オリジナル：100と200。",
     "ui.options.pause_menu": "ポーズメニュー",
     "ui.options.pause_menu.help": "ポーズボタンでメニュー(セーブ、ロード、オプション、終了)が開き、クリアタイムの時計が止まります。オリジナル: オフ。",
     "ui.options.pause_menu_on_back": "戻るでポーズメニュー",

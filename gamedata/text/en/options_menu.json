@@ -314,6 +314,8 @@
     "ui.options.melee_assist.help": "A swing that misses strikes the monster right in front of Harry. Original: off.",
     "ui.options.easy_interact": "Easier Interaction",
     "ui.options.easy_interact.help": "The action button also reaches things a little farther off or to the side. Original: off.",
+    "ui.options.large_stacks": "Larger Stacks",
+    "ui.options.large_stacks.help": "Harry carries up to 999 of each health item and ammunition. Original: 100 and 200.",
     "ui.options.pause_menu": "Pause Menu",
     "ui.options.pause_menu.help": "The Pause button opens a menu (Save, Load, Options, Exit) and the clear-time clock stops. Original: off.",
     "ui.options.pause_menu_on_back": "Pause Menu on Back",

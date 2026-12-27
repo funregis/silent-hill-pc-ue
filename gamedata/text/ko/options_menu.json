@@ -314,6 +314,8 @@
     "ui.options.melee_assist.help": "빗나간 공격이 해리 바로 앞의 괴물을 맞힙니다. 원작: 끔.",
     "ui.options.easy_interact": "쉬운 상호작용",
     "ui.options.easy_interact.help": "행동 버튼이 조금 더 멀거나 옆에 있는 것에도 닿습니다. 원작: 끔.",
+    "ui.options.large_stacks": "소지량 확대",
+    "ui.options.large_stacks.help": "회복 아이템과 탄약을 각각 999개까지 지닐 수 있습니다. 원작: 100과 200.",
     "ui.options.pause_menu": "일시정지 메뉴",
     "ui.options.pause_menu.help": "일시정지 버튼이 메뉴(저장, 불러오기, 옵션, 나가기)를 열고 클리어 시간이 멈춥니다. 원작: 끔.",
     "ui.options.pause_menu_on_back": "뒤로 버튼으로 일시정지 메뉴",

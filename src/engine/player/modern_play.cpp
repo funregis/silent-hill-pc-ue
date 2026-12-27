@@ -61,6 +61,7 @@ Result<ModernPlayData> ModernPlayData::parse(std::string_view json) {
     const Value* interact = doc.value().find("interact");
     d.interact_reach_m = number(interact, "reach_m", d.interact_reach_m, 0.0, 4.0);
     d.interact_half_angle_deg = number(interact, "half_angle_deg", d.interact_half_angle_deg, 0.0, 180.0);
+    d.stack_limit = percent(doc.value().find("stacks"), "limit", d.stack_limit, 0, 999);
     return Result<ModernPlayData>::ok(std::move(d));
 }
 

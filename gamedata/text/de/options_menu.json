@@ -314,6 +314,8 @@
     "ui.options.melee_assist.help": "Ein Fehlschlag trifft das Monster direkt vor Harry. Original: aus.",
     "ui.options.easy_interact": "Leichteres Interagieren",
     "ui.options.easy_interact.help": "Die Aktionstaste erreicht auch Dinge etwas weiter weg oder seitlich. Original: aus.",
+    "ui.options.large_stacks": "Größere Vorräte",
+    "ui.options.large_stacks.help": "Harry trägt bis zu 999 Stück jedes Heilmittels und jeder Munition. Original: 100 und 200.",
     "ui.options.pause_menu": "Pausenmenü",
     "ui.options.pause_menu.help": "Die Pausetaste öffnet ein Menü (Speichern, Laden, Optionen, Beenden), und die Spielzeituhr steht. Original: aus.",
     "ui.options.pause_menu_on_back": "Pausenmenü mit Zurück",

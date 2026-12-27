@@ -437,6 +437,7 @@ sh.menu.define{
         setting("gun_reach"),
         setting("melee_assist"),
         setting("easy_interact"),
+        setting("large_stacks"),
         game("weapon_control"),
         game("blood_color"),
         game("view_control"),

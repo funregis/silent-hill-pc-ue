@@ -327,6 +327,7 @@ struct Settings {
     int gunReach;
     int meleeAssist;
     int easyInteract;
+    int largeStacks;
 };
 
 // The values in force; constinit from the built-in defaults, then config.cfg (load).

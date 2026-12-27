@@ -314,6 +314,8 @@
     "ui.options.melee_assist.help": "Un golpe fallido alcanza al monstruo justo delante de Harry. Original: no.",
     "ui.options.easy_interact": "Interacción más fácil",
     "ui.options.easy_interact.help": "El botón de acción alcanza también lo que está algo más lejos o a un lado. Original: no.",
+    "ui.options.large_stacks": "Más reservas",
+    "ui.options.large_stacks.help": "Harry lleva hasta 999 unidades de cada cura y munición. Original: 100 y 200.",
     "ui.options.pause_menu": "Menú de pausa",
     "ui.options.pause_menu.help": "El botón de pausa abre un menú (guardar, cargar, opciones, salir) y el reloj de la partida se detiene. Original: no.",
     "ui.options.pause_menu_on_back": "Menú de pausa con Atrás",

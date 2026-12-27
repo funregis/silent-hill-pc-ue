@@ -20,6 +20,7 @@ SH_TEST(modern_play_shipped_numbers) {
     SH_CHECK(d.value().dodge_safe_s > 0.0 && d.value().dodge_safe_s <= d.value().dodge_s);
     SH_CHECK(d.value().pursuit_s > 0.0);
     SH_CHECK(d.value().wheel_pad_hold_s == 2.0);
+    SH_CHECK(d.value().stack_limit == 999);
     SH_CHECK(d.value().sight_percent < 100 && d.value().noise_percent < 100);
     for (const BlowFeel& b : d.value().blows) SH_CHECK(b.hold_s > 0.0 && b.hold_s < 0.15 && b.slow_percent < 100);
     SH_CHECK(!ModernPlayData::parse("["));

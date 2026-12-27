@@ -314,6 +314,8 @@
     "ui.options.melee_assist.help": "Iskalayan vuruş Harry'nin hemen önündeki canavara değer. Orijinal: kapalı.",
     "ui.options.easy_interact": "Kolay Etkileşim",
     "ui.options.easy_interact.help": "Eylem tuşu biraz uzaktaki veya yandaki şeylere de erişir. Orijinal: kapalı.",
+    "ui.options.large_stacks": "Daha Büyük Yığınlar",
+    "ui.options.large_stacks.help": "Harry her ilaç ve cephaneden 999 taneye kadar taşır. Orijinal: 100 ve 200.",
     "ui.options.pause_menu": "Duraklatma menüsü",
     "ui.options.pause_menu.help": "Duraklat tuşu bir menü açar (kaydet, yükle, ayarlar, çıkış) ve oyun süresi durur. Orijinal: kapalı.",
     "ui.options.pause_menu_on_back": "Geri ile duraklatma menüsü",
