@@ -90,6 +90,8 @@
     "ui.options.particle_shadows.help": "Padający śnieg i popiół rzucają małe miękkie cienie latarki i słońca.",
     "ui.options.extra_lights": "Dodatkowe światła",
     "ui.options.extra_lights.help": "Lampy ustawione ręcznie tam, gdzie pomieszczenia mają zapalone oprawy; podążają za fabułą (zasilanie włączone lub wyłączone). Mgła i ciemność pozostają. Oryginał: wył.",
+    "ui.options.street_lamps": "Latarnie uliczne",
+    "ui.options.street_lamps.help": "Latarnie na ulicach miasta oświetlają ziemię, a w ich świetle mgła jest rzadsza, w dzień i w nocy. W oryginale są zgaszone.",
     "ui.options.atmosphere.vulkan_only": "Wymaga renderera Vulkan.",
     "ui.options.atmosphere.unsupported": "Twoja karta graficzna tego nie obsługuje.",
     "ui.options.upscaler": "AA i skalowanie",

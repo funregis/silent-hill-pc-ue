@@ -90,6 +90,8 @@
     "ui.options.particle_shadows.help": "A neve e a cinza que caem projetam pequenas sombras suaves da lanterna e do sol.",
     "ui.options.extra_lights": "Luzes extras",
     "ui.options.extra_lights.help": "Lâmpadas colocadas à mão onde as salas mostram luminárias acesas; seguem a história (energia ligada ou desligada). A névoa e a escuridão permanecem. Original: desligado.",
+    "ui.options.street_lamps": "Postes de luz",
+    "ui.options.street_lamps.help": "Os postes das ruas iluminam o chão, e a névoa fica menos densa na luz deles, de dia e de noite. No original, ficam apagados.",
     "ui.options.atmosphere.vulkan_only": "Requer o renderizador Vulkan.",
     "ui.options.atmosphere.unsupported": "Sua placa de vídeo não consegue executar isto.",
     "ui.options.upscaler": "AA e upscaling",

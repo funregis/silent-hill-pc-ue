@@ -90,6 +90,8 @@
     "ui.options.particle_shadows.help": "Fallender Schnee und Asche werfen kleine weiche Schatten der Taschenlampe und der Sonne.",
     "ui.options.extra_lights": "Zusätzliche Lampen",
     "ui.options.extra_lights.help": "Von Hand gesetzte Lampen, wo Räume beleuchtete Leuchten zeigen; sie folgen der Geschichte (Strom an oder aus). Nebel und Dunkelheit bleiben. Original: aus.",
+    "ui.options.street_lamps": "Straßenlaternen",
+    "ui.options.street_lamps.help": "Die Laternen in den Straßen der Stadt leuchten auf den Boden, und in ihrem Licht ist der Nebel dünner, bei Tag und bei Nacht. Im Original bleiben sie aus.",
     "ui.options.atmosphere.vulkan_only": "Benötigt den Vulkan-Renderer.",
     "ui.options.atmosphere.unsupported": "Deine Grafikkarte kann das nicht.",
     "ui.options.upscaler": "AA und Skalierung",

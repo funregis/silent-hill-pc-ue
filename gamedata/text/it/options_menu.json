@@ -90,6 +90,8 @@
     "ui.options.particle_shadows.help": "La neve e la cenere che cadono proiettano piccole ombre morbide della torcia e del sole.",
     "ui.options.extra_lights": "Luci aggiuntive",
     "ui.options.extra_lights.help": "Lampade posizionate a mano dove le stanze mostrano lampade accese; seguono la storia (corrente accesa o spenta). La nebbia e il buio restano. Originale: disattivato.",
+    "ui.options.street_lamps": "Lampioni",
+    "ui.options.street_lamps.help": "I lampioni delle strade illuminano il suolo e la nebbia è meno fitta nella loro luce, di giorno e di notte. Nell'originale restano spenti.",
     "ui.options.atmosphere.vulkan_only": "Richiede il renderer Vulkan.",
     "ui.options.atmosphere.unsupported": "La tua scheda grafica non può eseguirlo.",
     "ui.options.upscaler": "AA e upscaling",

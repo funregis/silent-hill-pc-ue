@@ -90,6 +90,8 @@
     "ui.options.particle_shadows.help": "降る雪や灰が懐中電灯と太陽の小さく柔らかい影を落とします。",
     "ui.options.extra_lights": "追加の照明",
     "ui.options.extra_lights.help": "部屋に点灯した照明器具が見える場所に手作業で置いたランプ。物語に従って点灯・消灯します（電源のオン・オフ）。霧と暗闇はそのままです。オリジナル：オフ。",
+    "ui.options.street_lamps": "街灯",
+    "ui.options.street_lamps.help": "街の通りの街灯が地面を照らし、その光の中では霧が薄くなります（昼も夜も）。オリジナルでは消えたままです。",
     "ui.options.atmosphere.vulkan_only": "Vulkanレンダラーが必要です。",
     "ui.options.atmosphere.unsupported": "お使いのグラフィックカードでは実行できません。",
     "ui.options.upscaler": "AAとアップスケール",

@@ -90,6 +90,8 @@
     "ui.options.particle_shadows.help": "떨어지는 눈과 재가 손전등과 태양의 작고 부드러운 그림자를 드리웁니다.",
     "ui.options.extra_lights": "추가 조명",
     "ui.options.extra_lights.help": "방에 켜진 조명 기구가 보이는 곳에 직접 배치한 램프입니다. 이야기를 따라 켜지고 꺼집니다(전원 켜짐/꺼짐). 안개와 어둠은 그대로입니다. 원본: 끔.",
+    "ui.options.street_lamps": "가로등",
+    "ui.options.street_lamps.help": "마을 거리의 가로등이 바닥을 비추고, 그 빛 속에서는 안개가 옅어집니다(낮과 밤 모두). 원작에서는 꺼져 있습니다.",
     "ui.options.atmosphere.vulkan_only": "Vulkan 렌더러가 필요합니다.",
     "ui.options.atmosphere.unsupported": "그래픽 카드에서 실행할 수 없습니다.",
     "ui.options.upscaler": "안티에일리어싱 및 업스케일링",

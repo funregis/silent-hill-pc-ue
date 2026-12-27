@@ -90,6 +90,8 @@
     "ui.options.particle_shadows.help": "يلقي الثلج والرماد المتساقطان ظلالًا ناعمة صغيرة من المصباح والشمس.",
     "ui.options.extra_lights": "أضواء إضافية",
     "ui.options.extra_lights.help": "مصابيح موضوعة يدويًا حيث تُظهر الغرف تجهيزات مضاءة؛ تتبع القصة (تشغيل الكهرباء أو إطفاؤها). يبقى الضباب والظلام. الأصلي: إيقاف.",
+    "ui.options.street_lamps": "أعمدة الإنارة",
+    "ui.options.street_lamps.help": "مصابيح شوارع المدينة تضيء الأرض، ويخفّ الضباب تحت ضوئها، نهارًا وليلًا. في الأصل تبقى مطفأة.",
     "ui.options.atmosphere.vulkan_only": "يتطلب عارض Vulkan.",
     "ui.options.atmosphere.unsupported": "بطاقة الرسوميات لديك لا تستطيع تشغيل هذا.",
     "ui.options.upscaler": "تنعيم الحواف والتكبير",

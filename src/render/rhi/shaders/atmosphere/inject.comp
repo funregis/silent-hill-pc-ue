@@ -10,6 +10,8 @@ layout(set = 0, binding = 4, rgba16f) uniform image3D i_inject;
 // The share of the sun the fog scatters next to the beam's: the overcast sun stays a soft glow in the fog, never a
 // glare.
 const float kSunShare = 0.6;
+// How bright the halo is at a street lamp's bulb, in shares of the lamp's light.
+const float kHalo = 1.5;
 
 void main() {
     ivec3 at = ivec3(gl_GlobalInvocationID);
@@ -33,10 +35,15 @@ void main() {
         if (dist >= range) continue;
         float x = dist / range;
         float window = clamp(1.0 - x * x * x * x, 0.0, 1.0);
-        float r0 = 0.4 * range;
+        // A street lamp thins the fog in its light (scene.frag StreetLamps): what is left scatters mostly near the bulb,
+        // so the ground under it stays clear.
+        float glow = u_lightGlow[i >> 2][i & 3];
+        float r0 = (glow > 0.0 ? 0.2 : 0.4) * range;
         float falloff = window * window / (1.0 + dist * dist / (r0 * r0));
         if (dot(u_lightDir[i].xyz, u_lightDir[i].xyz) > 0.5)
             falloff *= smoothstep(u_lightDir[i].w, u_lightColor[i].w, dot(d / max(dist, 1e-4), u_lightDir[i].xyz));
+        // Its bulb: a small halo all around it, over its cone.
+        if (glow > 0.0) falloff += kHalo * window / (1.0 + 8.0 * dist * dist / (glow * glow));
         float g = u_scatter.y;
         float c = dot(d / max(dist, 1e-4), normalize(-p));
         float phase = (1.0 - g * g) / pow(max(1.0 + g * g - 2.0 * g * c, 1e-4), 1.5);

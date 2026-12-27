@@ -7,6 +7,7 @@
 #include "engine/app/map_info_tables.h"
 #include "engine/config/pc_config.h"
 #include "engine/devtools/tool_mode.h"
+#include "engine/effects/map_lighting.h"
 #include "engine/game_state/game_state.h"
 #include "engine/game_state/game_state_ui.h"
 #include "engine/memory/work_buffers.h"
@@ -94,6 +95,7 @@ public:
     bool preload_exteriors() override { return sh::config::settings().preloadChunks != 0; }
     bool resident_textures() override { return sh::config::settings().residentTextures != 0; }
     int draw_distance_pct() override { return sh::config::settings().drawDistancePct; }
+    std::int32_t lit_distance() override { return static_cast<std::int32_t>(sh::effects::night_view() * 256.0f); }
     bool free_camera() override { return g_freeCameraOn != 0; }
     bool all_cells() override { return g_freeCameraOn != 0 && sh::devtools::tool_mode().all_cells; }
     bool modern_culling() override { return sh::config::settings().culling != 0; }

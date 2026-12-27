@@ -90,6 +90,8 @@
     "ui.options.particle_shadows.help": "Düşen kar ve kül, fenerin ve güneşin küçük yumuşak gölgelerini düşürür.",
     "ui.options.extra_lights": "Ek Işıklar",
     "ui.options.extra_lights.help": "Odalarda yanan armatürlerin görüldüğü yerlere elle yerleştirilmiş lambalar; hikâyeyi izlerler (elektrik açık ya da kapalı). Sis ve karanlık kalır. Orijinal: kapalı.",
+    "ui.options.street_lamps": "Sokak Lambaları",
+    "ui.options.street_lamps.help": "Kasabanın sokak lambaları yeri aydınlatır ve ışıklarında sis daha incedir, gündüz de gece de. Orijinalde sönüktürler.",
     "ui.options.atmosphere.vulkan_only": "Vulkan oluşturucusu gerekir.",
     "ui.options.atmosphere.unsupported": "Ekran kartınız bunu çalıştıramıyor.",
     "ui.options.upscaler": "AA ve ölçekleme",

@@ -267,6 +267,8 @@ inline constexpr Setting kSettings[] = {
     keys::flag("texture_compression", &keys::C::textureCompression, 1, "large replacement textures packed in video memory"),
     keys::flag("texture_warmup", &keys::C::textureWarmup, keys::kTextureCacheMbDefault > 0, "the map's textures read ahead, into the cache"),
     keys::flag("extra_lights", &keys::C::extraLights, 0, "lamps placed by hand where the rooms show fixtures"),
+    keys::flag("street_lamps", &keys::C::streetLamps, 1, "the town's street lamps shine and thin the fog under them"),
+    keys::real("street_lamps_intensity", &keys::C::streetLampsIntensity, 1.00, 0.0, 3.0, "brightness of the street lamps"),
     keys::whole("post_process", &keys::C::postProcess, 0, 0, INT_MAX, "post-process filter, 0 = off"),
     keys::flag("fxaa", &keys::C::fxaa, 0, "FXAA edge smoothing"),
     keys::flag("widescreen_edge_fix", &keys::C::wideEdgeFix, 1, "widen the oversize-triangle limit with the aspect"),

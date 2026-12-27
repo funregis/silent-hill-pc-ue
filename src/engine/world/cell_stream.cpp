@@ -658,6 +658,10 @@ void CellStream::apply_materials(CellStreamHost& host) {
         const std::int32_t far = ((0x79C << 3) * host.draw_distance_pct()) / 100 - kCellSizeGeometry;
         reach = far > 0 ? far : 0;
     }
+    // A padded distance already leaves out the first 16 m.
+    if (host.preload_exteriors() && host.resident_textures()) {
+        reach = std::max(reach, host.lit_distance() - kCellPadding);
+    }
     for (int i = 0; i < slot_count_; ++i) {
         Slot& s = slots_[i];
         if (slot_loaded(host, s) && s.ready && s.padded0 > reach && s.padded1 > reach) {

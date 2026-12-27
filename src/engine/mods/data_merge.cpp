@@ -92,6 +92,7 @@ const std::vector<FileRules>& file_rules() {
         {"maps/*/tables.json", keyed({{"symbols", "symbol"}, {"functions", "symbol"}, {"variables", "symbol"}})},
         {"maps/*/footsteps.json", keyed({{"places", "name"}})},
         {"maps/*/lights.json", keyed({{"lights", "name"}})},
+        {"effects/street_lamps.json", keyed({{"lamps", "name"}})},
         // Entries without "id" are appended: a mod adds its conditional spawns without restating the base ones.
         {"maps/*/spawn_overrides.json", keyed({{"spawn_overrides", "id"}, {"spawn_variants.variants", "name"}})},
         {"maps/*/map.json", keyed({{"points", "index"},

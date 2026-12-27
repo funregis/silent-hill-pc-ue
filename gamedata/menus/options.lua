@@ -219,6 +219,7 @@ define_group("lighting", {
     vulkan(setting("sun_shadows")),
     vulkan(setting("particle_shadows")),
     setting("extra_lights"),
+    setting("street_lamps"),
 })
 
 define_group("fog", {

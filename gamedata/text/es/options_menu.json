@@ -90,6 +90,8 @@
     "ui.options.particle_shadows.help": "La nieve y la ceniza que caen proyectan pequeñas sombras suaves de la linterna y del sol.",
     "ui.options.extra_lights": "Luces adicionales",
     "ui.options.extra_lights.help": "Lámparas colocadas a mano donde las salas muestran lámparas encendidas; siguen la historia (corriente encendida o apagada). La niebla y la oscuridad se mantienen. Original: desactivado.",
+    "ui.options.street_lamps": "Farolas",
+    "ui.options.street_lamps.help": "Las farolas de las calles iluminan el suelo y la niebla es menos densa bajo su luz, de día y de noche. En el original están apagadas.",
     "ui.options.atmosphere.vulkan_only": "Requiere el renderizador Vulkan.",
     "ui.options.atmosphere.unsupported": "Tu tarjeta gráfica no puede ejecutarlo.",
     "ui.options.upscaler": "AA y escalado",

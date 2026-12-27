@@ -90,6 +90,8 @@
     "ui.options.particle_shadows.help": "Падающий снег и пепел отбрасывают маленькие мягкие тени от фонарика и солнца.",
     "ui.options.extra_lights": "Доп. лампы",
     "ui.options.extra_lights.help": "Лампы, расставленные вручную там, где в комнатах видны светильники; они следуют сюжету (питание включено или выключено). Туман и темнота остаются. Оригинал: выкл.",
+    "ui.options.street_lamps": "Уличные фонари",
+    "ui.options.street_lamps.help": "Фонари на улицах города освещают землю, а туман в их свете реже, днём и ночью. В оригинале они не горят.",
     "ui.options.atmosphere.vulkan_only": "Нужен рендерер Vulkan.",
     "ui.options.atmosphere.unsupported": "Ваша видеокарта этого не поддерживает.",
     "ui.options.upscaler": "AA и масштаб",

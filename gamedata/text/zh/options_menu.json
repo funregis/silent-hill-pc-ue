@@ -90,6 +90,8 @@
     "ui.options.particle_shadows.help": "飘落的雪和灰烬会投下手电筒和太阳的细小柔和阴影。",
     "ui.options.extra_lights": "额外灯光",
     "ui.options.extra_lights.help": "在房间显示点亮灯具的位置手动放置的灯；它们随剧情开关（电源开或关）。雾和黑暗保持不变。原版：关。",
+    "ui.options.street_lamps": "路灯",
+    "ui.options.street_lamps.help": "镇上街道的路灯照亮地面，灯光下的雾更薄，白天和夜晚都是如此。原版中路灯不亮。",
     "ui.options.atmosphere.vulkan_only": "需要 Vulkan 渲染器。",
     "ui.options.atmosphere.unsupported": "你的显卡无法运行此功能。",
     "ui.options.upscaler": "抗锯齿与超分辨率",

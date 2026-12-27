@@ -90,6 +90,8 @@
     "ui.options.particle_shadows.help": "La neige et la cendre qui tombent projettent de petites ombres douces de la lampe et du soleil.",
     "ui.options.extra_lights": "Lampes en plus",
     "ui.options.extra_lights.help": "Des lampes placées à la main là où les pièces montrent des luminaires allumés ; elles suivent l'histoire (courant allumé ou coupé). Le brouillard et l'obscurité restent. Original : désactivé.",
+    "ui.options.street_lamps": "Lampadaires",
+    "ui.options.street_lamps.help": "Les lampadaires des rues éclairent le sol, et le brouillard est moins épais dans leur lumière, de jour comme de nuit. Dans l'original, ils restent éteints.",
     "ui.options.atmosphere.vulkan_only": "Nécessite le rendu Vulkan.",
     "ui.options.atmosphere.unsupported": "Ta carte graphique ne peut pas l'exécuter.",
     "ui.options.upscaler": "AA et mise à l'échelle",

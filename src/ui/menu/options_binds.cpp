@@ -69,7 +69,7 @@ constexpr const char* kSettingKeys[] = {
     "resolution_aspect", "resolution", "fullscreen", "split_screen", "vsync", "fps_cap",
     // Graphics
     "texture_filter", "msaa", "use_pgxp", "post_process", "fog_strength", "bullet_decals",
-    "extra_lights",
+    "extra_lights", "street_lamps",
     // Audio
     "music_volume", "effects_volume", "fmv_volume", "audio_output", "cutscene_line_gap_ms",
     // Controls
@@ -171,6 +171,7 @@ int* int_field(sh::config::Settings& c, std::string_view key) {
     if (key == "rt_gi") return &c.rtGi;
     if (key == "rt_lights") return &c.rtLights;
     if (key == "extra_lights") return &c.extraLights;
+    if (key == "street_lamps") return &c.streetLamps;
     if (key == "water_reflections") return &c.waterReflections;
     return nullptr;
 }
@@ -291,6 +292,7 @@ void apply_key(std::string_view key, float value, bool persist, bool live_only =
     else if (key == "rt_gi") sh::render::graphics().rt_gi = i;
     else if (key == "rt_lights") sh::render::graphics().rt_lights = i;
     else if (key == "extra_lights") sh::render::graphics().extra_lights = i;
+    else if (key == "street_lamps") sh::render::graphics().street_lamps = i;
     else if (key == "water_reflections") sh::render::graphics().water_reflections = i ? 1 : 0;
     // native_resolution sizes the render target when the window opens: next start.
     if (persist) save_int(key, i);
