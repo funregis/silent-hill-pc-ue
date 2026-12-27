@@ -22,6 +22,7 @@
 #include "engine/runtime/game_hooks.h"
 #include "engine/script/sh_script.h"
 #include "engine/entities/game/grab_reaction_check.h"
+#include "engine/entities/game/modern_play_host.h"
 
 // --- other modules (plain-type declarations) ---
 extern "C" {
@@ -189,7 +190,11 @@ int call(std::string_view fn, const Args& a, long long* out, char* err, int errC
     if (fn == "harry_pose_matrix_update") {
         ent::BoneCoord& root = s().system.characters.player_bones[0];
         root.world_current = 0;
-        const sh::math::Matrix3 rot = sh::math::rot_matrix_zxy_neg({player.rotation.x, player.rotation.y, player.rotation.z});
+        sh::math::Matrix3 rot = sh::math::rot_matrix_zxy_neg({player.rotation.x, player.rotation.y, player.rotation.z});
+        // GAMEPLAY CHANGE (harry_size): the root sizes the whole skeleton from the feet, with what he holds, as the
+        // original sizes its larger nurse.
+        if (const std::int32_t size = sh::play::harry_body_scale(); size != 4096)
+            rot = sh::math::scale_matrix(rot, {size, size, size});
         for (int r = 0; r < 3; ++r)
             for (int c = 0; c < 3; ++c) root.local.m[r][c] = rot.m[r][c];
         return 0;

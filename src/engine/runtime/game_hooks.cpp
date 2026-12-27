@@ -405,6 +405,11 @@ void game_room_update(int room) {
     }
 }
 
+bool staged_cutscene() {
+    // A scene prepared ahead does not count while Harry still walks freely.
+    return !s_cutscene.empty() && gs::sys_state_raw() != static_cast<int>(gs::SysState::Gameplay);
+}
+
 void game_cutscene_start(const char* game_path) {
     cutscene_end();
     std::string_view path = game_path != nullptr ? game_path : "";

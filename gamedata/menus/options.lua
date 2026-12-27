@@ -442,6 +442,7 @@ sh.menu.define{
         setting("melee_assist"),
         setting("easy_interact"),
         setting("large_stacks"),
+        setting("harry_size"),
         game("weapon_control"),
         game("blood_color"),
         game("view_control"),

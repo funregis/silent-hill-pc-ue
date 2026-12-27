@@ -320,6 +320,8 @@
     "ui.options.easy_interact.help": "动作键也能触及稍远或侧面的物品。原版：关。",
     "ui.options.large_stacks": "更多携带量",
     "ui.options.large_stacks.help": "每种治疗物品和弹药最多可携带999个。原版：100和200。",
+    "ui.options.harry_size": "哈利的身高",
+    "ui.options.harry_size.help": "哈利相对于门和家具的大小（百分比）。过场动画保持原来的大小。原版：100。",
     "ui.options.pause_menu": "暂停菜单",
     "ui.options.pause_menu.help": "暂停键打开菜单（保存、读取、选项、退出），通关计时停止。原版：关。",
     "ui.options.pause_menu_on_back": "返回键打开暂停菜单",

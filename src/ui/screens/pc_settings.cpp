@@ -129,6 +129,7 @@ const FloatSetting kFloats[] = {
     {"tps_rest_zoom_amount", &sh::config::settings().tpsRestZoom, nullptr},
     {"crosshair_size", &sh::config::settings().crosshairSize, nullptr},
     {"text_size", &sh::config::settings().textSize, nullptr},
+    {"harry_size", &sh::config::settings().harrySize, nullptr},
     {"crt_aspect_trim", &sh::config::settings().crtAspectTrim, &sh::render::picture().crt_aspect_trim},
     {"world_hscale", &sh::config::settings().worldHScale, &sh::render::picture().world_h_scale},
     {"world_vscale", &sh::config::settings().worldVScale, &sh::render::picture().world_v_scale},

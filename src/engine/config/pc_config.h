@@ -331,6 +331,7 @@ struct Settings {
     int meleeAssist;
     int easyInteract;
     int largeStacks;
+    float harrySize;
 };
 
 // The values in force; constinit from the built-in defaults, then config.cfg (load).

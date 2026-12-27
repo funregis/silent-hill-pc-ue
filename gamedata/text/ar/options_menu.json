@@ -320,6 +320,8 @@
     "ui.options.easy_interact.help": "يصل زر الفعل أيضا إلى ما هو أبعد قليلا أو على الجانب. الأصل: إيقاف.",
     "ui.options.large_stacks": "مخزون أكبر",
     "ui.options.large_stacks.help": "يحمل هاري حتى 999 من كل علاج وذخيرة. الأصل: 100 و200.",
+    "ui.options.harry_size": "طول هاري",
+    "ui.options.harry_size.help": "طول هاري بجانب الأبواب والأثاث، بالنسبة المئوية. تحتفظ المشاهد بطوله الأصلي. الأصل: 100.",
     "ui.options.pause_menu": "قائمة الإيقاف المؤقت",
     "ui.options.pause_menu.help": "يفتح زر الإيقاف المؤقت قائمة (حفظ، تحميل، خيارات، خروج) وتتوقف ساعة اللعب. الأصل: مطفأ.",
     "ui.options.pause_menu_on_back": "قائمة الإيقاف بزر الرجوع",

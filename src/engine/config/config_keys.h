@@ -496,6 +496,7 @@ inline constexpr Setting kSettings[] = {
     keys::flag("melee_assist", &keys::C::meleeAssist, 1, "GAMEPLAY CHANGE: a swing takes a monster close by"),
     keys::flag("easy_interact", &keys::C::easyInteract, 1, "GAMEPLAY CHANGE: the action button reaches wider"),
     keys::flag("large_stacks", &keys::C::largeStacks, 1, "GAMEPLAY CHANGE: Harry carries up to 999 of an item"),
+    keys::real("harry_size", &keys::C::harrySize, 110.0, 90.0, 120.0, "GAMEPLAY CHANGE: Harry's size, percent"),
     keys::flag("fix_nurse_grab_drain", &keys::C::fixNurseGrabDrain, 0, "GAMEPLAY CHANGE: a nurse's hold drains health"),
     keys::flag("melee_once_per_swing", &keys::C::meleeOncePerSwing, 0, "GAMEPLAY CHANGE: one hit per swing"),
     keys::flag("slope_fix", &keys::C::slopeFix, 0, "GAMEPLAY CHANGE: steep slopes do not slow the move"),

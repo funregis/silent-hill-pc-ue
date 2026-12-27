@@ -40,6 +40,7 @@ Everything below is on by default unless it says otherwise. What changes the rul
 | **Blows that land** | A swing that misses strikes the monster pressed against Harry. | `melee_assist` |
 | **Easier to pick up and open** | The action button reaches a little farther and wider. | `easy_interact` |
 | **More in the pockets** | Harry carries up to 999 of each health item and ammunition, instead of 100 and 200. | `large_stacks` |
+| **A taller Harry** | Harry stands 1.85 m instead of 1.68 m beside doors and furniture; staged cutscenes keep his size. | `harry_size` |
 | **Monsters that hunt as a pack** | One that sees or hears Harry remembers where he is for a while and brings the others nearby with it. | `smart_enemies` |
 | **Two players on one screen** | *Multiplayer > Split Screen*, side by side or one above the other. Both play Harry, the second in other clothes; scenes and ways out wait for both. [How it works](docs/coop/split-screen.md). | `split_screen` |
 | **Helping a partner up** | In a shared game, hold the action button beside a fallen partner to bring them back on the spot. | |

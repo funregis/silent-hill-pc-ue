@@ -76,7 +76,7 @@ constexpr const char* kSettingKeys[] = {
     "control_2d", "mouse_sensitivity", "controller_sensitivity", "invert_mouse_y", "invert_controller_y",
     "aim_assist", "disable_dpad_movement",
     // Gameplay
-    "auto_reload", "aim_resume_after_inventory", "fps_fov", "tps_fov", "tps_ots_aim",
+    "auto_reload", "aim_resume_after_inventory", "fps_fov", "tps_fov", "tps_ots_aim", "harry_size",
     // Interface
     "low_health_glow", "crosshair", "crosshair_style", "crosshair_size", "text_size", "modding_tools",
     "check_updates", "show_multiplayer",

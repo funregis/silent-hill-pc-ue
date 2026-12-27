@@ -320,6 +320,8 @@
     "ui.options.easy_interact.help": "Il tasto azione raggiunge anche ciò che è un po' più lontano o di lato. Originale: no.",
     "ui.options.large_stacks": "Scorte maggiori",
     "ui.options.large_stacks.help": "Harry porta fino a 999 unità di ogni cura e munizione. Originale: 100 e 200.",
+    "ui.options.harry_size": "Statura di Harry",
+    "ui.options.harry_size.help": "Altezza di Harry accanto a porte e mobili, in %. Le scene mantengono la statura originale. Originale: 100.",
     "ui.options.pause_menu": "Menu di pausa",
     "ui.options.pause_menu.help": "Il tasto Pausa apre un menu (salva, carica, opzioni, esci) e l'orologio della partita si ferma. Originale: no.",
     "ui.options.pause_menu_on_back": "Menu di pausa con Indietro",

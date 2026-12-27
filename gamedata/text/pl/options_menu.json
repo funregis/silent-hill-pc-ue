@@ -320,6 +320,8 @@
     "ui.options.easy_interact.help": "Przycisk akcji sięga też rzeczy nieco dalej lub z boku. Oryginał: wył.",
     "ui.options.large_stacks": "Większe zapasy",
     "ui.options.large_stacks.help": "Harry nosi do 999 sztuk każdego leku i amunicji. Oryginał: 100 i 200.",
+    "ui.options.harry_size": "Wzrost Harry'ego",
+    "ui.options.harry_size.help": "Wzrost Harry'ego przy drzwiach i meblach, w procentach. Sceny zachowują oryginalny wzrost. Oryginał: 100.",
     "ui.options.pause_menu": "Menu pauzy",
     "ui.options.pause_menu.help": "Przycisk pauzy otwiera menu (zapis, wczytanie, opcje, wyjście), a zegar przejścia staje. Oryginał: wył.",
     "ui.options.pause_menu_on_back": "Menu pauzy pod Wstecz",
