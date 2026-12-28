@@ -1595,6 +1595,20 @@ Result<std::unique_ptr<SceneRenderer>> SceneRenderer::create(Device& device, Tex
     return R::ok(std::unique_ptr<SceneRenderer>(new SceneRenderer(std::move(impl))));
 }
 
+void SceneRenderer::prepare_pipelines() {
+    Impl& im = *impl_;
+    im.ground_relief_mode();
+    if (im.upscale->begin_frame(sh::render::graphics().model_upscaling) == UpscaleMode::Off) return;
+    for (const bool map : {false, true}) {
+        const int first = map ? kUpscaleMapSlots : 0;
+        for (int kind = 0; kind < kPipelineKinds; ++kind)
+            for (int blend = 0; blend < kBlendCount; ++blend)
+                im.upscale->pipeline(first + kind * kBlendCount + blend, im.descs[kind][blend], map);
+        im.upscale->pipeline(first + kUpscaleCasterSlot, im.caster_desc, map);
+        im.upscale->pipeline(first + kUpscaleCasterTintSlot, im.caster_tint_desc, map);
+    }
+}
+
 Result<void> SceneRenderer::prepare(CommandList& cmd, const Frame& frame) {
     Impl& im = *impl_;
     if (!im.white) {

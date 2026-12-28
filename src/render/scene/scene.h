@@ -593,6 +593,9 @@ public:
     SceneRenderer(const SceneRenderer&) = delete;
     SceneRenderer& operator=(const SceneRenderer&) = delete;
 
+    // Makes ahead the pipelines draw() makes on first use with the settings in force (ground_relief, model_upscaling).
+    void prepare_pipelines();
+
     // Uploads what `frame` needs and the device does not have yet. Outside a render pass.
     Result<void> prepare(rhi::CommandList& cmd, const Frame& frame);
     // Draws into the open pass; the caller set the viewport. A pass with depth (D24S8) is expected.

@@ -43,6 +43,8 @@ public:
     void note_feedback();
     // End of the world layer.
     void apply();
+    // Before play (Renderer::prepare_compute): what apply() makes on its first run over a target of `color`.
+    void prepare_pipelines(rhi::TextureFormat color);
 
 private:
     // What the motion of a posed mesh needs of it in the next frame.

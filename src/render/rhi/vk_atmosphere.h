@@ -77,6 +77,8 @@ public:
     virtual TextureH layer() const { return {}; }
     // Its view z per estimate (R32F, negative where nothing wrote depth), beside layer().
     virtual TextureH layerDepth() const { return {}; }
+    // Makes ahead the pipelines apply() makes for a target of this format.
+    virtual void prepare(TextureFormat /*color*/) {}
     virtual Result<void> applyLayer() { return Result<void>::fail("atmosphere: no layer"); }
 };
 

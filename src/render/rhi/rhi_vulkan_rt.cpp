@@ -846,6 +846,8 @@ Result<void> RayTracer::Impl::createPipelines() {
     pl.pPushConstantRanges = &push;
     if (vkCreatePipelineLayout(vk.device, &pl, nullptr, &denoisePipeLayout) != VK_SUCCESS)
         return Result<void>::fail("ray tracing: pipeline layout");
+    const vkn::Context* ctx = vkn::context(device);
+    const VkPipelineCache pipelineCache = ctx ? ctx->pipelineCache : VK_NULL_HANDLE;
     auto pipeline = [&](std::span<const std::uint32_t> spirv, VkPipelineLayout layout, VkPipeline* out) {
         VkShaderModuleCreateInfo mi{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
         mi.codeSize = spirv.size_bytes();
@@ -858,7 +860,7 @@ Result<void> RayTracer::Impl::createPipelines() {
         ci.stage.module = module;
         ci.stage.pName = "main";
         ci.layout = layout;
-        const VkResult r = vkCreateComputePipelines(vk.device, VK_NULL_HANDLE, 1, &ci, nullptr, out);
+        const VkResult r = vkCreateComputePipelines(vk.device, pipelineCache, 1, &ci, nullptr, out);
         vkDestroyShaderModule(vk.device, module, nullptr);
         return r;
     };

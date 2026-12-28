@@ -91,6 +91,12 @@ PostInputs PostPass::live_inputs() {
     return in;
 }
 
+void PostPass::prepare_pipelines() {
+    ensure_pipeline();
+    if (phone_gpu()) ensure_present_pipeline();
+    if (post::hdr().frame) hdr_->prepare_pipelines();
+}
+
 bool PostPass::ensure_pipeline() {
     if (pipeline_) return true;
     if (failed_) return false;

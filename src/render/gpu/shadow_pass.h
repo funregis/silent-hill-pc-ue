@@ -135,6 +135,9 @@ public:
     // The shadow inputs of the fragment block (matrix, bias, strength, map size).
     void shader_inputs(rhi::PrimFsUniforms* fs) const;
 
+    // Before play (Renderer::prepare_pipelines), when the settings ask for the map.
+    void prepare_pipelines();
+
 private:
     bool ensure_target();
     bool ensure_pipeline();

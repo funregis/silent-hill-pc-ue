@@ -139,6 +139,7 @@ public:
     std::string fsrVersion() const override { return fsr_ ? ctx_.fsr->version() : std::string(); }
     TextureH result() const override { return resultPending_ ? historyTex_[resultIndex_] : TextureH{}; }
     Result<void> applyResult() override;
+    void prepare(TextureFormat color) override { graphicsPipeline(vkn::sceneFormat(color), false); }
 
 private:
     VkShaderModule module(const embedded::Shader& s);

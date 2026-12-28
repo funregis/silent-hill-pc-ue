@@ -12,6 +12,9 @@ namespace sh::fmv {
 // player's pacing and the window stay as they are even when the picture cannot be drawn.
 void present_frame(const std::uint8_t* pixels, int width, int height, bool rgba);
 
+// Makes the pipeline of the movies before the first one plays.
+void prepare_presenter();
+
 // Releases the host's device objects.
 void release_presenter();
 

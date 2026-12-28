@@ -124,6 +124,10 @@ struct Image {
 
 // Null for a device of another backend.
 const Context* context(Device& device);
+// The scene target's format (RGBA8, or RGBA16F with hdr_frame).
+constexpr VkFormat sceneFormat(TextureFormat f) {
+    return f == TextureFormat::RGBA16F ? VK_FORMAT_R16G16B16A16_SFLOAT : VK_FORMAT_R8G8B8A8_UNORM;
+}
 // The frame's command buffer outside any render pass or copy section; null when no frame is being recorded.
 VkCommandBuffer record(Device& device);
 // Frames in flight and the slot of the one being recorded: per-slot objects are free again when the slot comes round.

@@ -423,24 +423,37 @@ namespace {
 float relief_strength(int setting) { return setting <= 0 ? 0.0f : (setting == 1 ? 0.7f : 1.3f); }
 }  // namespace
 
-void SplitRenderer::trace_frame(rhi::CommandList& cmd, const scene::View& view) {
-    scene::Frame& frame = scene::current_frame();
-    rt_serial_ = frame.serial;
-    rt_serial_valid_ = true;
-    rt_frame_ = {};
+bool SplitRenderer::ray_tracer() {
     if (!rt_ && !rt_failed_) {
         auto r = rhi::RayTracer::create(owner_.device());
         if (!r) {
             rt_failed_ = true;
             SH_WARN("[RT] %s", r.error().c_str());
-            return;
+            return false;
         }
         rt_ = std::move(r.value());
         rt_scene_ = std::make_unique<rhi::RayScene>();
         rt_history_ = std::make_unique<scene::RayHistory>();
         SH_LOG("[RT] ray tracing on: acceleration structures of the scene per frame");
     }
-    if (!rt_ || !scene_) return;
+    return rt_ != nullptr;
+}
+
+void SplitRenderer::prepare_ray_tracing() {
+    if (render::graphics().ray_tracing) ray_tracer();
+}
+
+void SplitRenderer::prepare_pipelines() {
+    scene::set_log(scene_log);
+    if (scene::SceneRenderer* sr = scene_renderer()) sr->prepare_pipelines();
+}
+
+void SplitRenderer::trace_frame(rhi::CommandList& cmd, const scene::View& view) {
+    scene::Frame& frame = scene::current_frame();
+    rt_serial_ = frame.serial;
+    rt_serial_valid_ = true;
+    rt_frame_ = {};
+    if (!ray_tracer() || !scene_) return;
     close_pass(cmd);
     scene_->ray_scene(frame, rt_scene_.get(), rt_history_.get());
     if (auto r = rt_->build(*rt_scene_); !r) {

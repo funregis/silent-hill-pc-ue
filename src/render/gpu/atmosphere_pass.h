@@ -51,6 +51,8 @@ public:
     void note_world(const rhi::AtmosphereInputs& in);
     // End of the world layer: the passes over what the world drew, once per frame.
     void apply();
+    // Before play (Renderer::prepare_compute): what apply() makes on its first run over a target of `color`.
+    void prepare_pipelines(rhi::TextureFormat color);
 
 private:
     Renderer& owner_;
