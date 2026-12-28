@@ -165,6 +165,15 @@ const PadRoutes& pad_routes() {
     return routes;
 }
 
+bool pickup_question_open = false;
+
+// Taking an item has no sound of its own, only the "yes" of its question.
+PadRoute effect_route(std::uint16_t sound) {
+    const PadRoutes& routes = pad_routes();
+    const bool taken = pickup_question_open && sound == sh::game_state::sfx::kMenuConfirm;
+    return taken && routes.pickup().any() ? routes.pickup() : routes.effect(sound);
+}
+
 // Starts one sound with its way to the pad.
 class RoutedStart {
 public:
@@ -198,17 +207,17 @@ public:
     // just before it keys it, which names the sound; the tone path is the steps').
     int key_on_program(int slot, int program, int note, int fine, int left, int right) override {
         const KeptKey kept(keyed_sound_, false);
-        const RoutedStart routed(pad_routes().effect(keyed_sound_));
+        const RoutedStart routed(effect_route(keyed_sound_));
         return ShSound_KeyOnProgram(slot, program, note, fine, left, right);
     }
     int key_on_tone(int slot, int program, int tone, int note, int fine, int left, int right) override {
         const KeptKey kept(keyed_sound_, true);
-        const RoutedStart routed(pad_routes().effect(keyed_sound_));
+        const RoutedStart routed(effect_route(keyed_sound_));
         return ShSound_KeyOnTone(slot, program, tone, note, fine, left, right);
     }
     int key_on_voice(int voice, int slot, int program, int tone, int note, int fine, int left, int right) override {
         const KeptKey kept(keyed_sound_, false);
-        const RoutedStart routed(pad_routes().effect(keyed_sound_));
+        const RoutedStart routed(effect_route(keyed_sound_));
         return ShSound_KeyOnVoice(voice, slot, program, tone, note, fine, left, right);
     }
     void key_off_program(int slot, int program, int note) override { ShSound_KeyOffProgram(slot, program, note, 0); }
@@ -276,7 +285,7 @@ public:
 
     bool effect_is_file(std::uint16_t id) override { return Pc_SoundIsFile(id) != 0; }
     void effect_file_play(std::uint16_t id, int left, int right, int cents) override {
-        const RoutedStart routed(pad_routes().effect(id));
+        const RoutedStart routed(effect_route(id));
         Pc_SoundFilePlay(id, left, right, cents);
     }
     void effect_file_volume(std::uint16_t id, int left, int right) override { Pc_SoundFileVolume(id, left, right); }
@@ -315,6 +324,8 @@ void world_fade_reset() {
     fade_state() = WorldFade{};
     ShSound_SetWorldGain(1.0f, 0.0f);
 }
+
+void pad_pickup_question(bool open) { pickup_question_open = open; }
 
 void pad_heartbeat() { DualSenseOutput::instance().beat(pad_routes().heartbeat()); }
 

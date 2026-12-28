@@ -49,6 +49,9 @@ void world_fade_reset();
 // has no sound for it, only the motors' heartbeat of the low health.
 void pad_heartbeat();
 
+// While the question of an item to take up is asked, its "yes" goes the way of "pickup" in config/pad_audio.json.
+void pad_pickup_question(bool open);
+
 }  // namespace sh::audio
 
 extern "C" {

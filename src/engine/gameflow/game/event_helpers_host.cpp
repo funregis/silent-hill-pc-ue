@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "audio/game/game_sound_driver.h"
 #include "engine/app/pc_paths.h"
 #include "engine/camera/game_camera.h"
 #include "engine/coop/coop_link.h"
@@ -208,6 +209,7 @@ public:
 
     bool pickup_starting(int item, int count, int flag) override { return link::hook_item_pickup(item, count, flag); }
     void pickup_count(int item, int flag, int& count) override { count = link::hook_item_pickup_count(item, flag, count); }
+    void pickup_question(bool open) override { sh::audio::pad_pickup_question(open); }
     void pickup_added(int item, int count, int flag) override { link::hook_item_picked(item, count, flag); }
     int pickup_clearance(int flag) override {
         const auto clearance = sh::coop::link().pickup_clearance;

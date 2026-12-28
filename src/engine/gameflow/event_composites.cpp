@@ -289,7 +289,9 @@ void item_take(CompositeHost& h, int item, int count, std::int16_t flag, int mes
     }
     case 2:
         if (h.pickup_animate(item)) {
+            h.pickup_question(true);
             steps::message(h, true, message, 3, kNoChoice, 0, true);
+            h.pickup_question(false);
         }
         // The flag is set while the prompt is up and cleared again on "no".
         h.set_flag(flag, true);
@@ -348,7 +350,9 @@ void paper_map_take(CompositeHost& h, const PaperMapReveal* reveals, std::size_t
     case 3:
         h.set_background_gamma(kPaperMapGamma);
         h.map_draw();
+        h.pickup_question(true);
         steps::message(h, true, message, 4, 5, 0, true);
+        h.pickup_question(false);
         break;
     case 4:
         h.map_mark_found(page);

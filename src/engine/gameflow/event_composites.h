@@ -85,6 +85,8 @@ public:
     // Before the question opens: 1 go on, 0 wait (a multiplayer host decides who of two players gets the item), -1
     // another player was first (the pickup ends; the flag is left as it is).
     virtual int pickup_clearance(int flag) { (void)flag; return 1; }
+    // Around each frame of the question, whose "yes" is the sound of the item taken.
+    virtual void pickup_question(bool open) { (void)open; }
     virtual void pickup_added(int item, int count, int flag) { (void)item, (void)count, (void)flag; }
 
     // Paper maps.
