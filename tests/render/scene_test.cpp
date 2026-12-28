@@ -336,6 +336,23 @@ SH_TEST(scene_start_texture_decodes_never_waits) {
     sc::set_file_reader(nullptr);
 }
 
+// A model file read ahead (a mod's furnished room): not ready while its read is under way, ready before anything asked
+// for it and once it was taken.
+SH_TEST(scene_model_file_ready_until_its_read_is_taken) {
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "sh_scene_model_ready.glb";
+    std::ofstream(file, std::ios::binary) << "no glb";
+    SH_CHECK(sc::model_file_ready("convert/models/m.glb"));
+    const std::vector<sc::AreaPrefetch> files = {{"convert/models/m.glb", {}, file.string(), true}};
+    sc::prefetch_model_files(files);
+    for (int i = 0; i < 2000 && !sc::model_file_ready("convert/models/m.glb"); ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    SH_CHECK(sc::model_file_ready("convert/models/m.glb"));
+    SH_CHECK(!sc::find_model("convert/models/m.glb", "m/#0", false));
+    SH_CHECK(sc::model_file_ready("convert/models/m.glb"));
+    sc::forget_assets();
+    std::filesystem::remove(file);
+}
+
 // A picture that is a file is read by the worker, not through the game's reader.
 SH_TEST(scene_texture_files_are_read_by_the_worker) {
     sh::png::Image im;

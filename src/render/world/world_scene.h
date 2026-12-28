@@ -58,6 +58,10 @@ bool draw_held_item(std::string_view model_file, const Pose& pose, int shift, co
 // pose, `scale` times its size, lit like any other world object.
 bool draw_item_model(std::string_view model_file, const Pose& pose, double scale, int shift);
 
+// The same model before it is shown: starts the decodes of its pictures on workers; true when it would be drawn whole
+// at once (or has no model to wait for). Asked again until then: the reads of one frame are bounded.
+bool item_model_ready(std::string_view model_file);
+
 // A mesh held in memory drawn as a world object (the map editor's mesh being edited, before it is a file): `rot`
 // is model to world, row-major, and may carry a scale; `trans` the place in world units (256 a metre).
 bool draw_mesh(std::shared_ptr<const sh::scene::CellMesh> mesh, const double rot[9], const double trans[3], int shift);

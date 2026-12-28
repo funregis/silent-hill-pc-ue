@@ -4241,6 +4241,10 @@
       "signature": "sh.world_object.position_set(name, x, y, z)",
       "description": "Moves a world object of world_objects.json (one with \"script\": true), Q12."
     },
+    "sh.world_object.ready": {
+      "signature": "sh.world_object.ready(name) -> 1 or 0",
+      "description": "Reads the model and the pictures of a world object ahead of its showing, in the background, without showing it; 1 when all of them are in memory. A script that is about to show or swap an object calls it each tick until then, so that the object does not appear some frames late."
+    },
     "sh.world_object.rotation_get": {
       "signature": "sh.world_object.rotation_get(name) -> x, y, z",
       "description": "The rotation of any world object of the map."

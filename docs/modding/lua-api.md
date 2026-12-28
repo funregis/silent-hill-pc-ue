@@ -6,7 +6,7 @@ Every function a script can call, by table. The same text is what the in-game Lu
 
 **Units.** Positions and lengths are Q12 integers (4096 = 1 m, Y grows downwards), angles Q12 (4096 = a full turn), times Q12 seconds, health Q12 (409600 = 100), unless a line says otherwise. A character is its slot number: 0 the player, 1 and up the others. Items, flags, characters, sounds and messages are given by name.
 
-**Coverage.** 1194 functions are listed, 1194 of them described. A description that ends with "Internal: ..." names a helper of one of the base game's own scripts (`gamedata/maps/*/events.lua`, `gamedata/chara/*/behavior.lua`): it assumes that script's state, and a mod should not rely on it.
+**Coverage.** 1195 functions are listed, 1195 of them described. A description that ends with "Internal: ..." names a helper of one of the base game's own scripts (`gamedata/maps/*/events.lua`, `gamedata/chara/*/behavior.lua`): it assumes that script's state, and a mod should not rely on it.
 
 ## Contents
 
@@ -60,7 +60,7 @@ Every function a script can call, by table. The same text is what the in-game Lu
 - [`sh.view`](#shview) — 1 of 1 described
 - [`sh.weather`](#shweather) — 6 of 6 described
 - [`sh.world`](#shworld) — 38 of 38 described
-- [`sh.world_object`](#shworld_object) — 6 of 6 described
+- [`sh.world_object`](#shworld_object) — 7 of 7 described
 - [`sh.world_objects`](#shworld_objects) — 1 of 1 described
 - [`string`](#string) — 12 of 12 described
 - [`table`](#table) — 5 of 5 described
@@ -1568,6 +1568,7 @@ The loaded world: ground, rays, walkable points, pickups, effect slots.
 | `sh.world_object.model_set(name, model)` | Changes the model of a world object (a name of up to 8 characters). |
 | `sh.world_object.position_get(name) -> x, y, z` | The position of any world object of the map. |
 | `sh.world_object.position_set(name, x, y, z)` | Moves a world object of world_objects.json (one with "script": true), Q12. |
+| `sh.world_object.ready(name) -> 1 or 0` | Reads the model and the pictures of a world object ahead of its showing, in the background, without showing it; 1 when all of them are in memory. A script that is about to show or swap an object calls it each tick until then, so that the object does not appear some frames late. |
 | `sh.world_object.rotation_get(name) -> x, y, z` | The rotation of any world object of the map. |
 | `sh.world_object.rotation_set(name, x, y, z)` | Turns a world object, Q12 angles kept in 16 bits. |
 | `sh.world_object.visible_set(name, v)` | Shows a world object always (true), never (false) or as the map data says (nil). |
