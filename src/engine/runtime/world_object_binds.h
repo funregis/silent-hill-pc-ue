@@ -3,7 +3,7 @@
 //
 // The Lua group sh.world_object.* for maps/<map>/world_objects.lua: a "script"
 // object of the map's world_objects.json is moved, turned, re-modelled and shown or hidden at run time;
-// position_get / rotation_get read any object's live pose. Positions Q12 metres, angles Q12 turns (16-bit, a turn
+// ready reads an object ahead of its showing; position_get / rotation_get read any object's live pose. Positions Q12 metres, angles Q12 turns (16-bit, a turn
 // count wraps).
 
 #pragma once

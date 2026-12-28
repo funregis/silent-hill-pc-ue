@@ -44,6 +44,8 @@ public:
     void encode(rhi::CommandList& cmd, rhi::TextureH compose, rhi::TextureH swap, int w, int h, float paperWhiteNits,
                 float peakNits);
 
+    void prepare_pipelines() { ensure_pipelines(); }
+
 private:
     struct Target {
         rhi::TextureH texture;

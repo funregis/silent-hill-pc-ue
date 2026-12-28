@@ -352,17 +352,45 @@ bool draw_held_item(std::string_view model_file, const Pose& pose, int shift, co
     return draw_model_raw(file, stem + "/#0", rot, trans, shift);
 }
 
-bool draw_item_model(std::string_view model_file, const Pose& pose, double scale, int shift) {
-    if (model_file.empty()) return false;
-    ensure_reader();
+namespace {
+
+struct ItemModelName {
+    std::string file;
+    std::string stem;
+};
+
+ItemModelName item_model_name(std::string_view model_file) {
     std::string path(model_file);
     if (const std::size_t dot = path.rfind('.'); dot != std::string::npos) path.resize(dot);
     const std::size_t slash = path.rfind('/');
-    const std::string stem = slash == std::string::npos ? path : path.substr(slash + 1);
-    const std::string file = "convert/models/" + path + ".glb";
+    return {"convert/models/" + path + ".glb", slash == std::string::npos ? path : path.substr(slash + 1)};
+}
+
+}  // namespace
+
+bool draw_item_model(std::string_view model_file, const Pose& pose, double scale, int shift) {
+    if (model_file.empty()) return false;
+    ensure_reader();
+    const auto [file, stem] = item_model_name(model_file);
     // A model library names its models by index; the glb of a TMD has plain object nodes.
     const bool indexed = sh::scene::find_model(file, stem + "/#0", false) != nullptr;
     return draw_model(file, stem + (indexed ? "/#0" : "/OBJ0"), pose, shift, scale);
+}
+
+bool item_model_ready(std::string_view model_file) {
+    if (model_file.empty()) return true;
+    ensure_reader();
+    const auto [file, stem] = item_model_name(model_file);
+    if (!scene::model_file_ready(file)) return false;
+    std::shared_ptr<const scene::LibraryModel> model = scene::find_model(file, stem + "/#0", false);
+    if (!model) model = scene::find_model(file, stem + "/OBJ0", false);
+    if (!model) return true;
+    std::vector<std::pair<std::string, int>> wanted;
+    for (const scene::CellMaterial& m : model->mesh.materials)
+        if (!m.texture.empty()) wanted.emplace_back(m.texture, m.palette);
+    scene::start_texture_decodes(wanted);
+    return std::all_of(wanted.begin(), wanted.end(),
+                       [](const auto& key) { return scene::texture_ready(key.first, key.second); });
 }
 
 bool draw_mesh(std::shared_ptr<const sh::scene::CellMesh> mesh, const double rot[9], const double trans[3], int shift) {

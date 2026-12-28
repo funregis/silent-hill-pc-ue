@@ -66,6 +66,9 @@ public:
     const sun_shadow::Fit& fit() const { return fit_; }
     int side() const { return size_; }
 
+    // Before play (Renderer::prepare_pipelines), when the settings ask for the map.
+    void prepare_pipelines();
+
 private:
     bool ensure_target();
     bool ensure_pipeline();

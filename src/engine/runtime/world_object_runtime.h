@@ -53,6 +53,9 @@ public:
         std::array<std::int16_t, 3> rotation{};
     };
     Result<Pose> pose(std::string_view name);
+    // Reads what the object is drawn from ahead of its showing; true when it would be drawn whole at once. Only an
+    // "item_model" has anything to wait for: the other models come with the map.
+    Result<bool> ready(std::string_view name);
     // The modding tools' placement editor moves any object where it stands now, a "script" one or not; the data and
     // the script are not asked. A script that moves the object itself puts it back on its next update.
     Result<void> tool_set_pose(std::string_view name, const Pose& pose);

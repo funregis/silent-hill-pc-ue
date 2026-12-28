@@ -9,6 +9,7 @@
 #include "render/gpu/gpu_types.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -75,6 +76,13 @@ public:
     // A picture that is not a game frame (a movie): presented without the frame store and the freeze capture, so
     // the video memory and the frozen frame keep the game's last frame.
     void present_picture();
+
+    // Before play (RENDER.md section 2.2d): makes what the frames draw with under the settings in force, so that no
+    // frame waits for the driver's compiler. The first queues the graphics pipelines to the device's workers (false:
+    // the backend builds nothing ahead); the second makes the compute passes and the ray tracer on this thread.
+    // `more`: what draws into the scene target from outside the renderer (the movies).
+    bool prepare_pipelines(const std::function<void()>& more);
+    void prepare_compute();
 
     // Environment as the game last set it (PutDrawEnv / PutDispEnv).
     void set_draw_env(const DrawEnv& env);

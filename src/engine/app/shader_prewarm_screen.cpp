@@ -7,6 +7,7 @@
 #include "engine/log/sh_log.h"
 #include "engine/platform/window.h"
 #include "i18n/localization.h"
+#include "media/fmv/fmv_present.h"
 #include "render/gpu/device_host.h"
 #include "render/gpu/frame_driver.h"
 #include "render/gpu/renderer.h"
@@ -111,15 +112,24 @@ void draw_frame(gpu::Renderer& r, kit::TextRaster& raster, Line& line, const kit
 void prepare_shaders() {
     gpu::Renderer* r = gpu::renderer();
     if (r == nullptr) return;
+    const Uint64 start = SDL_GetTicks();
+    if (!r->prepare_pipelines(fmv::prepare_presenter)) return;
     rhi::Device& device = r->device();
     rhi::PipelineWarmup w = device.pipelineWarmup();
-    if (!w.fresh || w.done >= w.total) return;
-    SH_LOG_INFO(RENDER, "preparing shaders: %u pipelines to build (the pipeline cache was rebuilt)", w.total);
-    const Uint64 start = SDL_GetTicks();
+    if (w.done >= w.total) {
+        r->prepare_compute();
+        return;
+    }
+    SH_LOG_INFO(RENDER, "preparing shaders: %u pipelines to compile (%s)", w.total,
+                w.cacheValid ? "their shaders or settings changed" : "no cache of this build and driver");
     kit::TextRaster raster(std::filesystem::path(ShGameData_Path()) / "font");
     const sh::i18n::Language& language = sh::i18n::language();
     const kit::TextFace face = kit::face_for(language.fonts, language.direction == sh::i18n::Direction::Rtl);
     Line line;
+    // The compute passes compile on this thread, with the picture already up; the workers go on meanwhile.
+    draw_frame(*r, raster, line, face, 0.f);
+    r->prepare_compute();
+    w = device.pipelineWarmup();
     while (w.done < w.total) {
         sh::platform::pump_events();
         draw_frame(*r, raster, line, face, static_cast<float>(w.done) / static_cast<float>(std::max(w.total, 1u)));

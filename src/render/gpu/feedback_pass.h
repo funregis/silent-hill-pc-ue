@@ -292,6 +292,9 @@ public:
                                  int h, int* mode, int* off_x, int* off_y, int* nat_w, int* nat_h);
     void shader_inputs(rhi::PrimFsUniforms* fs, int code) const;
 
+    // Before play (Renderer::prepare_pipelines).
+    void prepare_pipelines() { gpu_.pipelines_ready(); }
+
 private:
     FeedbackView view() const;
     void run(rhi::CommandList& cmd, const FeedbackPlan& plan);

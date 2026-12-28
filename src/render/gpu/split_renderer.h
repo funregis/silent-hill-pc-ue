@@ -176,6 +176,10 @@ public:
     // The engine's scene renderer on the device (created on first use; null when it cannot be). ShadowPass draws
     // the scene's casters with it.
     scene::SceneRenderer* scene_renderer();
+    // Before play (Renderer::prepare_pipelines, prepare_compute): the scene's pipelines, and the ray tracer when the
+    // settings ask for it.
+    void prepare_pipelines();
+    void prepare_ray_tracing();
     // The shadow pre-pass's scene casters (ShadowPass::SceneCasters): uploads of this frame's scene (once per frame
     // serial), outside a pass; the depth of scene item `item` from `light_matrix`, inside the shadow pass.
     bool prepare_scene(rhi::CommandList& cmd);
@@ -203,6 +207,7 @@ private:
     SplitContext context(const SplitBatch& batch, bool item_pass) const;
     // Ray tracing of the frame (ray_tracing, native Vulkan only): the acceleration structures, once per frame
     // serial, before the first scene draw into the frame's scene target.
+    bool ray_tracer();  // made on first use; false when it cannot be
     void trace_frame(rhi::CommandList& cmd, const scene::View& view);
 
     Renderer& owner_;

@@ -440,6 +440,8 @@ void prefetch_area_files(std::span<const AreaPrefetch> files);
 // other early read: the files of the map's added world objects (a mod's furnished rooms), which find_model would
 // otherwise read on the game's thread the first frame one comes into view.
 void prefetch_model_files(std::span<const AreaPrefetch> files);
+// Whether find_model would answer without waiting for a read of `file` under way.
+bool model_file_ready(std::string_view file);
 // A map texture by gamedata path ("convert/textures/BG/X.p09.png") with its TIM palette for the STP bit; decoded on
 // first use. Null when it cannot be read (logged once).
 std::shared_ptr<const SceneTexture> find_texture(const std::string& path, int palette);
@@ -590,6 +592,9 @@ public:
     ~SceneRenderer();
     SceneRenderer(const SceneRenderer&) = delete;
     SceneRenderer& operator=(const SceneRenderer&) = delete;
+
+    // Makes ahead the pipelines draw() makes on first use with the settings in force (ground_relief, model_upscaling).
+    void prepare_pipelines();
 
     // Uploads what `frame` needs and the device does not have yet. Outside a render pass.
     Result<void> prepare(rhi::CommandList& cmd, const Frame& frame);

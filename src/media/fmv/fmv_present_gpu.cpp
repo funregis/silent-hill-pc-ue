@@ -33,13 +33,7 @@ Presenter& State() {
     return p;
 }
 
-void DrawOnRenderer(gpu::Renderer& r, const std::uint8_t* pixels, int width, int height, bool rgba) {
-    Presenter& p = State();
-    rhi::Device& dev = r.device();
-    // The scene target's size, not the window's: in borderless and with render_scale the present stretches it.
-    const int w = r.targets().width(), h = r.targets().height();
-    const rhi::TextureH target = r.targets().scene_color();
-    if (!target || w <= 0 || h <= 0) return;
+bool Ready(Presenter& p, rhi::Device& dev) {
     if (p.device != &dev) {
         p.renderer.reset();
         p.device = &dev;
@@ -48,10 +42,21 @@ void DrawOnRenderer(gpu::Renderer& r, const std::uint8_t* pixels, int width, int
         auto created = FmvRenderer::create(dev, rhi::TextureFormat::RGBA8);
         if (!created) {
             if (p.errorLogs++ < 4) SH_WARN("[FMV] renderer: %s; movies play without a picture", created.error().c_str());
-            return;
+            return false;
         }
         p.renderer = std::move(created.value());
     }
+    return true;
+}
+
+void DrawOnRenderer(gpu::Renderer& r, const std::uint8_t* pixels, int width, int height, bool rgba) {
+    Presenter& p = State();
+    rhi::Device& dev = r.device();
+    // The scene target's size, not the window's: in borderless and with render_scale the present stretches it.
+    const int w = r.targets().width(), h = r.targets().height();
+    const rhi::TextureH target = r.targets().scene_color();
+    if (!target || w <= 0 || h <= 0) return;
+    if (!Ready(p, dev)) return;
     rhi::CommandList& cmd = r.host().frame();
     auto up = p.renderer->upload(cmd, pixels, width, height, rgba, w, h);
     if (!up) {
@@ -89,6 +94,10 @@ void present_frame(const std::uint8_t* pixels, int width, int height, bool rgba)
     static const char* s_shot = std::getenv("SH_FMV_SHOT_FRAME");
     static int s_frames = 0;
     if (s_shot != nullptr && ++s_frames == std::atoi(s_shot)) sh::platform::save_screenshot();
+}
+
+void prepare_presenter() {
+    if (gpu::Renderer* r = gpu::renderer()) Ready(State(), r->device());
 }
 
 void release_presenter() {

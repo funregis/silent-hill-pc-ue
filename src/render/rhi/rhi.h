@@ -363,11 +363,11 @@ struct ProfileStats {
 
 // The pipelines the backend builds ahead at start (Device::pipelineWarmup).
 struct PipelineWarmup {
-    std::uint32_t total = 0;  // queued from the manifest of earlier runs
+    // The builds the cache on disk does not hold: all of them at a first start and after an update or a driver
+    // change, only the changed ones when a shader changed. They take long enough for a progress screen.
+    std::uint32_t total = 0;
     std::uint32_t done = 0;
-    // The cache on disk did not match (first start after an update or a driver change): the builds take long enough
-    // for a progress screen.
-    bool fresh = false;
+    bool cacheValid = false;  // the cache on disk was made by this build of the game and this driver
 };
 
 class Device {
@@ -420,6 +420,11 @@ public:
     // caller will create later is built in the background, and createPipeline then takes it as it is.
     virtual void preparePipeline(const PipelineDesc& /*desc*/) {}
     virtual PipelineWarmup pipelineWarmup() const { return {}; }
+    // Between the two calls createPipeline queues its builds the same way and returns at once, so the passes can make
+    // everything they draw with before play. `sceneColor` is the scene target's format, which pipelines declared for
+    // RGBA8 are drawn into with hdr_frame. False where the backend builds nothing ahead: createPipeline is unchanged.
+    virtual bool beginPreparation(TextureFormat /*sceneColor*/) { return false; }
+    virtual void endPreparation() {}
 };
 
 // Text name of a backend, as the `renderer` config key spells it.

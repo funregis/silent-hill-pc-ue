@@ -351,6 +351,12 @@ void prefetch_model_files(std::span<const AreaPrefetch> files) {
     }
 }
 
+bool model_file_ready(std::string_view file) {
+    const Store& s = store();
+    const auto it = s.early_models.find(file);
+    return it == s.early_models.end() || it->second->ready();
+}
+
 namespace {
 
 // The texture `key` decoded ahead (prefetch_cell_textures) enters the store as the decode of its first use would

@@ -209,6 +209,10 @@ bool SunShadowPass::ensure_target() {
     return !target_failed_;
 }
 
+void SunShadowPass::prepare_pipelines() {
+    if (wanted()) ensure_pipeline();
+}
+
 bool SunShadowPass::ensure_pipeline() {
     if (pipeline_) return true;
     if (pipeline_failed_) return false;

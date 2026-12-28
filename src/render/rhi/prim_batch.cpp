@@ -187,21 +187,30 @@ Result<std::unique_ptr<PrimRenderer>> PrimRenderer::create(Device& device, Textu
     if (!vb) return R::fail(vb.error());
     self->vertices_ = vb.value();
     self->maxVertices_ = maxVertices;
-    // The pipelines the frames of play draw with, built in the background where the backend can (RENDER.md
-    // section 2.2d): every blend mode with and without the mask test, flat and depth-tested.
+    self->preparePipelines();
+    return R::ok(std::move(self));
+}
+
+void PrimRenderer::preparePipelines() {
     for (std::uint8_t blend = 0; blend <= static_cast<std::uint8_t>(BlendMode::ConstantAlpha); ++blend) {
-        for (StencilMode stencil : {StencilMode::Off, StencilMode::MaskTest}) {
+        for (StencilMode stencil : {StencilMode::MaskWrite, StencilMode::MaskTest}) {
             for (const auto& [test, write] : {std::pair{false, true}, std::pair{true, true}, std::pair{true, false}}) {
                 PrimPipelineKey key;
                 key.blend = static_cast<BlendMode>(blend);
                 key.stencil = stencil;
                 key.depthTest = test;
                 key.depthWrite = write;
-                device.preparePipeline(self->describe(key));
+                device_.preparePipeline(describe(key));
+                if (key.blend != BlendMode::Subtract) continue;
+                // The two draws before it on a float target.
+                key.cap = true;
+                device_.preparePipeline(describe(key));
+                key.cap = false;
+                key.floor = true;
+                device_.preparePipeline(describe(key));
             }
         }
     }
-    return R::ok(std::move(self));
 }
 
 Result<void> PrimRenderer::uploadVertices(CommandList& cmd, std::span<const PrimVertex> vertices) {

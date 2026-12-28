@@ -93,7 +93,9 @@ SH_TEST(pad_audio_rules_name_sounds_of_the_game) {
     }
     SH_CHECK(routes.heartbeat().speaker > 0 && routes.heartbeat().haptic > 0);
     const auto quiet = PadAudioRules::parse(R"({"sounds": {}, "voice_lines": []})");
-    SH_CHECK(quiet && !quiet.value().heartbeat.any());
+    SH_CHECK(quiet && !quiet.value().heartbeat.any() && !quiet.value().pickup.any());
+    SH_CHECK(routes.pickup().speaker > 0 && routes.pickup().room < kPadUnity);
+    SH_CHECK(!PadAudioRules::parse(R"({"sounds": {}, "voice_lines": [], "pickup": 1})"));
     SH_CHECK(!PadAudioRules::parse(R"({"sounds": {}, "voice_lines": [], "heartbeat": {"speaker": -1}})"));
 }
 

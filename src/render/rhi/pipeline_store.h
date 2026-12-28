@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <map>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <vector>
@@ -63,6 +64,12 @@ std::optional<Manifest> unpack_manifest(std::span<const std::uint8_t> file);
 // start idler, without those idle for kIdleStartsKept starts, at most kMaxRecipes (the least idle kept), and only
 // the shaders the kept recipes read.
 Manifest merge(const Manifest& earlier, const Manifest& created);
+
+// The recipes whose shaders are all in `shaders`, with the code they read. After an update the others name shaders the
+// game no longer has.
+Manifest with_shaders(const Manifest& manifest, const std::set<std::uint64_t>& shaders);
+// The manifest without the recipes of `keys`.
+Manifest without(const Manifest& manifest, std::span<const std::uint64_t> keys);
 
 // The whole file; nothing when it is missing, unreadable or larger than `max_bytes`.
 std::optional<std::vector<std::uint8_t>> read_file(const std::filesystem::path& file, std::size_t max_bytes);

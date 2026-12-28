@@ -136,6 +136,7 @@ public:
     TextureH layer() const override { return layerPending_ ? layerTex_ : TextureH{}; }
     TextureH layerDepth() const override { return layerPending_ ? layerZTex_ : TextureH{}; }
     Result<void> applyLayer() override;
+    void prepare(TextureFormat color) override { compositePipeline(vkn::sceneFormat(color)); }
 
 private:
     VkShaderModule module(const embedded::Shader& s);

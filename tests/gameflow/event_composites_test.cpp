@@ -33,7 +33,13 @@ public:
     std::int32_t raw_delta() const override { return 136; }
     bool player_stopped() const override { return stopped; }
     bool flag(std::int16_t) const override { return false; }
-    gf::MessageResult show_message(int m) override { log.push_back("message " + std::to_string(m)); return msg; }
+    gf::MessageResult show_message(int m) override {
+        log.push_back("message " + std::to_string(m));
+        asked_to_take = question;
+        return msg;
+    }
+    bool question = false, asked_to_take = false;
+    void pickup_question(bool open) override { question = open; }
 
     void set_fade_rate(std::int32_t r) override { log.push_back("rate " + std::to_string(r)); }
     void start_fade(bool in, bool) override { log.push_back(in ? "fade in" : "fade out"); }
@@ -144,6 +150,7 @@ SH_TEST(composites_item_take_yes_adds_and_keeps_flag) {
     h.s[1] = 2;
     gf::composites::item_take(h, 3, 2, 77, 5);
     SH_CHECK((h.log == Log{"message 5", "flag 77"}));
+    SH_CHECK(h.asked_to_take && !h.question);
     h.log.clear();
     h.s[1] = 3;
     gf::composites::item_take(h, 3, 2, 77, 5);
