@@ -332,6 +332,7 @@ struct Settings {
     int easyInteract;
     int largeStacks;
     float harrySize;
+    int detailedItems;
 };
 
 // The values in force; constinit from the built-in defaults, then config.cfg (load).

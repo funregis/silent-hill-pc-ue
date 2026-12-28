@@ -322,6 +322,8 @@
     "ui.options.large_stacks.help": "回復アイテムと弾薬をそれぞれ999個まで持てます。オリジナル：100と200。",
     "ui.options.harry_size": "ハリーの身長",
     "ui.options.harry_size.help": "ドアや家具に対するハリーの大きさ（％）。イベントシーンでは元の大きさのままです。オリジナル：100。",
+    "ui.options.detailed_items": "高精細アイテム",
+    "ui.options.detailed_items.help": "MODがある場合、所持品をランプに照らされた高精細モデルで表示します。オフ：オリジナルのモデル。",
     "ui.options.pause_menu": "ポーズメニュー",
     "ui.options.pause_menu.help": "ポーズボタンでメニュー(セーブ、ロード、オプション、終了)が開き、クリアタイムの時計が止まります。オリジナル: オフ。",
     "ui.options.pause_menu_on_back": "戻るでポーズメニュー",

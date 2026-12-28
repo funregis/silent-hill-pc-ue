@@ -322,6 +322,8 @@
     "ui.options.large_stacks.help": "Harry leva até 999 unidades de cada cura e munição. Original: 100 e 200.",
     "ui.options.harry_size": "Tamanho de Harry",
     "ui.options.harry_size.help": "Altura de Harry ao lado de portas e móveis, em %. As cenas mantêm o tamanho original. Original: 100.",
+    "ui.options.detailed_items": "Itens detalhados",
+    "ui.options.detailed_items.help": "Os itens do inventário em modelos finos sob uma lâmpada, se um mod os trouxer. Não: os originais.",
     "ui.options.pause_menu": "Menu de pausa",
     "ui.options.pause_menu.help": "O botão de pausa abre um menu (salvar, carregar, opções, sair) e o relógio da partida para. Original: desligado.",
     "ui.options.pause_menu_on_back": "Menu de pausa no Voltar",

@@ -322,6 +322,8 @@
     "ui.options.large_stacks.help": "Harry porte jusqu'à 999 exemplaires de chaque soin et munition. Original : 100 et 200.",
     "ui.options.harry_size": "Taille de Harry",
     "ui.options.harry_size.help": "Taille de Harry face aux portes et aux meubles, en %. Les scènes gardent sa taille d'origine. Original : 100.",
+    "ui.options.detailed_items": "Objets détaillés",
+    "ui.options.detailed_items.help": "Les objets de l'inventaire en modèles fins, éclairés par une lampe, si un mod les apporte. Non : ceux d'origine.",
     "ui.options.pause_menu": "Menu de pause",
     "ui.options.pause_menu.help": "Le bouton Pause ouvre un menu (sauvegarder, charger, options, quitter) et le chrono de la partie s'arrête. Original : non.",
     "ui.options.pause_menu_on_back": "Menu de pause sur Retour",

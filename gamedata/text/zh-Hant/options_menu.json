@@ -322,6 +322,8 @@
     "ui.options.large_stacks.help": "每種治療物品和彈藥最多可攜帶999個。原版：100和200。",
     "ui.options.harry_size": "哈利的身高",
     "ui.options.harry_size.help": "哈利相對於門和家具的大小（百分比）。過場動畫保持原來的大小。原版：100。",
+    "ui.options.detailed_items": "精細物品",
+    "ui.options.detailed_items.help": "若模組提供，物品欄以燈光照明的精細模型顯示物品。關：原版模型。",
     "ui.options.pause_menu": "暫停選單",
     "ui.options.pause_menu.help": "暫停鍵開啟選單（存檔、讀檔、選項、離開），破關計時停止。原版：關。",
     "ui.options.pause_menu_on_back": "返回鍵開啟暫停選單",

@@ -53,6 +53,8 @@ public:
     const std::string& close_up_model(int item) const;
     // items/<Name>.json "close_up_fix" ("" none).
     const std::string& close_up_fix(int item) const;
+    // items/<Name>.json "detailed_model"; empty for an item without one.
+    const std::string& detailed_model(int item) const;
     // items/<Name>.json "display_lit": the model takes the item screen's lights.
     bool display_lit(int item) const;
     // items/<Name>.json "display_tilt"; zero for an unknown item.

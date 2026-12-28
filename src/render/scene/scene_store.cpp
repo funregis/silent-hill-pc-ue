@@ -224,6 +224,11 @@ void set_file_reader(FileReader reader) { store().reader = std::move(reader); }
 
 void set_file_path_query(FilePathQuery query) { store().path_query = std::move(query); }
 
+std::string scene_file_path(std::string_view relative) {
+    const Store& s = store();
+    return s.path_query ? s.path_query(relative) : std::string();
+}
+
 void set_mipmap_query(MipmapQuery query) { store().mipmap_query = std::move(query); }
 
 void set_mod_file_query(ModFileQuery query) { store().mod_file_query = std::move(query); }

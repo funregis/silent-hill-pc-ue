@@ -412,6 +412,8 @@ using HiddenPieces = std::function<std::vector<std::string>()>;
 void set_hidden_pieces(HiddenPieces source);
 // A gamedata file through the reader (mods first); empty without a reader or the file.
 std::optional<std::vector<std::uint8_t>> read_scene_file(std::string_view relative);
+// Where the file query finds `relative` on this machine; empty without a query or the file.
+std::string scene_file_path(std::string_view relative);
 void set_log(LogFn log);
 void log(int level, const std::string& message);
 

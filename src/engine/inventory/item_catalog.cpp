@@ -72,6 +72,12 @@ const std::string& ItemCatalog::close_up_model(int number) const
     return def != nullptr && !def->close_up_model.empty() ? def->close_up_model : files_.close_up_fallback;
 }
 
+const std::string& ItemCatalog::detailed_model(int number) const
+{
+    const items::ItemDef* def = item(number);
+    return def != nullptr ? def->detailed_model : kNone;
+}
+
 const std::string& ItemCatalog::close_up_fix(int number) const
 {
     const items::ItemDef* def = item(number);
