@@ -322,6 +322,8 @@
     "ui.options.large_stacks.help": "Harry carries up to 999 of each health item and ammunition. Original: 100 and 200.",
     "ui.options.harry_size": "Harry's Size",
     "ui.options.harry_size.help": "How tall Harry stands beside doors and furniture, in percent. Scenes keep his original size. Original: 100.",
+    "ui.options.detailed_items": "Detailed Items",
+    "ui.options.detailed_items.help": "The items of the inventory in fine models, turning under a lamp, when a mod brings them. Off: the original's.",
     "ui.options.pause_menu": "Pause Menu",
     "ui.options.pause_menu.help": "The Pause button opens a menu (Save, Load, Options, Exit) and the clear-time clock stops. Original: off.",
     "ui.options.pause_menu_on_back": "Pause Menu on Back",

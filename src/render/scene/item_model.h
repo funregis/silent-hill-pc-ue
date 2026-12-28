@@ -45,6 +45,8 @@ struct ItemMaterial {
     // texture coordinates instead of page texels.
     std::shared_ptr<const std::vector<std::uint8_t>> own_rgba;
     int own_width = 0, own_height = 0;
+    // The own picture is with the scene already (a detailed model, read on a worker): its prelit texture key.
+    std::uint64_t own_key = 0;
 };
 
 struct ItemFace {
@@ -56,6 +58,8 @@ struct ItemFace {
     std::array<std::array<std::uint8_t, 2>, 3> texel{};  // texture page texels
     std::array<std::uint8_t, 3> color{128, 128, 128};    // untextured faces: the packet colour
     std::array<std::array<float, 2>, 3> uv{};            // faces of an own picture: its coordinates
+    std::array<std::array<float, 3>, 3> normal{};        // a lit mesh: unit normals, in the axes of `position`
+    std::array<float, 3> gloss{};                        // a lit mesh: how much a corner shines, 0 .. 1
 };
 
 struct ItemMesh {
@@ -68,6 +72,9 @@ struct ItemMesh {
     // in the file's metres (+Y up); the faces are turned 180 degrees about Z from the file. own_scale 0: a game model.
     float own_scale = 0.0f;
     std::array<float, 3> own_middle{};
+    // A detailed model: shaded by the item screen's lamp as it turns (its file has normals, and the shine of each
+    // vertex in the red of its colour).
+    bool lit = false;
 };
 
 // Rewrites an object's packets in place (the recorded packets one after the other); returns whether it changed them.
@@ -91,6 +98,12 @@ std::string item_sidecar_path(std::string_view model);
 // null when it cannot be read (logged once). `fix` may be empty.
 std::shared_ptr<const ItemMesh> find_item_mesh(std::string_view model, int object, std::string_view fix_name,
                                                const ItemPacketFix& fix);
+
+// The detailed model `model` ("<mod>/<NAME>.glb" below convert/models/, an item's "detailed_model"), read and decoded
+// on a worker, its picture packed there too, so that no frame waits for it. The first call starts the read; null while
+// it runs (`reading` true) and when the file cannot be used (`reading` false, logged once): the item's other model is
+// drawn then.
+std::shared_ptr<const ItemMesh> find_detailed_item_mesh(std::string_view model, bool& reading);
 
 // Model to view: Q12 rotation rows and the translation (view units).
 struct ItemModelPose {

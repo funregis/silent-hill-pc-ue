@@ -801,7 +801,8 @@ vec4 TexelAt(ivec2 t, ivec2 size, int level) {
 // stays where nearest sampling puts it, and the STP class is the weighted majority, so the edge of a solid cut-out is
 // never blended into an additive band (the light rims of blood pools and blinds).
 vec4 SampleLevel(int level, bool linear) {
-    ivec2 isz = textureSize(s_tex, level);
+    // From level 0: a software renderer takes one level's size for a whole group of pixels, the wrong one at an edge.
+    ivec2 isz = max(textureSize(s_tex, 0) >> level, ivec2(1));
     vec2 size = vec2(isz);
     bool boxed = v_box.z >= v_box.x;
     vec2 q = v_uv * size;

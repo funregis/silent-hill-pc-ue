@@ -322,6 +322,8 @@
     "ui.options.large_stacks.help": "Harry her ilaç ve cephaneden 999 taneye kadar taşır. Orijinal: 100 ve 200.",
     "ui.options.harry_size": "Harry'nin Boyu",
     "ui.options.harry_size.help": "Harry'nin kapı ve eşyaların yanındaki boyu, yüzde olarak. Sahnelerde özgün boyu korunur. Orijinal: 100.",
+    "ui.options.detailed_items": "Ayrıntılı Eşyalar",
+    "ui.options.detailed_items.help": "Bir mod getirirse envanter eşyaları lamba ışığında ayrıntılı modellerle gösterilir. Kapalı: özgün modeller.",
     "ui.options.pause_menu": "Duraklatma menüsü",
     "ui.options.pause_menu.help": "Duraklat tuşu bir menü açar (kaydet, yükle, ayarlar, çıkış) ve oyun süresi durur. Orijinal: kapalı.",
     "ui.options.pause_menu_on_back": "Geri ile duraklatma menüsü",

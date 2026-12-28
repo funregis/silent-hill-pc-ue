@@ -322,6 +322,8 @@
     "ui.options.large_stacks.help": "Harry trägt bis zu 999 Stück jedes Heilmittels und jeder Munition. Original: 100 und 200.",
     "ui.options.harry_size": "Harrys Größe",
     "ui.options.harry_size.help": "Harrys Größe neben Türen und Möbeln in Prozent. Szenen behalten seine Originalgröße. Original: 100.",
+    "ui.options.detailed_items": "Detaillierte Gegenstände",
+    "ui.options.detailed_items.help": "Gegenstände des Inventars als feine Modelle im Lampenlicht, wenn eine Mod sie liefert. Aus: die des Originals.",
     "ui.options.pause_menu": "Pausenmenü",
     "ui.options.pause_menu.help": "Die Pausetaste öffnet ein Menü (Speichern, Laden, Optionen, Beenden), und die Spielzeituhr steht. Original: aus.",
     "ui.options.pause_menu_on_back": "Pausenmenü mit Zurück",

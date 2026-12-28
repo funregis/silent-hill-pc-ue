@@ -443,6 +443,7 @@ sh.menu.define{
         setting("easy_interact"),
         setting("large_stacks"),
         setting("harry_size"),
+        setting("detailed_items"),
         game("weapon_control"),
         game("blood_color"),
         game("view_control"),

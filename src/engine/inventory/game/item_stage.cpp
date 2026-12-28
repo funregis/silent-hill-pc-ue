@@ -11,6 +11,8 @@
 #include <span>
 #include <string>
 
+#include "engine/config/pc_config.h"
+#include "engine/game_state/game_state_inventory.h"
 #include "engine/game_state/session.h"
 #include "engine/inventory/item_catalog.h"
 #include "engine/inventory/item_view.h"
@@ -78,6 +80,12 @@ const scene::ItemPacketFix& liquid_fix() {
     return fix;
 }
 
+// The detailed model `item` is shown by, empty without one or with the option off.
+const std::string& detailed_model(int item) {
+    static const std::string kNone;
+    return config::settings().detailedItems != 0 && item != 0 ? item_catalog().detailed_model(item) : kNone;
+}
+
 }  // namespace
 
 void ItemStage::camera_init(ItemCamera& camera) {
@@ -114,9 +122,10 @@ void ItemStage::link(int index, const std::string& model, int object, int item) 
 bool ItemStage::link_from_pack(int index, int item) {
     const std::int32_t k = pack_index(pack, item);
     if (k < 0) {
-        // A mod's item with a model of its own (a glb below convert/models/) is drawn from it on every screen.
+        // A mod's item with a model of its own (a glb below convert/models/) is drawn from it on every screen, and so
+        // is an item with a detailed model: neither needs the map's pack.
         const std::string& own = item_catalog().close_up_model(item);
-        if (own.size() > 4 && own.compare(own.size() - 4, 4, ".glb") == 0) {
+        if ((own.size() > 4 && own.compare(own.size() - 4, 4, ".glb") == 0) || !detailed_model(item).empty()) {
             link(index, own, 0, item);
             return true;
         }
@@ -144,6 +153,14 @@ void ItemStage::draw(int index, StageDraw mode) {
     // A place never framed, a model scaled to nothing (the unequip animation's first frame) or no model: nothing.
     if (!p.framed || !p.shown || p.transform.scale[0] == 0) return;
 
+    // Drawn from its first whole frame: while a worker still reads the model, the item's place stays empty for a
+    // moment rather than show the game's model and swap it.
+    const std::string& detailed = detailed_model(p.item);
+    bool reading = false;
+    const std::shared_ptr<const scene::ItemMesh> fine =
+        detailed.empty() ? nullptr : scene::find_detailed_item_mesh(detailed, reading);
+    if (reading) return;
+
     const std::string& fix_name = item_catalog().close_up_fix(p.item);
     static const scene::ItemPacketFix kNoFix;
     if (!fix_name.empty() && fix_name != "liquid_uvs") {
@@ -153,7 +170,7 @@ void ItemStage::draw(int index, StageDraw mode) {
     }
     const bool fixed = fix_name == "liquid_uvs";
     const std::shared_ptr<const scene::ItemMesh> mesh =
-        scene::find_item_mesh(p.model, p.object, fixed ? fix_name : std::string(), fixed ? liquid_fix() : kNoFix);
+        fine ? fine : scene::find_item_mesh(p.model, p.object, fixed ? fix_name : std::string(), fixed ? liquid_fix() : kNoFix);
     if (!mesh) return;
 
     const camera::Matrix world = camera::frame_world(&p.frame);
@@ -240,6 +257,13 @@ void ItemStage::open_projection() {
     saved_screen_ = math::geometry().screen();
     camera::set_projection_distance(kItemScreenProjection);
     weapon_on_open = game::session().system.combat.weapon_attack;
+    // The detailed models of what Harry carries are read while the screen fades in.
+    for (const Slot& slot : game_state::inventory_slots()) read_ahead(slot.item);
+}
+
+void ItemStage::read_ahead(int item) {
+    bool reading = false;
+    if (const std::string& model = detailed_model(item); !model.empty()) scene::find_detailed_item_mesh(model, reading);
 }
 
 void ItemStage::close_projection() {
