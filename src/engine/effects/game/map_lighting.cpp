@@ -4,6 +4,7 @@
 #include "engine/effects/map_lighting.h"
 
 #include <array>
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -57,6 +58,10 @@ constexpr std::uint8_t kFlashBoost = 1u << 1;
 constexpr std::uint8_t kPlaceDark = 1u << 1;  // the darkness in which the flashlight may be used
 constexpr std::uint8_t kFogFollowsFlashlight = 3;
 constexpr std::int32_t kOne = 4096;
+// The fog never becomes fully opaque nearer than this (Q12, 4096 = 1 metre). The ramp of a preset that
+// places the fog close (a few metres) swallows the hero in the classic camera, which sits 1.5-2.3 m back;
+// the floor keeps the near fog thin enough to see through.
+constexpr std::int32_t kFogMinDistance = 16 * kOne;
 
 const MapLightingConfig& config() {
     static std::optional<MapLightingConfig> cfg;
@@ -218,6 +223,7 @@ void MapLighting::apply_to_atmosphere(const sg::EnvironmentState& state) {
     atm.set_fog(p.fog_mode != 0, p.fog_color.r, p.fog_color.g, p.fog_color.b);
     std::int32_t fog_distance = mood_fog_distance(p.fog_distance);
     if (p.flags & kPlaceDark) fog_distance = static_cast<std::int32_t>(static_cast<float>(fog_distance) * night_fog_reach());
+    fog_distance = std::max(fog_distance, kFogMinDistance);
     atm.set_fog_distance(fog_distance, fog_distance + kOne);
     atm.state().tint_light_overlap = p.tint_light_overlap;
     if (p.tint_light_overlap != 0) {
