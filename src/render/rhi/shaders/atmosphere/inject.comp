@@ -28,6 +28,8 @@ void main() {
     }
     // The map's lamps glow in the fog around them: the modern beam's windowed falloff, the same phase, unshadowed. A
     // spot (a carried flashlight) lights only the fog inside its cone, as it lights surfaces (scene.frag MapLights).
+    // A street lamp scatters through the whole of its cone, a volumetric shaft of light, fading along the light and
+    // towards the cone's edge; its bulb keeps a small halo all around it.
     for (int i = 0; i < int(u_lightInfo.x); ++i) {
         vec3 d = p - u_lightPos[i].xyz;
         float dist = length(d);
@@ -35,13 +37,18 @@ void main() {
         if (dist >= range) continue;
         float x = dist / range;
         float window = clamp(1.0 - x * x * x * x, 0.0, 1.0);
-        // A street lamp thins the fog in its light (scene.frag StreetLamps): what is left scatters mostly near the bulb,
-        // so the ground under it stays clear.
         float glow = u_lightGlow[i >> 2][i & 3];
-        float r0 = (glow > 0.0 ? 0.2 : 0.4) * range;
-        float falloff = window * window / (1.0 + dist * dist / (r0 * r0));
-        if (dot(u_lightDir[i].xyz, u_lightDir[i].xyz) > 0.5)
-            falloff *= smoothstep(u_lightDir[i].w, u_lightColor[i].w, dot(d / max(dist, 1e-4), u_lightDir[i].xyz));
+        float falloff;
+        if (dot(u_lightDir[i].xyz, u_lightDir[i].xyz) > 0.5) {
+            // A street lamp's shaft: its cone, softened towards its edge, thinned along the light so the shaft fades
+            // out towards the ground, and a little more still towards the cone's edge.
+            float cone = smoothstep(u_lightDir[i].w, u_lightColor[i].w, dot(d / max(dist, 1e-4), u_lightDir[i].xyz));
+            falloff = window * (0.35 + 0.65 * cone) * (0.3 + 0.7 * cone * cone);
+        } else {
+            // A point light (a lantern): the windowed falloff, as it lights surfaces.
+            float r0 = (glow > 0.0 ? 0.2 : 0.4) * range;
+            falloff = window * window / (1.0 + dist * dist / (r0 * r0));
+        }
         // Its bulb: a small halo all around it, over its cone.
         if (glow > 0.0) falloff += kHalo * window / (1.0 + 8.0 * dist * dist / (glow * glow));
         float g = u_scatter.y;
