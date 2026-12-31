@@ -90,6 +90,10 @@ SH_UBO(2) uniform SceneMaterial {
                      // low and high 16 bits of the mask of the map lights that can reach the draw, w: the water's
                      // mirrored picture under it (1), or a flashlight holder's own body (2: of the frame's own
                      // beam, 3 + i: of u_bPos[i])
+    vec4 u_surf;     // the surface's material (scene materials.h, SurfaceMaterial::packed): x roughness, y metalness,
+                     // z reflective, w wet. The raster path adds a PBR-lite lobe of the map lights and of the sun, and
+                     // of the flashlight's beam, weighed by z; its mirror lobe (reflective and wet, rt_trace.comp)
+                     // stays the ray tracer's. Neutral by default, so the original's matte look stays.
 };
 
 // The frame's ray-traced results at this pixel (RENDER.md 2.2b): rgb, and in a the view z of the surface they were
@@ -554,6 +558,24 @@ float ModernTurn(float nl) { return 0.1 + 0.9 * max((nl + 0.3) / 1.3, 0.0); }
 // The fog of a stretch of `d` view units, as the surface shading takes it (rt_trace.comp FogAt).
 float FogAlong(float d) { return u_fogRampP.x > 0.5 ? clamp(FogAmountAtZ(d) * u_fog.a, 0.0, 1.0) : 0.0; }
 
+// The PBR-lite specular lobe (GGX distribution, Smith-Schlick visibility, Schlick Fresnel) times n.l, scaled like the
+// diffuse term (the shading takes albedo times light, without the 1/pi of a Lambert lobe), the twin of rt_trace.comp's.
+// Bounded so a mirror does not turn a lamp into a spark brighter than the frame can hold.
+vec3 Ggx(vec3 n, vec3 v, vec3 l, float rough, vec3 f0) {
+    float nl = dot(n, l);
+    if (nl <= 0.0) return vec3(0.0);
+    float nv = max(dot(n, v), 1e-3);
+    vec3 hv = normalize(l + v);
+    float nh = max(dot(n, hv), 0.0), vh = max(dot(v, hv), 0.0);
+    float a = max(rough * rough, 0.02);
+    float a2 = a * a;
+    float dd = nh * nh * (a2 - 1.0) + 1.0;
+    float k = a * 0.5;
+    float vis = 1.0 / ((nl * (1.0 - k) + k) * (nv * (1.0 - k) + k));
+    vec3 f = f0 + (1.0 - f0) * pow(1.0 - vh, 5.0);
+    return min(a2 / (dd * dd) * vis * 0.25 * f * nl, vec3(4.0));
+}
+
 // What the falling flakes leave of a light reaching p along unit L from `dist` away (0: the sun). `spread` is the
 // emitter's radius over its distance (the sun: its angular radius), so a flake's shadow is the light's cone at the
 // flake: sharp close to the receiver, wider and fainter further up. Only ever darkens, by the flake's opacity.
@@ -628,8 +650,10 @@ float SunShadow(vec3 p, vec3 N, float nl, float rot) {
 // map and the flakes' term; one map light may take the flashlight's shadow map while the flashlight is off (a held
 // flame, lights.json "shadow_map"); the others are unshadowed.
 // Light i at lp (u_lPos[i]) on p, added to sum; out of reach or facing away it is rejected before the square root and
-// the fog.
-void MapLight(int i, vec4 lp, vec3 p, vec3 N, int shadowed, vec3 held, inout vec3 sum) {
+// the fog. spec takes the same light through the surface's lobe (v the way to the eye, f0 its reflectance); a roughness
+// of 0 leaves it out, and the lobe is not tinted by the albedo, so the caller weighs it.
+void MapLight(int i, vec4 lp, vec3 p, vec3 N, int shadowed, vec3 held, inout vec3 sum, inout vec3 spec, vec3 v,
+              float rough, vec3 f0) {
     vec3 d = lp.xyz - p;
     float d2 = dot(d, d);
     if (d2 >= lp.w * lp.w || dot(N, d) <= 0.0) return;
@@ -639,7 +663,10 @@ void MapLight(int i, vec4 lp, vec3 p, vec3 N, int shadowed, vec3 held, inout vec
     if (dist >= lp.w || nl <= 0.0) return;
     float f = ModernFalloff(dist, lp.w);
     if (dot(u_lDir[i].xyz, u_lDir[i].xyz) > 0.5) f *= smoothstep(u_lDir[i].w, u_lColor[i].w, dot(-l, u_lDir[i].xyz));
-    sum += u_lColor[i].rgb * (f * nl * (1.0 - FogAlong(dist))) * (i == shadowed ? held : vec3(1.0));
+    f *= 1.0 - FogAlong(dist);
+    if (i == shadowed) f *= held;
+    sum += u_lColor[i].rgb * (f * nl);
+    if (rough > 0.0) spec += u_lColor[i].rgb * f * Ggx(N, v, l, rough, f0);
 }
 
 // Without the sun's shadow map: the way from p towards the sun (unit l) meets a roof the cells do not draw, so the
@@ -659,8 +686,11 @@ bool SunUnderRoof(vec3 p, vec3 l) {
     return false;
 }
 
-vec3 MapLights(vec3 p, vec3 N) {
+// spec is the lobe of the same lights and of the sun on the surface (u_surf's roughness and metalness, f0 their
+// reflectance); it is left out where nothing reflects, and the caller weighs it by the material's gloss.
+vec3 MapLights(vec3 p, vec3 N, vec3 v, float rough, vec3 f0, out vec3 spec) {
     vec3 sum = vec3(0.0);
+    spec = vec3(0.0);
     int count = int(u_lInfo.x + 0.5);
     // Before the loop: the filter's derivatives need every pixel of the quad to take it.
     int shadowed = int(u_lShadow.x + 0.5) - 1;
@@ -682,10 +712,10 @@ vec3 MapLights(vec3 p, vec3 N) {
         uint gm = (mask >> uint(g)) & 15u;
         if (gm == 0u) continue;
         vec4 a = u_lPos[g], b = u_lPos[g + 1], c = u_lPos[g + 2], e = u_lPos[g + 3];
-        if ((gm & 1u) != 0u) MapLight(g, a, p, N, shadowed, held, sum);
-        if ((gm & 2u) != 0u) MapLight(g + 1, b, p, N, shadowed, held, sum);
-        if ((gm & 4u) != 0u) MapLight(g + 2, c, p, N, shadowed, held, sum);
-        if ((gm & 8u) != 0u) MapLight(g + 3, e, p, N, shadowed, held, sum);
+        if ((gm & 1u) != 0u) MapLight(g, a, p, N, shadowed, held, sum, spec, v, rough, f0);
+        if ((gm & 2u) != 0u) MapLight(g + 1, b, p, N, shadowed, held, sum, spec, v, rough, f0);
+        if ((gm & 4u) != 0u) MapLight(g + 2, c, p, N, shadowed, held, sum, spec, v, rough, f0);
+        if ((gm & 8u) != 0u) MapLight(g + 3, e, p, N, shadowed, held, sum, spec, v, rough, f0);
     }
     if (u_lInfo.y > 0.5) {
         vec3 l = -normalize(u_sunDir.xyz);
@@ -700,6 +730,7 @@ vec3 MapLights(vec3 p, vec3 N) {
             }
             if (u_lInfo.w > 0.5) c *= FlakeShadowSun(p, l, u_sunColor.w);
             sum += c;
+            if (rough > 0.0) spec += c * Ggx(N, v, l, rough, f0);
         }
     }
     return sum;
@@ -735,9 +766,12 @@ float SunShadowQuad(vec3 p, vec3 N, float nl, float rot) {
 // evaluates its share at its own position, and the sum is pooled, so a quad pays about a quarter of the lights and its
 // four pixels take one light (the map lights at half resolution, the albedo still per pixel). The sun's own term stays
 // per pixel, its shadow map taps are shared. Every pixel of the quad must call it.
-vec3 MapLightsQuad(vec3 p, vec3 N, bool want) {
+// spec is the lobe of the same lights and of the sun, pooled like the diffuse one: the lights' lobe is evaluated at
+// another pixel's position, so it is only sound once it is pooled and before the caller weighs it by its own albedo.
+vec3 MapLightsQuad(vec3 p, vec3 N, bool want, vec3 v, float rough, vec3 f0, out vec3 spec) {
     int lane = QuadLane();
     vec3 sum = vec3(0.0);
+    spec = vec3(0.0);
     int count = int(u_lInfo.x + 0.5);
     int shadowed = int(u_lShadow.x + 0.5) - 1;
     vec3 held = vec3(1.0);
@@ -757,9 +791,10 @@ vec3 MapLightsQuad(vec3 p, vec3 N, bool want) {
     while (mine != 0u) {
         int i = findLSB(mine);
         mine &= mine - 1u;
-        MapLight(i, u_lPos[i], p, N, shadowed, held, sum);
+        MapLight(i, u_lPos[i], p, N, shadowed, held, sum, spec, v, rough, f0);
     }
     sum = QuadSum(sum);
+    spec = QuadSum(spec);
     if (u_lInfo.y > 0.5) {
         vec3 l = -normalize(u_sunDir.xyz);
         float nl = dot(N, l);
@@ -774,6 +809,7 @@ vec3 MapLightsQuad(vec3 p, vec3 N, bool want) {
             vec3 c = u_sunColor.rgb * (nl * (1.0 - FogAlong(length(p)))) * vis;
             if (u_lInfo.w > 0.5) c *= FlakeShadowSun(p, l, u_sunColor.w);
             sum += c;
+            if (rough > 0.0) spec += c * Ggx(N, v, l, rough, f0);
         }
     }
     return sum;
@@ -1172,6 +1208,14 @@ void main() {
                 beam += u_bColor.rgb * beams;
             }
             beam *= albedo * (1.0 - clamp(v_color.a, 0.0, 1.0));
+            // The beam's own lobe (PBR-lite, rt_trace.comp): the same shadowed light, not tinted by the albedo, so a
+            // metal or glass surface takes a highlight of the lamp where a matte one keeps the original's diffuse. Only
+            // the frame's own beam and a holder's body carry it, as the diffuse does; the relief scales the beam, not
+            // the lobe, whose normal is the surface's own.
+            if (u_surf.x > 0.0 && held && u_surf.z > 0.0)
+                beam += u_flColor.rgb * reach * shadow *
+                        Ggx(N, -normalize(p), L, u_surf.x, mix(vec3(0.04), albedo, u_surf.y)) /
+                        max(dot(N, L), 0.25) * min(u_surf.z * 2.0, 1.0);
             beam += lampOwn * shadow;
             // Both styles of the beam hardly turn with the surface, so the relief scales it instead: by how much more or
             // less than its wall the bump faces the lamp.
@@ -1191,16 +1235,26 @@ void main() {
     }
 
     // The map's lights and the sun without ray tracing, times the albedo; only ever added, like the ray-traced light.
+    // The lobe of them (PBR-lite, rt_trace.comp) is added beside it, weighed by the material's gloss and not by its
+    // albedo; a surface that reflects nothing keeps the original's matte look.
 #ifdef SH_SCENE_QUAD
     if ((u_lInfo.x > 0.5 || u_lInfo.y > 0.5) && !isolated && QuadAny(beamLit)) {
         vec3 N = SurfaceNormal(v_viewpos);
-        vec3 ml = MapLightsQuad(v_viewpos, N, beamLit);
-        if (beamLit) rgb += albedo * ml * (1.0 - clamp(v_color.a, 0.0, 1.0));
+        vec3 spec = vec3(0.0);
+        vec3 ml = MapLightsQuad(v_viewpos, N, beamLit, -normalize(v_viewpos), u_surf.x,
+                                mix(vec3(0.04), albedo, u_surf.y), spec);
+        if (beamLit) {
+            float gloss = min(u_surf.x < 0.9 ? u_surf.z * 2.0 : 0.0, 1.0);
+            rgb += albedo * ml * (1.0 - clamp(v_color.a, 0.0, 1.0)) + spec * gloss;
+        }
     }
 #else
     if ((u_lInfo.x > 0.5 || u_lInfo.y > 0.5) && !isolated && !toBlack && v_viewpos.z > 0.0) {
         vec3 N = relief ? reliefN : SurfaceNormal(v_viewpos);
-        rgb += albedo * MapLights(v_viewpos, N) * (1.0 - clamp(v_color.a, 0.0, 1.0));
+        vec3 spec = vec3(0.0);
+        vec3 ml = MapLights(v_viewpos, N, -normalize(v_viewpos), u_surf.x, mix(vec3(0.04), albedo, u_surf.y), spec);
+        float gloss = min(u_surf.x < 0.9 ? u_surf.z * 2.0 : 0.0, 1.0);
+        rgb += albedo * ml * (1.0 - clamp(v_color.a, 0.0, 1.0)) + spec * gloss;
     }
 #endif
 

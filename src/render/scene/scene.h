@@ -178,6 +178,10 @@ private:
 // A mesh posed and lit by the game this frame (a character, an item preview): positions already in view space.
 struct PrelitMesh {
     std::uint64_t texture_key = 0;            // 0 = untextured; see prelit_texture()
+    // The surface's material (materials.h, SurfaceMaterial::packed: roughness, metalness, reflective, wet), matched by
+    // the producer from the page of its texture; the neutral one by default, so the original's matte look stays. The
+    // producers whose texture has no page to name it by (an item sheet, a portrait, a viewer) keep the default.
+    std::array<float, 4> surface{1, 0, 0, 0};
     Blend blend = Blend::Opaque;
     // PS1 semi-transparency in two passes: the solid texels with the opaque surfaces (writing depth), then the STP
     // texels with `blend`. Without it the mesh is one draw with `blend` (Subtractive and AddQuarter need it).

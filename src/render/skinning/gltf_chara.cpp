@@ -34,6 +34,7 @@
 #include "formats/common/parallel.h"
 #include "render/game_view.h"
 #include "render/precision/pc_smooth_xform.h"
+#include "render/scene/materials.h"
 #include "render/scene/model_upscale.h"
 #include "render/scene/scene.h"
 #include "render/scene/scene_c.h"
@@ -527,6 +528,12 @@ void submit(const Instance& in, Model& m, bool hide_head, bool whole, sh::frame:
                 if (!tex.rgba.empty()) {
                     mesh.texture_key = texture_key(m, mat.texture);
                     sh::scene::add_prelit_texture(mesh.texture_key, tex.width, tex.height, tex.rgba.data());
+                    // The surface's material is matched by the page of the picture, like a map surface's is: the glb's
+                    // image URIs point into convert/textures/, so the part below it names the page. An image stored in
+                    // the glb has no file to name it by and keeps the neutral material.
+                    const std::filesystem::path page = sh::assets::below_convert(tex.file);
+                    if (!page.empty())
+                        mesh.surface = sh::scene::surface_material_of(sh::scene::texture_stem(page)).packed();
                 }
             }
             // PS1 semi-transparency: the file's semi-transparent materials blend their STP texels with the mode

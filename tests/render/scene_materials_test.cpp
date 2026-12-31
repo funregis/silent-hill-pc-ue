@@ -86,3 +86,17 @@ SH_TEST(scene_materials_most_specific_wins) {
     }
     sc::set_material_source({});
 }
+
+// A posed mesh carries only the key its table is matched by, so the same choice is made from the page stem alone.
+SH_TEST(scene_materials_of_a_key) {
+    sc::set_material_source([](std::vector<std::string>*) {
+        std::vector<std::string> errors;
+        auto list = sc::parse_surface_materials(R"({"materials": {"Exact": {"match": ["ABCD"], "roughness": 0.3}}})",
+                                                &errors);
+        return list;
+    });
+    SH_CHECK(sc::surface_material_of("ABCD").name == "Exact");
+    SH_CHECK(sc::surface_material_of("ABCE").name == "Neutral");
+    SH_CHECK(sc::surface_material_of("").name == "Neutral");
+    sc::set_material_source({});
+}

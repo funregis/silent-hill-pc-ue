@@ -183,8 +183,8 @@ std::vector<SurfaceMaterial> parse_surface_materials(std::string_view text, std:
     return out;
 }
 
-const SurfaceMaterial& surface_material(const CellMaterial& m) {
-    const std::string_view key = m.texture.empty() ? std::string_view(m.unpictured) : texture_stem(m.texture);
+// The entry that names `key` most specifically, or nullptr.
+const SurfaceMaterial* match_material(std::string_view key) {
     const SurfaceMaterial* best = nullptr;
     int best_score = 0;
     for (const SurfaceMaterial& s : materials()) {
@@ -197,6 +197,17 @@ const SurfaceMaterial& surface_material(const CellMaterial& m) {
             }
         }
     }
+    return best;
+}
+
+const SurfaceMaterial& surface_material_of(std::string_view key) {
+    const SurfaceMaterial* best = match_material(key);
+    return best != nullptr ? *best : neutral();
+}
+
+const SurfaceMaterial& surface_material(const CellMaterial& m) {
+    const std::string_view key = m.texture.empty() ? std::string_view(m.unpictured) : texture_stem(m.texture);
+    const SurfaceMaterial* best = match_material(key);
     if (best) return *best;
     if (!m.unpictured.empty() && m.unpictured == water_surface().material) return default_water();
     return neutral();

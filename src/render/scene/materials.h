@@ -47,6 +47,9 @@ struct SurfaceMaterial {
 // wins: an exact page before a prefix (the longer prefix first), a hand-written entry before an inferred one. The
 // table is asked for on first use and again after forget_assets() (`mods reload`).
 const SurfaceMaterial& surface_material(const CellMaterial& m);
+// The material of a surface known only by the key its table is matched by: a texture page's stem, or a pictureless
+// material's name. The same choice as above, without the water's default (a posed mesh is never the water surface).
+const SurfaceMaterial& surface_material_of(std::string_view key);
 
 // A region's material for the shaders: the rectangle normalised to the page and the packed values.
 struct RegionMaterial {

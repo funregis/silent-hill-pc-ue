@@ -72,7 +72,10 @@ struct MatBlock {
     // x: mip levels of the texture, y and z: the low and high 16 bits of the mask of the map lights that can reach the
     // draw (draw_light_mask; all of them by default)
     std::array<float, 4> mat2{1, 65535, 65535, 0};
+    // The surface's material (materials.h, SurfaceMaterial::packed): x roughness, y metalness, z reflective, w wet.
+    std::array<float, 4> surface{1, 0, 0, 0};
 };
+static_assert(sizeof(MatBlock) == 64);
 
 // std140 head of scene.frag's SceneFrame: the water's plane and mirrored picture, and the projection the lights' tiles
 // use.
@@ -377,6 +380,7 @@ struct PrelitDraw {
     float h = 0, geom_ofs_x = 0, geom_ofs_y = 0;
     int level = 0;  // model upscaling: 0 = the mesh has no patch normals, 1 = drawn plain this frame
     float see_through = 0;  // PrelitMesh::see_through
+    std::array<float, 4> surface{1, 0, 0, 0};  // PrelitMesh::surface
     Bounds bounds;  // of its vertices, view space
 };
 
@@ -1613,6 +1617,7 @@ Result<void> SceneRenderer::prepare(CommandList& cmd, const Frame& frame) {
         d.geom_ofs_x = m.geom_ofs_x;
         d.geom_ofs_y = m.geom_ofs_y;
         d.see_through = m.see_through;
+        d.surface = m.surface;
         const std::uint32_t base = static_cast<std::uint32_t>(im.scratch_vertices.size());
         const auto fade = static_cast<std::uint8_t>(std::clamp(m.fade, 0.0f, 1.0f) * 255.0f + 0.5f);
         d.bounds = parallel_gather<Bounds>(
@@ -1861,17 +1866,18 @@ Result<void> SceneRenderer::draw(RenderPass& pass, const Frame& frame, const Vie
     // Frame::beams[i]; 0 otherwise.
     float holder = 0.0f;
     auto material = [&](float blend, bool textured, TextureH tex, float texels = 0.0f, bool isolated = false,
-                        bool is_water = false) {
+                        bool is_water = false, std::array<float, 4> surface = {1, 0, 0, 0}) {
         MatBlock m;
         m.mat = {blend, is_water ? 2.0f : (textured ? 1.0f : 0.0f), layer_id, texels + (isolated ? 4.0f : 0.0f)};
         m.mat2[3] = is_water ? mirror_layer : holder;
         m.rt = rt;
+        m.surface = surface;
         if (tex)
             if (auto it = im.mip_levels.find(tex.raw); it != im.mip_levels.end())
                 m.mat2[0] = static_cast<float>(it->second);
         m.mat2[1] = last_mat.mat2[1];
         m.mat2[2] = last_mat.mat2[2];
-        if (m.mat != last_mat.mat || m.mat2 != last_mat.mat2 || m.rt != last_mat.rt) {
+        if (m.mat != last_mat.mat || m.mat2 != last_mat.mat2 || m.rt != last_mat.rt || m.surface != last_mat.surface) {
             pass.pushUniforms(ShaderStage::Fragment, 2, std::as_bytes(std::span(&m, 1)));
             last_mat = m;
         }
@@ -1980,7 +1986,8 @@ Result<void> SceneRenderer::draw(RenderPass& pass, const Frame& frame, const Vie
                 const bool up = use(mirrored && kind != kNoCull ? kCullFront : kind, b, level);
                 const TextureH tex = shown(m, g.textures[static_cast<std::size_t>(r.material)]);
                 const float texels = m.semi_transparent ? (semi == 1 ? 2.0f : 1.0f) : 0.0f;
-                material(static_cast<float>(b), static_cast<bool>(tex), tex, texels);
+                material(static_cast<float>(b), static_cast<bool>(tex), tex, texels, false, false,
+                         surface_material(m).packed());
                 issue(up, r.first, r.count, g.patch_normals, g.vertices, g.indices, level);
                 ++stats_.object_draws;
             }
@@ -2027,20 +2034,23 @@ Result<void> SceneRenderer::draw(RenderPass& pass, const Frame& frame, const Vie
             const bool tint = layer == Layer::ShadowTint;
             const bool up = use(0, 0, d.level);
             const float texels = tint ? (d.all_stp ? 3.0f : (d.blend == Blend::Average ? 0.0f : 2.0f)) : (b == 0 ? 0.0f : 1.0f);
-            material(tint ? static_cast<float>(b) : 0.0f, static_cast<bool>(d.texture), d.texture, texels);
+            material(tint ? static_cast<float>(b) : 0.0f, static_cast<bool>(d.texture), d.texture, texels, false, false,
+                     d.surface);
             prelit(up);
             return Result<void>::ok();
         }
         if (d.depth_reset) {
             bind(im.depth_reset);
-            material(static_cast<float>(b), static_cast<bool>(d.texture), d.texture, 0.0f, d.isolated);
+            material(static_cast<float>(b), static_cast<bool>(d.texture), d.texture, 0.0f, d.isolated, false,
+                     d.surface);
             pass.drawIndexed(d.count, d.first, 0);
             ++stats_.prelit_draws;
             return Result<void>::ok();
         }
         if (!d.split_stp || b == 0) {
             const bool up = use(0, b, d.level);
-            material(static_cast<float>(b), static_cast<bool>(d.texture), d.texture, 0.0f, d.isolated);
+            material(static_cast<float>(b), static_cast<bool>(d.texture), d.texture, 0.0f, d.isolated, false,
+                     d.surface);
             prelit(up);
             ++stats_.prelit_draws;
             return Result<void>::ok();
@@ -2048,14 +2058,15 @@ Result<void> SceneRenderer::draw(RenderPass& pass, const Frame& frame, const Vie
         // Like a semi-transparent cell material: the solid texels with depth, then the STP texels blended.
         if (!d.all_stp) {
             const bool up = use(0, 0, d.level);
-            material(0.0f, static_cast<bool>(d.texture), d.texture, 1.0f, d.isolated);
+            material(0.0f, static_cast<bool>(d.texture), d.texture, 1.0f, d.isolated, false, d.surface);
             prelit(up);
         }
         // The game drops a character's back faces (normal clip in its mesh drawer); the blended texels write no depth,
         // so without that a see-through model (a ghost) shows its far side through its near side. The mirrored
         // picture turns the winding round and stays two-sided.
         const bool up = use(d.isolated || im.mirror ? kNoCull : kCullBack, b, d.level);
-        material(static_cast<float>(b), static_cast<bool>(d.texture), d.texture, d.all_stp ? 3.0f : 2.0f, d.isolated);
+        material(static_cast<float>(b), static_cast<bool>(d.texture), d.texture, d.all_stp ? 3.0f : 2.0f, d.isolated,
+                 false, d.surface);
         prelit(up);
         ++stats_.prelit_draws;
         return Result<void>::ok();
@@ -2092,7 +2103,7 @@ Result<void> SceneRenderer::draw(RenderPass& pass, const Frame& frame, const Vie
                     if (subtracted_water(m)) continue;
                     const TextureH tex = g.textures[static_cast<std::size_t>(r.material)];
                     material(0.0f, static_cast<bool>(tex), tex, 0.0f, false,
-                             !m.unpictured.empty() && m.unpictured == water_material);
+                             !m.unpictured.empty() && m.unpictured == water_material, surface_material(m).packed());
                     pass.drawIndexed(r.count, r.first, 0);
                 }
             }
@@ -2169,22 +2180,24 @@ Result<void> SceneRenderer::draw(RenderPass& pass, const Frame& frame, const Vie
                 const TextureH tex = shown(m, g.textures[static_cast<std::size_t>(r.material)]);
                 const float texels = subtracted ? 2.0f : m.semi_transparent ? (semi == 1 ? 2.0f : 1.0f) : 0.0f;
                 const bool is_water = !m.unpictured.empty() && m.unpictured == water_material;
+                const std::array<float, 4> surface = surface_material(m).packed();
                 if (subtracted && frame_block.water.tint[3] > 0.5f) {
                     // The mirrored picture is added under the surface first, so the surface breaks it up like the
                     // rest of what lies under it.
                     bind(im.pick(kind, static_cast<int>(Blend::Additive), wire));
                     mirror_layer = 1.0f;
-                    material(static_cast<float>(Blend::Additive), static_cast<bool>(tex), tex, texels, false, true);
+                    material(static_cast<float>(Blend::Additive), static_cast<bool>(tex), tex, texels, false, true,
+                             surface);
                     pass.drawIndexed(r.count, r.first, 0);
                     mirror_layer = 0.0f;
                 }
                 if (subtracted) {
                     bind(im.water_floor[kind]);
-                    material(static_cast<float>(b), static_cast<bool>(tex), tex, texels, false, is_water);
+                    material(static_cast<float>(b), static_cast<bool>(tex), tex, texels, false, is_water, surface);
                     pass.drawIndexed(r.count, r.first, 0);
                 }
                 bind(im.pick(kind, b, wire));
-                material(static_cast<float>(b), static_cast<bool>(tex), tex, texels, false, is_water);
+                material(static_cast<float>(b), static_cast<bool>(tex), tex, texels, false, is_water, surface);
                 ++stats_.cell_draws;
                 if (ground && !g.ground_ranges[ri].floors.empty()) {
                     // The floors: plain where the relief has faded out and in the shadow maps (the light is worked out
@@ -2202,7 +2215,8 @@ Result<void> SceneRenderer::draw(RenderPass& pass, const Frame& frame, const Vie
                             patches = true;
                             const PipelineH wired = wire ? im.ground_pipelines[1][kind] : PipelineH{};
                             bind(wired ? wired : im.ground_pipelines[0][kind]);
-                            material(static_cast<float>(b), static_cast<bool>(tex), tex, texels, false, is_water);
+                            material(static_cast<float>(b), static_cast<bool>(tex), tex, texels, false, is_water,
+                                     surface);
                             pass.bindStorageBuffer(0, g.ground_patches, 0);
                             pass.bindStorageBuffer(1, g.ground_faces, 0);
                             pass.beginTimedSection("ground");
@@ -2219,7 +2233,7 @@ Result<void> SceneRenderer::draw(RenderPass& pass, const Frame& frame, const Vie
                     if (patches) {
                         pass.endTimedSection();
                         bind(im.pick(kind, b, wire));
-                        material(static_cast<float>(b), static_cast<bool>(tex), tex, texels, false, is_water);
+                        material(static_cast<float>(b), static_cast<bool>(tex), tex, texels, false, is_water, surface);
                     }
                     if (curved) bind_geometry(true, false);
                 }
@@ -2233,7 +2247,7 @@ Result<void> SceneRenderer::draw(RenderPass& pass, const Frame& frame, const Vie
                 // The shadow maps take a coarser cut: they only need the outline.
                 const int level = casters ? std::min(cell_level, kUpscaleCasterLevel) : cell_level;
                 const bool up = use(kind, b, level, true);
-                material(static_cast<float>(b), static_cast<bool>(tex), tex, texels, false, is_water);
+                material(static_cast<float>(b), static_cast<bool>(tex), tex, texels, false, is_water, surface);
                 issue(up, u.first + u.flat * 3, u.curved * 3, g.patch_normals, g.up_vertices, g.up_indices, level,
                       true);
             }
