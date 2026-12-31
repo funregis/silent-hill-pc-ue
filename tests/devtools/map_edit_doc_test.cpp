@@ -491,12 +491,15 @@ SH_TEST(map_edit_points_as_a_mod_writes_them) {
 // A glb whose JSON chunk is `json` and nothing else.
 std::vector<std::uint8_t> glb_of(std::string json) {
     while (json.size() % 4 != 0) json += ' ';
-    std::vector<std::uint8_t> out(20 + json.size());
-    const std::uint32_t head[5] = {0x46546C67, 2, static_cast<std::uint32_t>(out.size()),
+    const std::uint32_t head[5] = {0x46546C67, 2, static_cast<std::uint32_t>(20 + json.size()),
                                    static_cast<std::uint32_t>(json.size()), 0x4E4F534A};
-    std::memcpy(out.data(), head, sizeof(head));
-    // insert, not memcpy: GCC's range analysis misreads the bound of a memcpy whose
-    // size comes from a string it has just grown in a loop (-Wstringop-overflow).
+    // The chunk is copied by hand: insert() would append past the sized vector, and GCC's
+    // range analysis misreads the bound of a memcpy whose size comes from a string it has
+    // just grown in a loop (-Wstringop-overflow).
+    std::vector<std::uint8_t> out;
+    out.reserve(20 + json.size());
+    const std::uint8_t* head_bytes = reinterpret_cast<const std::uint8_t*>(head);
+    out.insert(out.end(), head_bytes, head_bytes + sizeof(head));
     out.insert(out.end(), json.begin(), json.end());
     return out;
 }
