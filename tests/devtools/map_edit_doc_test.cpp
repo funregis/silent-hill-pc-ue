@@ -495,7 +495,9 @@ std::vector<std::uint8_t> glb_of(std::string json) {
     const std::uint32_t head[5] = {0x46546C67, 2, static_cast<std::uint32_t>(out.size()),
                                    static_cast<std::uint32_t>(json.size()), 0x4E4F534A};
     std::memcpy(out.data(), head, sizeof(head));
-    std::memcpy(out.data() + 20, json.data(), json.size());
+    // insert, not memcpy: GCC's range analysis misreads the bound of a memcpy whose
+    // size comes from a string it has just grown in a loop (-Wstringop-overflow).
+    out.insert(out.end(), json.begin(), json.end());
     return out;
 }
 
