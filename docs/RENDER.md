@@ -705,3 +705,12 @@ Every feature below is an option of a preset (7.2), off in `original` and `enhan
 | Tessellation (13) | native Vulkan | `tessellationShader` |
 | Ground relief (7.17) | native Vulkan | `tessellationShader` |
 | Mesh shaders (13) | native Vulkan | `VK_EXT_mesh_shader` |
+
+## 15. Threads and the frame
+
+The render path is already parallel; the gameplay path is not, and should not be.
+
+- **Loops over vertices** (`formats/common/parallel.{h,cpp}`): `parallel_ranges`, `parallel_gather` (ordered join) and `parallel_copy` share one loop over a few threads — at most `min(7, cores/2)` helpers, awake 150 µs between a frame's loops; a second loop started while one runs, or a loop of at most `grain` items, runs in place. They carry the posed, lit, blended and copied vertices of detailed models (`gltf_chara`, `frame_blend`, `scene_renderer`, `scene_aim`), the motion pass (`temporal_pass`), mesh bounds and the ray history, the rows of a cell read (`area_cells`) and the copies of the Vulkan backends (`rhi_vulkan`, `vk_temporal`).
+- **Work ahead of its first use** (`formats/common/background_read.{h,cpp}`): up to 3 workers read and parse the area files with their collision and material lists while a map loads (`engine/world/world.cpp` `prefetch_area`, `scene_store` `prefetch_area_files`), the model files of the map's world objects (`scene_store` `prefetch_model_files`) and the pictures of the cells around the player and of the meshes about to be drawn (`prefetch_cell_textures`, `start_texture_decodes`); the picture files are still read on the game's thread (the reader keeps state of its own), 1 ms of a frame for the walk and 4 ms for the meshes about to be drawn, the decode and the mip chain on a worker. The pipeline prewarm workers (2.2d) are the same idea for the driver's compiles.
+- **Gameplay** (update, collision, story, Lua) stays on one thread: its slots are far too small to pay for a hand-off, and the frame's own work is the loops above.
+- The one loop left serial is `SceneRenderer::upscale_levels` (`src/render/scene/scene_renderer.cpp`, reached only when `model_upscaling` is not `off`, 13): a `parallel_gather` over its triangle loop would be two comment lines and a one-loop refactor, on a path off by default. Nothing else is worth a thread.
