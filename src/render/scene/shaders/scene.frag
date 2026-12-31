@@ -674,8 +674,8 @@ void MapLight(int i, vec4 lp, vec3 p, vec3 N, int shadowed, vec3 held, inout vec
     float f = ModernFalloff(dist, lp.w);
     if (dot(u_lDir[i].xyz, u_lDir[i].xyz) > 0.5) f *= smoothstep(u_lDir[i].w, u_lColor[i].w, dot(-l, u_lDir[i].xyz));
     f *= 1.0 - FogAlong(dist);
-    if (i == shadowed) f *= held;
-    sum += u_lColor[i].rgb * (f * nl);
+    // The shadow map tints the diffuse light per channel; the lobe keeps the light's own colour.
+    sum += u_lColor[i].rgb * (f * nl) * (i == shadowed ? held : vec3(1.0));
     if (rough > 0.0) spec += u_lColor[i].rgb * f * Ggx(N, v, l, rough, f0);
 }
 
