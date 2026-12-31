@@ -8,6 +8,7 @@
 #pragma once
 
 #include "engine/console/registry.h"
+#include "engine/log/sh_log.h"
 
 #include <cstddef>
 #include <functional>
@@ -32,7 +33,7 @@ using sh::console::RunFn;
 inline constexpr std::size_t kLineLimit = 255;
 
 // One plain output line of a command (sh::debug::print_command_line: the log's queued lines go in above it).
-void say(Context& ctx, const char* format, ...) __attribute__((format(printf, 2, 3)));
+void say(Context& ctx, const char* format, ...) SH_LOG_PRINTF_ATTR(2, 3);
 void say_text(Context& ctx, std::string_view line);
 
 // The success every body returns: failures of these commands are told as plain lines, not as registry errors.

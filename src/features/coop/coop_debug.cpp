@@ -308,7 +308,8 @@ struct DebugCommands {
     static Result<void> event(Context& ctx, const std::string& handler) {
         Session& s = session();
         if (Result<void> r = in_play(s); !r) return r;
-        const MapData& md = map_data(s.local_map());
+        const std::string map = s.local_map();
+        const MapData& md = map_data(map);
         if (handler.empty()) {
             std::string out = "coop_event: the handlers of " + s.local_map() + ":";
             for (const auto& [slot, h] : md.handlers) out += " " + h.name + "(" + std::to_string(slot) + ")";
