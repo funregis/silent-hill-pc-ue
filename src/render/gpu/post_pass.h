@@ -92,6 +92,9 @@ public:
     // GPU time of the HDR passes is in the profiler's "bloom", "hdr" and "hdr10" passes.
     HdrPass& hdr() { return *hdr_; }
 
+    // Makes the pipelines of the passes the settings ask for (Renderer::prepare_pipelines).
+    void prepare_pipelines();
+
 private:
     bool ensure_pipeline();
     // The present as a draw (phones): the last step of `plan` drawn into `out` in a render pass the overlay continues.

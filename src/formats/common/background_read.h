@@ -13,6 +13,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <new>
 #include <optional>
 #include <span>
 #include <string>
@@ -21,8 +22,11 @@
 
 namespace sh {
 
-// Runs `work` on one of a few worker threads that wait for work for the rest of the process, in the order given.
-void run_in_background(std::function<void()> work);
+// Runs `work` on one of a few worker threads that wait for work for the rest of the process, in the order given;
+// `urgent` work (something on the screen waits for it) goes before all that is not.
+void run_in_background(std::function<void()> work, bool urgent = false);
+// How many threads that is on this machine.
+unsigned background_threads();
 
 // The whole file at `path` (a full path); nullopt when it cannot be opened.
 std::optional<std::vector<std::uint8_t>> read_whole_file(const std::string& path);
@@ -33,10 +37,18 @@ public:
     using Work = std::function<std::optional<T>()>;
 
     // Runs `work` on a worker. `key` tells what it was made from (a file's full path), for the caller to compare.
-    static std::shared_ptr<BackgroundTask> start(Work work, std::string key = {}) {
+    // Work whose task was let go before a worker began it is never done: a map left behind has hundreds of pictures
+    // waiting, and each would still take its memory and its time.
+    static std::shared_ptr<BackgroundTask> start(Work work, std::string key = {}, bool urgent = false) {
         auto task = std::shared_ptr<BackgroundTask>(new BackgroundTask(std::move(work), std::move(key)));
-        run_in_background([task] { task->run(); });
+        post(task, urgent);
         return task;
+    }
+
+    // Puts a task that no worker has begun yet before the work that is not urgent: something on the screen now waits
+    // for what was started ahead of its use.
+    static void hurry(const std::shared_ptr<BackgroundTask>& task) {
+        post(task, true);
     }
 
     // Reads the file at `path` (a full path, also the key) and parses its bytes with `parse`; the result is empty
@@ -69,6 +81,14 @@ public:
     }
 
 private:
+    static void post(const std::shared_ptr<BackgroundTask>& task, bool urgent) {
+        run_in_background(
+            [waiting = std::weak_ptr<BackgroundTask>(task)] {
+                if (const std::shared_ptr<BackgroundTask> wanted = waiting.lock()) wanted->run();
+            },
+            urgent);
+    }
+
     BackgroundTask(Work work, std::string key) : work_(std::move(work)), key_(std::move(key)) {}
 
     void run() {
@@ -77,7 +97,14 @@ private:
             if (started_) return;
             started_ = true;
         }
-        std::optional<T> result = work_();
+        // Without memory for it the work has no result, as with a file that cannot be read: on a worker the failure
+        // would end the game.
+        std::optional<T> result;
+        try {
+            result = work_();
+        } catch (const std::bad_alloc&) {
+            result.reset();
+        }
         {
             std::lock_guard<std::mutex> lock(mutex_);
             result_ = std::move(result);

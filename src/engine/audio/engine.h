@@ -11,6 +11,7 @@
 #include "engine/audio/effects.h"
 #include "engine/audio/file_player.h"
 #include "engine/audio/music_player.h"
+#include "engine/audio/pad_bus.h"
 #include "engine/audio/song.h"
 #include "engine/audio/sound_bank.h"
 #include "engine/audio/synth.h"
@@ -85,7 +86,7 @@ public:
     // Whether a keyed voice passes the main volume and the world fade by (keyed exempt).
     bool voice_kept(int voice);
 
-    // Own files of the sound registry (sound_registry.h): `path` is a WAV on disk (cached by path), `tag` the
+    // Own files of the sound registry (sound_registry.h): `path` is a WAV on disk (the recent ones stay decoded), `tag` the
     // sound id, volumes in the units of the key-on calls (0..0x3FFF), `semitones` on top of the file's rate.
     // False when the file cannot be read.
     bool play_file(const std::filesystem::path& path, int tag, int left, int right, float semitones, bool loop);
@@ -111,6 +112,9 @@ public:
     void set_main_volume(int left, int right);    // 0..127
     void set_reverb_depth(int left, int right);   // 0..127
     void set_voice_gain(float gain);
+    // Another game plays beside this one into the same speakers (a split screen's second player): the level of the
+    // music and the voice lines, which the first game plays for both, and of the effects. 1, 1 alone.
+    void set_shared_gains(float music_and_lines, float effects);
 
     // --- Voice lines -----------------------------------------------------------------------------------------
     // The line that starts at `sector` of voice track `track` ("XA/05_02152") and lasts `sectors` sectors of its
@@ -133,6 +137,12 @@ public:
     std::shared_ptr<const std::vector<std::int16_t>> voice_pcm() const { return voice_pcm_; }
     std::uint32_t voice_first() const { return voice_first_; }
     std::uint32_t voice_frames() const { return voice_frames_; }
+
+    // --- The pad ---------------------------------------------------------------------------------------------
+    // What a DualSense plays itself (pad_bus.h). Effects, files and voice lines started from now on go there as
+    // `route` says, while the bus is wanted.
+    void set_pad_route(const PadRoute& route);
+    PadBus& pad_bus() { return pad_bus_; }
 
     // Interleaved stereo 16-bit frames at 44.1 kHz.
     void render(std::int16_t* out, std::uint32_t frames);
@@ -162,7 +172,10 @@ private:
         std::shared_ptr<const std::vector<std::int16_t>> pcm;
         int channels = 1;
         std::uint32_t rate = 44100;
+        std::uint64_t used = 0;  // files_started_ at its last start
     };
+    // Lets the sounds longest unused go once the cache is over its size; a voice that plays one keeps its samples.
+    void trim_file_cache();
     std::map<std::string, FilePcm> file_cache_;
     std::uint64_t files_started_ = 0;
     int music_slot_ = 3;
@@ -184,8 +197,14 @@ private:
     std::int32_t cd_left_ = 0, cd_right_ = 0;
     bool cd_mix_ = false;
     float effects_gain_ = 1.0f, music_gain_ = 1.0f, voice_gain_ = 1.0f;
+    float shared_music_ = 1.0f, shared_effects_ = 1.0f;
     float world_gain_ = 1.0f, world_target_ = 1.0f, world_step_ = 0.0f;  // step: per output frame
     std::vector<std::int32_t> world_ramp_;
+
+    PadBus pad_bus_;
+    PadRoute pad_route_, voice_route_;
+    std::vector<PadMix> pad_mix_;
+    std::vector<PadBusFrame> pad_out_;
 
     std::uint64_t timer_phase_ = 0;
     int timer_slow_ = 0;

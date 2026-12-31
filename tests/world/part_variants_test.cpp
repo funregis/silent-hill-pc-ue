@@ -53,6 +53,15 @@ SH_TEST(part_variants_zero_and_unlisted_values) {
     SH_CHECK(t.empty());
 }
 
+SH_TEST(part_variants_default_selector) {
+    auto none = PartVariants::parse(kTwoSlots);
+    SH_CHECK(static_cast<bool>(none) && none.value().default_selector() == 0u);
+    auto pv = PartVariants::parse(
+        R"({"format":"sh-part-variants","slots":[{"bits":4,"default":1},{"shift":4,"bits":4,"default":2}]})");
+    SH_CHECK(static_cast<bool>(pv) && pv.value().default_selector() == 0x21u);
+    SH_CHECK(!PartVariants::parse(R"({"format":"sh-part-variants","slots":[{"bits":2,"default":4}]})"));
+}
+
 SH_TEST(part_variants_rejects_bad_files) {
     SH_CHECK(!PartVariants::parse("{}"));
     SH_CHECK(!PartVariants::parse(R"({"format":"sh-part-variants"})"));

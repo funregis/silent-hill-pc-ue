@@ -85,6 +85,9 @@ struct ItemDef {
     // Game file of the item's own model (picked up, examined); empty: the shared fallback
     // (gamedata/menu/item_models.json "close_up_fallback").
     std::string close_up_model;
+    // A mod's detailed model of the item (a glb below convert/models/), drawn on every item screen in place of the
+    // game's while the option `detailed_items` is on; empty: none.
+    std::string detailed_model;
     // A correction the close-up model needs ("liquid_uvs": the stock Unknown Liquid bottle's stray
     // liquid faces, sh::inventory::fix_liquid_uvs); empty: none.
     std::string close_up_fix;

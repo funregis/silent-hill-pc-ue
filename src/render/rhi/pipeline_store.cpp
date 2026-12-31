@@ -5,6 +5,8 @@
 #include <algorithm>
 #include <cstring>
 #include <fstream>
+#include <random>
+#include <string>
 #include <system_error>
 #include <unordered_set>
 
@@ -238,6 +240,24 @@ Manifest merge(const Manifest& earlier, const Manifest& created) {
     return out;
 }
 
+Manifest with_shaders(const Manifest& manifest, const std::set<std::uint64_t>& shaders) {
+    Manifest out;
+    for (const Recipe& recipe : manifest.recipes) {
+        if (!std::ranges::all_of(recipe.shaders, [&](std::uint64_t s) { return shaders.contains(s); })) continue;
+        for (std::uint64_t s : recipe.shaders) out.shaders.emplace(s, manifest.shaders.at(s));
+        out.recipes.push_back(recipe);
+    }
+    return out;
+}
+
+Manifest without(const Manifest& manifest, std::span<const std::uint64_t> keys) {
+    if (keys.empty()) return manifest;
+    const std::unordered_set<std::uint64_t> gone(keys.begin(), keys.end());
+    Manifest out = manifest;
+    std::erase_if(out.recipes, [&](const Recipe& recipe) { return gone.contains(recipe.key()); });
+    return out;
+}
+
 std::optional<std::vector<std::uint8_t>> read_file(const std::filesystem::path& file, std::size_t max_bytes) {
     std::error_code ec;
     const std::uintmax_t size = std::filesystem::file_size(file, ec);
@@ -254,7 +274,8 @@ bool write_file_atomic(const std::filesystem::path& file, std::span<const std::u
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);
     std::filesystem::path temp = file;
-    temp += ".tmp";
+    // A name of its own: the two games of a split screen end, and store, at the same moment.
+    temp += "." + std::to_string(std::random_device{}()) + ".tmp";
     {
         std::ofstream out(temp, std::ios::binary | std::ios::trunc);
         if (!out) return false;

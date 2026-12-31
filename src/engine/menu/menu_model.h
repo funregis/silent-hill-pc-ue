@@ -299,6 +299,8 @@ public:
     void native_highlight(std::string name, std::function<void(const std::string&)> fn);
     void native_visible(std::string name, std::function<bool()> fn);
     void native_enabled(std::string name, std::function<bool()> fn);
+    // Dims the registered setting `name` for good, with the text key `help` for the reason; false when there is none.
+    bool lock_setting(std::string_view name, std::string help);
     bool has_native(std::string_view name) const;
     // The answer of the native_visible predicate `name`, or nullopt when there is none.
     std::optional<bool> check_visible(std::string_view name) const;

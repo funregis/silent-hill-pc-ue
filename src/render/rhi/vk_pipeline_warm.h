@@ -67,6 +67,8 @@ struct GraphicsRecipe {
     static std::optional<GraphicsRecipe> decode(std::span<const std::uint8_t> bytes);
     // The hashes of the stages it has.
     std::vector<std::uint64_t> shaders() const;
+    // Hash of everything but the shaders' code and the attachments: what a pipeline keeps when its shader changes.
+    std::uint64_t shape() const;
 };
 
 // What the device resolves on its own thread before a build: its layout and render pass caches are not shared.
@@ -87,11 +89,13 @@ public:
         GraphicsRecipe recipe;
         std::array<SpirvCode, GraphicsRecipe::kStages> code{};
         BuildTarget target;
+        bool cold = false;  // not in the cache on disk: a full compile
     };
     struct Progress {
         std::uint32_t queued = 0;    // jobs ever added
         std::uint32_t finished = 0;  // built, failed, or taken over by the device before a worker began them
         std::uint32_t failed = 0;
+        std::uint32_t cold = 0, coldFinished = 0;  // the same of the cold jobs
         double buildMs = 0.0;  // summed over the workers
     };
 
@@ -109,6 +113,8 @@ public:
     // False when the key is known already (queued, built or taken).
     bool add(Job job);
     bool known(std::uint64_t key) const;
+    // The jobs no worker has finished and nobody took: what the cache does not hold yet, also after stop().
+    std::vector<std::uint64_t> unbuilt() const;
     // The pipeline a worker built for `key`, now the caller's; waits while one is building it. VK_NULL_HANDLE when
     // there is none: the job, if still queued, is then the caller's to build and the workers skip it.
     // `waitedMs` gets the time spent waiting.
@@ -118,10 +124,11 @@ public:
     Progress progress() const;
 
 private:
-    enum class State : std::uint8_t { Queued, Building, Built, Taken };
+    enum class State : std::uint8_t { Queued, Building, Built, Taken, Dropped };
     struct Entry {
         State state = State::Queued;
         VkPipeline pipeline = VK_NULL_HANDLE;
+        bool cold = false;
     };
     void run();
 
@@ -131,6 +138,7 @@ private:
     mutable std::mutex mutex_;
     std::condition_variable wake_;
     std::condition_variable built_;
+    std::deque<Job> coldJobs_;  // the start screen waits for these: before the others
     std::deque<Job> jobs_;
     std::deque<std::function<void()>> tasks_;
     std::unordered_map<std::uint64_t, Entry> entries_;

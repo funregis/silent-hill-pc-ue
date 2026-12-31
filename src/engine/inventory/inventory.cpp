@@ -40,6 +40,14 @@ const ItemRule& ItemRules::operator[](int item) const
     return item >= 0 && at < rules_.size() ? rules_[at] : kDefault;
 }
 
+void ItemRules::raise_stack_limits(std::uint16_t limit)
+{
+    for (ItemRule& rule : rules_) {
+        if (rule.stack_limit != 0)
+            rule.stack_limit = std::max(rule.stack_limit, limit);
+    }
+}
+
 bool Inventory::tidy()
 {
     for (Slot& slot : slots_) {

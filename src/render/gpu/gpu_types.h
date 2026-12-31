@@ -71,6 +71,7 @@ struct OverrideInfo {
     std::int16_t offset_x = 0, offset_y = 0;  // tpage origin of the override
     std::int32_t hires_w = 0, hires_h = 0;  // texture size (0 = unknown)
     std::int32_t feedback_screen = 0;       // previous-frame capture sampled by fragment position (code)
+    bool soft = false;                      // alpha is coverage (the text font), not a cut-out
     friend bool operator==(const OverrideInfo&, const OverrideInfo&) = default;
 };
 

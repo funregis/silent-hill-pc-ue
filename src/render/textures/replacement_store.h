@@ -57,6 +57,7 @@ struct Replacement {
     int native_w = 0, native_h = 0;  // texels of the replaced picture: the draw's texel coordinates span these
     int offset_x = 0, offset_y = 0;  // the texture page's origin inside the replaced picture, in its texels
     int width = 0, height = 0;       // pixels of the replacement
+    bool soft = false;               // its alpha is coverage: blended over what is drawn, not cut out
 };
 
 class ReplacementStore {
@@ -89,6 +90,9 @@ public:
     // A pinned picture stays when its cells are written (its video memory home never held it: the font pages sit
     // on cells that hold other art). False when no picture has this key.
     bool pin(const PictureKey& key, bool pinned);
+    // A soft picture's alpha is how much of a pixel it covers (the letters of the text font). False when no picture
+    // has this key.
+    bool set_soft(const PictureKey& key, bool soft);
     // The game wrote these cells: pictures whose rectangle or palette row they touch no longer show what a draw
     // keyed to them would sample, and go.
     void cells_written(int x, int y, int w, int h);
@@ -126,6 +130,7 @@ private:
         PictureKey key;
         TextureRef texture;
         bool pinned = false;
+        bool soft = false;
     };
     struct Sheet {
         TextureRef texture;

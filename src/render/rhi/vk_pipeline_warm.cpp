@@ -2,6 +2,8 @@
 // Copyright 2026 Vladislav Tislenko (keklick1337)
 #include "render/rhi/vk_pipeline_warm.h"
 
+#include "render/rhi/pipeline_store.h"
+
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -172,6 +174,16 @@ std::vector<std::uint64_t> GraphicsRecipe::shaders() const {
     return out;
 }
 
+std::uint64_t GraphicsRecipe::shape() const {
+    GraphicsRecipe r = *this;
+    for (std::uint64_t& s : r.shader) s = s ? 1 : 0;
+    r.color = r.depth = VK_FORMAT_UNDEFINED;
+    r.preRotate = 0;
+    // recipeFor() leaves these out of a variant without a depth attachment, or without stencil in it.
+    r.depthTest = r.depthWrite = r.stencilTest = false;
+    return pipeline_store::hash64(r.encode());
+}
+
 VkResult buildGraphicsPipeline(VkDevice device, VkPipelineCache cache, const GraphicsRecipe& r,
                                const std::array<VkShaderModule, GraphicsRecipe::kStages>& modules,
                                const BuildTarget& target, bool nonSolidFill, VkPipeline* out) {
@@ -300,6 +312,7 @@ void PipelineWarmer::stop() {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         stopping_ = true;
+        coldJobs_.clear();
         jobs_.clear();
         tasks_.clear();
     }
@@ -309,7 +322,7 @@ void PipelineWarmer::stop() {
     std::lock_guard<std::mutex> lock(mutex_);
     for (auto& [key, e] : entries_) {
         if (e.state == State::Built && e.pipeline) vkDestroyPipeline(device_, e.pipeline, nullptr);
-        if (e.state != State::Taken) e.state = State::Taken;
+        e.state = e.state == State::Queued ? State::Dropped : State::Taken;
         e.pipeline = VK_NULL_HANDLE;
     }
     built_.notify_all();
@@ -319,9 +332,10 @@ bool PipelineWarmer::add(Job job) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
         if (workers_.empty() || stopping_ || entries_.contains(job.key)) return false;
-        entries_[job.key] = {};
+        entries_[job.key].cold = job.cold;
         ++progress_.queued;
-        jobs_.push_back(std::move(job));
+        if (job.cold) ++progress_.cold;
+        (job.cold ? coldJobs_ : jobs_).push_back(std::move(job));
     }
     wake_.notify_one();
     return true;
@@ -330,6 +344,14 @@ bool PipelineWarmer::add(Job job) {
 bool PipelineWarmer::known(std::uint64_t key) const {
     std::lock_guard<std::mutex> lock(mutex_);
     return entries_.contains(key);
+}
+
+std::vector<std::uint64_t> PipelineWarmer::unbuilt() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<std::uint64_t> out;
+    for (const auto& [key, e] : entries_)
+        if (e.state == State::Queued || e.state == State::Building || e.state == State::Dropped) out.push_back(key);
+    return out;
 }
 
 VkPipeline PipelineWarmer::take(std::uint64_t key, double* waitedMs) {
@@ -342,6 +364,7 @@ VkPipeline PipelineWarmer::take(std::uint64_t key, double* waitedMs) {
         // The caller builds it now; the worker that pops the job skips it.
         e.state = State::Taken;
         ++progress_.finished;
+        if (e.cold) ++progress_.coldFinished;
         return VK_NULL_HANDLE;
     }
     if (e.state == State::Building) {
@@ -376,11 +399,11 @@ void PipelineWarmer::run() {
         std::function<void()> task;
         {
             std::unique_lock<std::mutex> lock(mutex_);
-            wake_.wait(lock, [&] { return stopping_ || !jobs_.empty() || !tasks_.empty(); });
+            wake_.wait(lock, [&] { return stopping_ || !coldJobs_.empty() || !jobs_.empty() || !tasks_.empty(); });
             if (stopping_) return;
-            if (!jobs_.empty()) {
-                job = std::move(jobs_.front());
-                jobs_.pop_front();
+            if (std::deque<Job>& jobs = coldJobs_.empty() ? jobs_ : coldJobs_; !jobs.empty()) {
+                job = std::move(jobs.front());
+                jobs.pop_front();
                 Entry& e = entries_[job.key];
                 if (e.state != State::Queued) continue;  // the device built it itself
                 e.state = State::Building;
@@ -421,6 +444,7 @@ void PipelineWarmer::run() {
             e.state = State::Built;
             e.pipeline = ok ? pipeline : VK_NULL_HANDLE;
             ++progress_.finished;
+            if (e.cold) ++progress_.coldFinished;
             if (!ok) ++progress_.failed;
             progress_.buildMs += ms;
         }

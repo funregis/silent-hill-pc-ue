@@ -365,6 +365,11 @@ std::array<std::string, sh::game_state::chara::kMaxTypes>& model_overrides() {
     static std::array<std::string, sh::game_state::chara::kMaxTypes> overrides;
     return overrides;
 }
+// The types preload_model asked for, for the rest of the run: a model once read stays.
+std::array<bool, sh::game_state::chara::kMaxTypes>& preloads() {
+    static std::array<bool, sh::game_state::chara::kMaxTypes> asked{};
+    return asked;
+}
 }  // namespace
 
 void CharaModels::set_model_override(int chara, std::string glb) {
@@ -381,6 +386,24 @@ void CharaModels::set_model_override(int chara, std::string glb) {
 const std::string& CharaModels::model_override(int chara) {
     static const std::string kNone;
     return chara >= 0 && chara < sh::game_state::chara::kMaxTypes ? model_overrides()[chara] : kNone;
+}
+
+void CharaModels::preload_model(int chara) {
+    if (chara >= 0 && chara < sh::game_state::chara::kMaxTypes) {
+        preloads()[static_cast<std::size_t>(chara)] = true;
+    }
+}
+
+void CharaModels::coming_model_glbs(std::vector<std::string>& out) {
+    for (int chara = 0; chara < sh::game_state::chara::kMaxTypes; ++chara) {
+        const auto type = static_cast<std::size_t>(chara);
+        if (chara_models().registered(chara) == nullptr && model_overrides()[type].empty() && !preloads()[type]) {
+            continue;
+        }
+        if (std::string glb = model_glb(chara); !glb.empty()) {
+            out.push_back(std::move(glb));
+        }
+    }
 }
 
 std::string CharaModels::model_glb(int chara) {

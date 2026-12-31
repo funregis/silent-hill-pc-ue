@@ -43,6 +43,26 @@ SH_TEST(parallel_ranges_from_two_threads) {
     SH_CHECK(sum == std::uint64_t{2} * 500 * 499500);
 }
 
+// A worker's loops have helpers of their own; both kinds at once still cover every item.
+SH_TEST(parallel_ranges_behind_the_game) {
+    std::atomic<std::uint64_t> sum{0};
+    const auto work = [&] {
+        for (int round = 0; round < 500; ++round)
+            sh::parallel_ranges(1000, 10, [&](std::size_t begin, std::size_t end) {
+                std::uint64_t part = 0;
+                for (std::size_t i = begin; i < end; ++i) part += i;
+                sum += part;
+            });
+    };
+    std::thread behind([&] {
+        sh::work_behind_the_game();
+        work();
+    });
+    work();
+    behind.join();
+    SH_CHECK(sum == std::uint64_t{2} * 500 * 499500);
+}
+
 SH_TEST(parallel_gather_joins_in_order) {
     for (const std::size_t count : {std::size_t{0}, std::size_t{9}, std::size_t{10}, std::size_t{12345}}) {
         const std::vector<std::size_t> all = sh::parallel_gather<std::vector<std::size_t>>(

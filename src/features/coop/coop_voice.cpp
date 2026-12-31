@@ -36,6 +36,7 @@
 #include "features/coop/coop_comms.h"
 #include "features/coop/coop_comms_parts.h"
 #include "features/coop/coop_session.h"
+#include "features/coop/coop_split.h"
 #include "i18n/localization.h"
 #include "input/pad.h"
 #include "input/pc_actions.h"
@@ -516,7 +517,8 @@ void forget_gone() {
 
 void voice_attach() {
     State& s = st();
-    if (s.attached) return;
+    // Two players on one screen sit side by side.
+    if (s.attached || split_role() != sh::coop::split::Role::None) return;
     s.attached = true;
     load_prefs();
     s.mic_mode = -1;

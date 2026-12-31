@@ -108,6 +108,8 @@ std::uint32_t bytesPerTexel(TextureFormat f) {
         case TextureFormat::D24S8: return 4;
         case TextureFormat::RGBA16F:
             return 8;
+        case TextureFormat::BC7:
+            return 1;
     }
     return 4;
 }
@@ -232,6 +234,8 @@ private:
             case TextureFormat::D24S8: return depthFormat_;
             case TextureFormat::RGBA16F:
                 break;  // refused by createTexture (Caps::floatTargets)
+            case TextureFormat::BC7:
+                break;  // the same (Caps::blockTextures)
         }
         return SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     }
@@ -307,6 +311,7 @@ Result<TextureH> SdlGpuDevice::createTexture(const TextureDesc& desc) {
     // not key on yet, so the scene renders single-sampled on this backend.
     if (desc.samples > 1) return Result<TextureH>::fail("sdlgpu: multisampled targets are not supported");
     if (desc.format == TextureFormat::RGBA16F) return Result<TextureH>::fail("sdlgpu: no float targets");
+    if (desc.format == TextureFormat::BC7) return Result<TextureH>::fail("sdlgpu: no BC7 textures");
     SDL_GPUTextureCreateInfo info{};
     info.type = SDL_GPU_TEXTURETYPE_2D;
     info.format = textureFormat(desc.format);

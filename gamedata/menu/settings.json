@@ -137,6 +137,7 @@
       "labels": ["Off", "On"]
     },
     {"label": "Crosshair_Size", "kind": "slider", "setting": "crosshair_size", "min": 25.0, "max": 125.0, "step": 5.0},
+    {"label": "Harry_Size", "kind": "slider", "setting": "harry_size", "min": 90.0, "max": 120.0, "step": 1.0},
     {"label": "Text_Size", "kind": "slider", "setting": "text_size", "min": 100.0, "max": 150.0, "step": 5.0},
     {"label": "First_Person_FOV", "kind": "slider", "setting": "fps_fov", "min": 40.0, "max": 140.0, "step": 1.0},
     {"label": "Third_Person_FOV", "kind": "slider", "setting": "tps_fov", "min": 40.0, "max": 140.0, "step": 1.0},
@@ -160,6 +161,13 @@
       "setting": "check_updates",
       "values": [0, 1],
       "labels": ["Off", "On"]
+    },
+    {
+      "label": "Split_Screen",
+      "kind": "choice",
+      "setting": "split_screen",
+      "values": [0, 1],
+      "labels": ["ui.options.split_screen.side_by_side", "ui.options.split_screen.stacked"]
     },
     {
       "label": "Show_Multiplayer",

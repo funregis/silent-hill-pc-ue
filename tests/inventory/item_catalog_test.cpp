@@ -48,6 +48,7 @@ SH_TEST(item_catalog_shipped_items) {
     const std::uint8_t drink = number_of("HealthDrink");
     SH_CHECK(drink != 0);
     SH_CHECK(catalog.close_up_model(drink) == "ITEM/UNQ21.TMD");
+    SH_CHECK(catalog.detailed_model(drink).empty());  // a mod's to give
     SH_CHECK(catalog.display_lit(drink));
     SH_CHECK(catalog.display_tilt(drink).x == sh::items::angle_q12(45.0));
     SH_CHECK(catalog.display_tilt(drink).z == 0);

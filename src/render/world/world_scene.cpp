@@ -13,6 +13,7 @@
 #include "engine/maps/map_runtime.h"
 #include "engine/vfs/vfs_c.h"
 #include "engine/world/world_atmosphere.h"
+#include "formats/common/background_read.h"
 #include "formats/png/palette_variant.h"
 #include "render/frame/frame.h"
 #include "render/scene/area_cells.h"
@@ -34,14 +35,7 @@ constexpr int kTextureLookahead = 2;
 std::optional<std::vector<std::uint8_t>> read_gamedata_file(const std::string& relative) {
     char path[1024];
     if (!ShVfs_FindDataFile(relative.c_str(), path, sizeof(path))) return std::nullopt;
-    std::FILE* f = std::fopen(path, "rb");
-    if (f == nullptr) return std::nullopt;
-    std::vector<std::uint8_t> bytes;
-    std::uint8_t chunk[65536];
-    std::size_t n;
-    while ((n = std::fread(chunk, 1, sizeof(chunk), f)) > 0) bytes.insert(bytes.end(), chunk, chunk + n);
-    std::fclose(f);
-    return bytes;
+    return read_whole_file(path);
 }
 
 void ensure_reader() {
@@ -51,6 +45,11 @@ void ensure_reader() {
         // A palette variant ("X.p03.png") is built from X.png and X.tim.json when no file has that name.
         scene::set_file_reader([](std::string_view relative) {
             return png::read_texture_or_variant(std::string(relative), read_gamedata_file);
+        });
+        scene::set_file_path_query([](std::string_view relative) {
+            char path[1024];
+            return ShVfs_FindDataFile(std::string(relative).c_str(), path, sizeof(path)) ? std::string(path)
+                                                                                         : std::string();
         });
         scene::set_mod_file_query([](std::string_view relative) {
             char path[1024];
@@ -128,8 +127,47 @@ std::uint32_t group_base(int group) {
     return group >= 0 && group < 6 ? kBase[group] : kBase[0];
 }
 
-// Poses the library model in the world and puts its scene entry where the PS1 mesh drawer put the model's prims: the
-// group's base bucket plus the view depth of the model's origin over 2^(shift + 2).
+// Marks on the ground are ordered a little behind their place (the bias of CombatEffects::draw_pool), so what they lie
+// on goes two metres farther still.
+constexpr double kSolidMargin = 512.0;
+
+// Puts the scene entry of an object where the PS1 mesh drawer put its prims: the group's base bucket plus the view
+// depth of the model's origin over 2^(shift + 2). A model as large as a room has its origin in a corner, and what
+// is blended over its walls and floor (blood, a stain) writes no depth: with the wall drawn after it, it is gone,
+// from half of the places it is seen from. So the solid part is drawn from the depth of its farthest corner, and the
+// depth buffer sorts it against the rest.
+void submit_object(unsigned code, const double* rot, const double* trans, int group, int shift) {
+    const source::Camera cam = source::camera();
+    describe_camera(cam);
+    describe_lighting(cam);
+    double z = cam.t[2];
+    for (int c = 0; c < 3; c++) z += cam.m[2][c] * trans[c];
+    const auto slot_at = [&](double depth) {
+        const std::uint32_t d = static_cast<std::uint32_t>(std::max(0, static_cast<int>(depth)) >> (shift + 2));
+        return std::min(group_base(group) + d, kWorldSlots - 1);
+    };
+    const auto submit = [](std::uint32_t id, std::uint32_t slot) {
+        frame::submit_keyed(frame::Kind::Scene, id, {frame::Layer::World, slot});
+    };
+    const std::uint32_t slot = slot_at(z);
+    const unsigned index = code - static_cast<unsigned>(scene::kObjectItem);
+    const scene::ObjectRef& o = scene::current_frame().objects[index - 1];
+    const scene::MeshExtent extent = o.mesh->extent.known ? o.mesh->extent : scene::mesh_extent(*o.mesh);
+    const double row[3] = {cam.m[2][0], cam.m[2][1], cam.m[2][2]};
+    const std::uint32_t behind =
+        std::max(slot, slot_at(scene::farthest_depth(extent, row, cam.t[2], rot, trans) + kSolidMargin));
+    // An object that is seen through is blended whole: what is behind it has to be there first.
+    if (!extent.solid || o.see_through > 0.0f) {
+        submit(code, slot);
+    } else if (!extent.blended) {
+        submit(code, behind);
+    } else {
+        submit(static_cast<unsigned>(scene::kObjectSolidItem) + index, behind);
+        submit(static_cast<unsigned>(scene::kObjectBlendItem) + index, slot);
+    }
+}
+
+// Poses the library model in the world and submits it.
 bool draw_model_raw(const std::string& file, const std::string& name, const double* rot, const double* trans,
                     int shift) {
     int group = 0;
@@ -139,14 +177,7 @@ bool draw_model_raw(const std::string& file, const std::string& name, const doub
         scene::current_frame().objects[code - static_cast<unsigned>(scene::kObjectItem) - 1].see_through = see;
     }
     // The frame's camera and light now: the world draw may not have run yet this frame (or ran without cells).
-    const source::Camera cam = source::camera();
-    describe_camera(cam);
-    describe_lighting(cam);
-    double z = cam.t[2];
-    for (int c = 0; c < 3; c++) z += cam.m[2][c] * trans[c];
-    const std::uint32_t depth = static_cast<std::uint32_t>(std::max(0, static_cast<int>(z)) >> (shift + 2));
-    const std::uint32_t slot = std::min(group_base(group) + depth, kWorldSlots - 1);
-    frame::submit_keyed(frame::Kind::Scene, code, {frame::Layer::World, slot});
+    submit_object(code, rot, trans, group, shift);
     return true;
 }
 
@@ -183,6 +214,22 @@ void prefetch_map_files(std::string_view cell_area, std::string_view library_ste
     // "THR_GLB" -> THR.glb, as area_file() names it.
     add(library_stem.size() > 4 ? library_stem.substr(0, library_stem.size() - 4) : library_stem, true);
     scene::prefetch_area_files(files);
+}
+
+bool pictures_near_ready() {
+    ensure_reader();
+    std::vector<std::string> near;
+    source::cells_near_player(1, near);
+    std::vector<std::pair<std::string, int>> wanted;
+    for (const std::string& stem : near) {
+        const std::shared_ptr<const scene::CellMesh> cell = scene::find_cell(stem);
+        if (!cell) continue;
+        for (const scene::CellMaterial& m : cell->materials)
+            if (!m.texture.empty()) wanted.emplace_back(m.texture, m.palette);
+    }
+    scene::start_texture_decodes(wanted);
+    return std::all_of(wanted.begin(), wanted.end(),
+                       [](const auto& key) { return scene::texture_ready(key.first, key.second); });
 }
 
 void prefetch_object_models(std::span<const std::string> files) {
@@ -229,6 +276,7 @@ bool draw_world(int shift) {
     near.clear();
     source::cells_near_player(kTextureLookahead, near);
     scene::prefetch_cell_textures(near);
+    scene::warm_map_textures();
     frame::submit_keyed(frame::Kind::Scene, 0, {frame::Layer::World, kWorldSlots - 1});
     // The water surface goes where the console's far-model drawer sorts it (scene::kWaterItem), and lies at that
     // slot's depth: a surface nearer than it covers the water, as the later ordering-table entries did.
@@ -304,17 +352,45 @@ bool draw_held_item(std::string_view model_file, const Pose& pose, int shift, co
     return draw_model_raw(file, stem + "/#0", rot, trans, shift);
 }
 
-bool draw_item_model(std::string_view model_file, const Pose& pose, double scale, int shift) {
-    if (model_file.empty()) return false;
-    ensure_reader();
+namespace {
+
+struct ItemModelName {
+    std::string file;
+    std::string stem;
+};
+
+ItemModelName item_model_name(std::string_view model_file) {
     std::string path(model_file);
     if (const std::size_t dot = path.rfind('.'); dot != std::string::npos) path.resize(dot);
     const std::size_t slash = path.rfind('/');
-    const std::string stem = slash == std::string::npos ? path : path.substr(slash + 1);
-    const std::string file = "convert/models/" + path + ".glb";
+    return {"convert/models/" + path + ".glb", slash == std::string::npos ? path : path.substr(slash + 1)};
+}
+
+}  // namespace
+
+bool draw_item_model(std::string_view model_file, const Pose& pose, double scale, int shift) {
+    if (model_file.empty()) return false;
+    ensure_reader();
+    const auto [file, stem] = item_model_name(model_file);
     // A model library names its models by index; the glb of a TMD has plain object nodes.
     const bool indexed = sh::scene::find_model(file, stem + "/#0", false) != nullptr;
     return draw_model(file, stem + (indexed ? "/#0" : "/OBJ0"), pose, shift, scale);
+}
+
+bool item_model_ready(std::string_view model_file) {
+    if (model_file.empty()) return true;
+    ensure_reader();
+    const auto [file, stem] = item_model_name(model_file);
+    if (!scene::model_file_ready(file)) return false;
+    std::shared_ptr<const scene::LibraryModel> model = scene::find_model(file, stem + "/#0", false);
+    if (!model) model = scene::find_model(file, stem + "/OBJ0", false);
+    if (!model) return true;
+    std::vector<std::pair<std::string, int>> wanted;
+    for (const scene::CellMaterial& m : model->mesh.materials)
+        if (!m.texture.empty()) wanted.emplace_back(m.texture, m.palette);
+    scene::start_texture_decodes(wanted);
+    return std::all_of(wanted.begin(), wanted.end(),
+                       [](const auto& key) { return scene::texture_ready(key.first, key.second); });
 }
 
 bool draw_mesh(std::shared_ptr<const sh::scene::CellMesh> mesh, const double rot[9], const double trans[3], int shift) {
@@ -326,13 +402,7 @@ bool draw_mesh(std::shared_ptr<const sh::scene::CellMesh> mesh, const double rot
     std::copy(trans, trans + 3, o.trans.begin());
     f.objects.push_back(std::move(o));
     const unsigned code = static_cast<unsigned>(scene::kObjectItem) + static_cast<unsigned>(f.objects.size());
-    const source::Camera cam = source::camera();
-    describe_camera(cam);
-    describe_lighting(cam);
-    double z = cam.t[2];
-    for (int c = 0; c < 3; c++) z += cam.m[2][c] * trans[c];
-    const std::uint32_t depth = static_cast<std::uint32_t>(std::max(0, static_cast<int>(z)) >> (shift + 2));
-    frame::submit_keyed(frame::Kind::Scene, code, {frame::Layer::World, std::min(group_base(0) + depth, kWorldSlots - 1)});
+    submit_object(code, rot, trans, 0, shift);
     return true;
 }
 

@@ -93,6 +93,7 @@ struct Partner {
 
 // One monster as the peers agree on it: its slot and type on the map, and who simulates it.
 struct SharedEnemy {
+    std::uint32_t id = 0;  // the same in every game (sh::entities::game::shared_monster_id); its slot is not
     std::string chara;
     int owner = 0;
     std::uint64_t owner_since_ms = 0;  // (host) when it last changed hands
@@ -109,6 +110,19 @@ struct SharedEnemy {
     std::uint64_t apart_ms = 0;       // (copy) since when its behaviour state differs from the owner's report
     std::uint64_t changed_ms = 0;     // (copy) when the owner's reports last changed its behaviour state
     std::uint64_t died_here_ms = 0;   // (copy) since when it is dead here while the owner's still lives
+    std::int32_t inherit = 0;         // the health it had in the game it came from, until its behaviour set it up here
+    // (host) The player who went silent about it, and when: it is not given to him again for a while.
+    int silent = -1;
+    std::uint64_t silent_ms = 0;
+};
+
+// A monster of a partner's game that this game does not have (its player was too far away when it came).
+struct HeardEnemy {
+    sh::net::EnemyState state;
+    int from = 0;  // who reports it
+    std::uint64_t first_ms = 0;
+    std::uint64_t at_ms = 0;
+    std::uint64_t tried_ms = 0;  // when this game last tried to bring it
 };
 
 struct DebugCommands;
@@ -158,10 +172,14 @@ public:
     std::vector<sh::coop::RelayRow> relays() const override;
     void measure_relays() override;
     Result<void> host_room(const sh::coop::HostOptions& options) override;
+    Result<void> start_split(const sh::coop::HostOptions& options) override;
+    std::string split_screen() const override;
+    // Two players on this screen (coop_split.cpp): the second game's join and end, the windows, the sound.
+    void split_frame();
     Result<void> join_room(const std::string& target, const std::string& password) override;
     Result<void> join_code(const std::string& code) override;
     Result<void> join_address(const std::string& address, const std::string& password) override;
-    Result<void> pick_save() override;
+    Result<void> pick_save(const std::string& menu) override;
     std::string picked_save() const override { return picked_save_; }
     void clear_picked_save() override { picked_save_.clear(); }
     std::string nickname() const override;
@@ -232,6 +250,7 @@ public:
 
     // The game's hooks (coop_link.h): static entries that reach the session.
     static bool gate_event(int event, int sys_state, int param);
+    static bool gate_waits();
     static void draw_partners();
     static bool player_died();
     static bool cheats_blocked();
@@ -277,6 +296,10 @@ public:
     bool stand_in_of(int slot, sh::coop::StandIn* out) const;
     // A copy's behaviour state that stays apart from its owner's report takes the owner's (copy_follow_s).
     void follow_owner(int slot, SharedEnemy& e, std::uint64_t now);
+    // The slot of the monster `id` in this game, 0 when it has none.
+    int enemy_slot(std::uint32_t id, const std::string& chara) const;
+    void hear_enemy(int peer, const sh::net::EnemyState& s, std::uint64_t now);
+    void bring_enemies(std::uint64_t now);
     // Every frame: each copy's behaviour against its owner's (follow_owner), not only when the reports go out.
     void follow_frame(std::uint64_t now);
     // A monster this game runs is in another state or clip than its last report said.
@@ -432,6 +455,15 @@ private:
     bool everyone_here(std::int32_t radius) const;
     void scene_frame();
     bool gate(int event, int sys_state, int param);
+    bool play_event(int event, int sys_state, int param);
+    // (Split screen) How long an event has been asking while its players are apart. One that asked for kLongWaitMs
+    // starts with whoever is there: a way that closed between them must not end the game.
+    struct WaitingEvent {
+        std::uint64_t since_ms = 0, last_ms = 0;
+    };
+    std::map<std::pair<std::string, int>, WaitingEvent> waiting_events_;
+    bool gate_waits_ = false;    // the event asked about last waits for the partners to come near
+    bool gate_overdue_ = false;  // the event asked about now waited long enough
     void run_pending_events();
     void enemies_frame(std::uint64_t now_ms);
     void take_enemies(int peer, const sh::net::EnemyStates& e, std::uint64_t now_ms);
@@ -466,7 +498,11 @@ private:
     void send_drops(int peer);
     void drops_frame();
     void take_revive(int peer, const sh::net::Revive& r);
-    void revive_here();
+    // Brings a fallen partner back beside this player.
+    void send_revive(int player);
+    // The action button held beside a fallen partner helps him up (coop.json "revive").
+    void revive_beside_frame(std::uint64_t now);
+    int fallen_beside() const;
     void give_kit();
     void draw_partner_bodies(std::vector<const void*>& lights);
     void overlay();
@@ -499,6 +535,7 @@ private:
     std::string picked_save_;
     bool pick_pending_ = false;
     std::uint64_t pick_since_ms_ = 0;
+    std::string pick_menu_;  // the page of the Multiplayer screen the load screen returns to
     std::string shown_name_;  // a joiner's own name as the host numbered it
     enum class Pending { None, HostLobby, Join };
     Pending pending_ = Pending::None;
@@ -702,7 +739,11 @@ private:
     std::vector<std::uint32_t> start_own_;
     bool start_story_flags_ = false;
     std::uint64_t wait_notice_ms_ = 0;
+    int helping_ = -1;                    // the fallen partner this player is helping up, -1: nobody
+    std::uint64_t helping_ms_ = 0;        // since when
+    std::uint64_t help_hint_ms_ = 0;      // when he was last told how
     std::map<int, SharedEnemy> enemies_;  // by NPC slot
+    std::map<std::uint32_t, HeardEnemy> heard_enemies_;  // by SharedEnemy::id
     // A partner's blow this player takes now (friendly fire): his facing and when, until Harry's script reacts.
     int blow_yaw_ = -1;
     std::uint64_t blow_ms_ = 0;

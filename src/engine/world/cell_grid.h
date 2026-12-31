@@ -23,6 +23,7 @@ struct CellCoord {
 
 inline constexpr std::int32_t kCellSize = 40 * 4096;         // Q12
 inline constexpr std::int32_t kCellSizeGeometry = 40 * 256;  // Q8, the IPD geometry scale
+inline constexpr std::int32_t kCellPadding = 16 * 256;       // Q8, how far around it an exterior cell is in reach
 
 // The cell holding a point (Q12), rounded toward negative infinity.
 CellCoord cell_of(std::int32_t x, std::int32_t z);

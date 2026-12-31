@@ -15,7 +15,7 @@
 
     <!-- Controller rumble, and the rumble on the phone's own vibrator (src/input/phone_rumble.h). -->
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- The update check (check_updates, on by default): one HTTPS request to GitHub (src/platform/http_get.cpp). -->
+    <!-- The update check (check_updates, off by default): one HTTPS request to GitHub (src/platform/http_get.cpp). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- The voice chat of a multiplayer game: asked at run time only once coop_voice is on (features/coop/coop_voice.cpp). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />

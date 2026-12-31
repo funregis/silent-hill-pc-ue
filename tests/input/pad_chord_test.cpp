@@ -6,6 +6,8 @@
 
 #include "framework/sh_test.h"
 
+#include "input/bind/double_tap.h"
+#include "input/bind/long_press.h"
 #include "input/bind/pad_chord.h"
 
 #include <set>
@@ -196,4 +198,45 @@ SH_TEST(pad_chord_reset_forgets_held_buttons) {
     // Held through the reset, the buttons are a new press: the combination fires again.
     p.frame(16);
     SH_CHECK(p.r.clicked(kTurn));
+}
+
+SH_TEST(double_tap_tells_two_presses_from_one) {
+    sh::input::DoubleTap t;
+    const auto run = [&](std::uint32_t from, std::uint32_t to, bool down) {
+        int twice = 0, once = 0, tapped = 0;
+        for (std::uint32_t ms = from; ms < to; ms += 10) {
+            t.step(ms, down);
+            twice += t.twice(), once += t.once(), tapped += t.tapped();
+        }
+        return twice * 100 + once * 10 + tapped;
+    };
+    // Two quick presses: the double alone, at the second one.
+    SH_CHECK(run(1000, 1080, true) == 0 && run(1080, 1160, false) == 0);
+    SH_CHECK(run(1160, 1240, true) == 100 && run(1240, 2000, false) == 0);
+    // One tap: its own action after the wait; one held: not a tap.
+    SH_CHECK(run(2000, 2080, true) == 0 && run(2080, 3000, false) == 11);
+    SH_CHECK(run(3000, 4000, true) == 10 && run(4000, 4100, false) == 0);
+    // Two slow presses are two single ones.
+    SH_CHECK(run(5000, 5080, true) == 0 && run(5080, 5400, false) == 11);
+    SH_CHECK(run(5400, 5480, true) == 0 && run(5480, 6000, false) == 11);
+    // Taken by a combination: neither.
+    t.step(7000, true);
+    t.hold_off();
+    SH_CHECK(run(7010, 8000, true) == 0 && run(8000, 8500, false) == 0);
+}
+
+SH_TEST(long_press_acts_after_its_wait_until_let_go) {
+    sh::input::LongPress p;
+    const auto run = [&](std::uint32_t from, std::uint32_t to, bool down) {
+        int on = 0;
+        for (std::uint32_t ms = from; ms < to; ms += 10) on += p.step(ms, down, 2000);
+        return on;
+    };
+    // A click, and one let go just before the wait ends: nothing. The next press counts from its own start.
+    SH_CHECK(run(1000, 1100, true) == 0 && run(1100, 1200, false) == 0);
+    SH_CHECK(run(1200, 3200, true) == 0 && run(3200, 3210, false) == 0);
+    SH_CHECK(run(3210, 5210, true) == 0 && run(5210, 6210, true) == 100);
+    SH_CHECK(run(6210, 6300, false) == 0);
+    // No wait: at once.
+    SH_CHECK(p.step(7000, true, 0));
 }

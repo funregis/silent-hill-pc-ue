@@ -109,6 +109,31 @@ SH_TEST(pad_vibration_waveform_and_option) {
     SH_CHECK(pad.sent_counts.size() == sent + 1 && pad.sent_counts.back() == 0);
 }
 
+// The strokes the pad's speaker follows (vibration_host.cpp): each start of the heartbeat's motor, option on or off.
+SH_TEST(pad_vibration_heartbeat_strokes) {
+    const gf::VibrationScripts s = load();
+    const int heartbeat = s.index_of("Heartbeat1");
+    SH_CHECK(heartbeat == 12);
+    for (const bool option : {true, false}) {
+        gf::PadVibration v(&s);
+        FakePad pad;
+        SH_CHECK(!v.driving(12));
+        v.update(pad, option, 1);
+        v.play(1, 0x80);
+        std::vector<int> strokes;
+        bool was = false;
+        for (int frame = 0; frame < 240; ++frame) {  // two rounds of 600 ticks at 60 frames a second
+            v.play(heartbeat, 0x80);
+            v.update(pad, option, 1);
+            const bool now = v.driving(s.steps()[static_cast<std::size_t>(heartbeat)].id);
+            if (now && !was) strokes.push_back(frame);
+            was = now;
+        }
+        SH_CHECK(strokes.size() == 4);
+        SH_CHECK(strokes.size() == 4 && strokes[1] - strokes[0] == 30 && strokes[2] - strokes[0] >= 119);
+    }
+}
+
 SH_TEST(pad_vibration_skip_if_active_and_pool) {
     const gf::VibrationScripts s = load();
     gf::PadVibration v(&s);

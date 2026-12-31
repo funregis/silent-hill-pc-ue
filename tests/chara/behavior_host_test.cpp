@@ -248,7 +248,8 @@ SH_TEST(behavior_host_behaviour_names_from_data) {
         SH_CHECK(behavior::behaviour_name(lib.value(), id) == name);
     }
     SH_CHECK(behavior::behaviour_name(lib.value(), ids::kNone).empty());
-    SH_CHECK(behavior::behaviour_name(lib.value(), ids::kCount).empty());
+    // The characters the base data adds are numbered from kCount on, so an unused number lies well past it.
+    SH_CHECK(behavior::behaviour_name(lib.value(), ids::kCount + 1000).empty());
 }
 
 SH_TEST(behavior_host_args) {

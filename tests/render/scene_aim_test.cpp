@@ -174,3 +174,20 @@ SH_TEST(scene_aim_carries_the_view_space_content) {
     SH_CHECK(near(frame.prelit[0].vertices[0].x, before.x, 1e-4) &&
              near(frame.prelit[0].vertices[0].z, before.z, 1e-4));
 }
+
+// The same world point through both cameras: the change takes the one view to the other.
+SH_TEST(scene_aim_view_change) {
+    const double eye[3] = {1600.0, -3200.0, 4800.0}, at[3] = {9000.0, 0.0, 41000.0};
+    const double eye2[3] = {2400.0, -3000.0, 5200.0}, at2[3] = {-7000.0, 500.0, 39000.0};
+    scene::Camera a, b;
+    SH_CHECK(sh::loop::camera_looking(eye, at, &a));
+    SH_CHECK(sh::loop::camera_looking(eye2, at2, &b));
+    const sh::draw3d::ViewChange change = sh::loop::view_change(a, b);
+    const auto p = seen(a, 130.0, -40.0, 900.0);
+    const auto wanted = seen(b, 130.0, -40.0, 900.0);
+    for (std::size_t r = 0; r < 3; ++r) {
+        const double got = change.turn[r * 3] * p[0] + change.turn[r * 3 + 1] * p[1] + change.turn[r * 3 + 2] * p[2] +
+                           change.shift[r];
+        SH_CHECK(near(got, wanted[r], 1e-3));
+    }
+}

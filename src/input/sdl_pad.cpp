@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "input/sdl_pad.h"
 
+#include "audio/pad/dualsense_output.h"
 #include "engine/config/pc_config.h"
 #include "engine/debug/console_host.h"
+#include "engine/game_state/game_state.h"
 #include "engine/log/sh_log.h"
+#include "engine/player/player.h"
 #include "input/pad.h"
 #include "input/pointer_math.h"
 #include "input/stick_shape.h"
@@ -11,6 +14,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 // Read by the screens and hosts that poll raw keys; kept in step with the SDL keyboard array.
 extern "C" {
@@ -285,12 +289,58 @@ void PadSystem::close(int slot)
     s = Slot{};
 }
 
+// The pads by their device path, the same order in both games of a split screen (instance ids are each process's own).
+bool PadSystem::mine(SDL_JoystickID instance) const
+{
+    if (player_ < 0 || !owner_)
+        return true;
+    int count = 0;
+    SDL_JoystickID* ids = SDL_GetGamepads(&count);
+    std::vector<std::pair<std::string, SDL_JoystickID>> pads;
+    for (int i = 0; ids && i < count; ++i)
+    {
+        const char* path = SDL_GetGamepadPathForID(ids[i]);
+        pads.emplace_back(path ? path : "", ids[i]);
+    }
+    SDL_free(ids);
+    std::sort(pads.begin(), pads.end());
+    for (std::size_t i = 0; i < pads.size(); ++i)
+        if (pads[i].second == instance)
+            return owner_(static_cast<int>(i), static_cast<int>(pads.size())) == player_;
+    return false;
+}
+
+// A pad that came or went may change whose the others are.
+void PadSystem::reshare()
+{
+    for (int i = 0; i < kPorts; ++i)
+        if (slots_[i].gamepad && (!live(i) || !mine(slots_[i].instance)))
+            close(i);
+    int count = 0;
+    SDL_JoystickID* ids = SDL_GetGamepads(&count);
+    for (int i = 0; ids && i < count; ++i)
+        adopt(ids[i]);
+    SDL_free(ids);
+}
+
+void PadSystem::share(int player, int (*owner)(int index, int count))
+{
+    player_ = player;
+    owner_ = owner;
+    // Only one of the two windows can have the focus, and both players hold a pad.
+    SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, player < 0 ? "0" : "1");
+    if (keys_)
+        reshare();
+}
+
 // Config-pinned slots accept exactly their device index; unpinned slots take any newcomer.
 void PadSystem::adopt(SDL_JoystickID instance)
 {
     for (int i = 0; i < kPorts; ++i)
         if (slots_[i].gamepad && slots_[i].instance == instance)
             return;  // an ADDED event for a pad the startup scan already took
+    if (!mine(instance))
+        return;
 
     int count = 0, index = -1;
     SDL_JoystickID* ids = SDL_GetJoysticks(&count);
@@ -318,7 +368,10 @@ void PadSystem::onDeviceAdded(SDL_JoystickID instance)
     for (int i = 0; i < kPorts; ++i)  // free handles that went stale
         if (slots_[i].gamepad && !live(i))
             close(i);
-    adopt(instance);
+    if (player_ >= 0)
+        reshare();
+    else
+        adopt(instance);
 }
 
 // REMOVED events carry the joystick instance id, not a device index.
@@ -332,6 +385,8 @@ void PadSystem::onDeviceRemoved(SDL_JoystickID instance)
             close(i);
         }
     }
+    if (player_ >= 0)
+        reshare();
 }
 
 void PadSystem::attach(int port, PadPortBlock* block)
@@ -455,6 +510,8 @@ void PadSystem::update()
             int target = activeSlot_;
             if (target < 0 || target >= kPorts || !live(target))
                 target = 0;
+            dualSense(target);
+            healthLight(target);
             if (rumbleTable_[0] && rumbleLength_[0] > 0 && live(target))
                 rumble(target, rumbleTable_[0], rumbleLength_[0]);
             phoneRumble(target);
@@ -516,13 +573,13 @@ void PadSystem::setRumbleBuffer(int port, std::uint8_t* table, int length)
         return;
     rumbleTable_[port] = table;
     rumbleLength_[port] = table ? length : 0;
-    if (rumbleLength_[port] == 0 && slots_[port].gamepad)
+    if (rumbleLength_[port] == 0 && slots_[port].gamepad && port != waveformSlot_)
         SDL_RumbleGamepad(slots_[port].gamepad, 0, 0, 0);
 }
 
 void PadSystem::rumble(int pad, const std::uint8_t* table, int length)
 {
-    if (length <= 0 || pad < 0 || pad >= kPorts)
+    if (length <= 0 || pad < 0 || pad >= kPorts || pad == waveformSlot_)
         return;
     Uint16 high = static_cast<Uint16>(table[0] * 255);
     Uint16 low = length > 1 ? static_cast<Uint16>(table[1] * 255) : 0;
@@ -533,6 +590,72 @@ void PadSystem::rumble(int pad, const std::uint8_t* table, int length)
         high = 4096;
     if (slots_[pad].gamepad)
         SDL_RumbleGamepad(slots_[pad].gamepad, low, high, 200);
+}
+
+void PadSystem::dualSense(int target)
+{
+    using sh::audio::DualSenseOutput;
+    DualSenseOutput::Frame frame;
+    if (live(target) && DualSenseOutput::supports(slots_[target].gamepad))
+    {
+        frame.pad = slots_[target].gamepad;
+        frame.id = slots_[target].instance;
+    }
+    // The buffer is empty while the game's Vibration option is off or the vibration is paused.
+    const int length = rumbleTable_[0] ? rumbleLength_[0] : 0;
+    frame.vibration = length > 0;
+    frame.small_motor = length > 0 ? rumbleTable_[0][0] : 0;
+    frame.large_motor = length > 1 ? rumbleTable_[0][1] : 0;
+    frame.in_use = pad_pressed_last();
+    frame.speaker = sh::config::settings().padSpeaker;
+    frame.haptics = sh::config::settings().padHaptics;
+    waveformSlot_ = DualSenseOutput::instance().update(frame) ? target : -1;
+}
+
+void PadSystem::setLight(Slot& slot, LightColour colour)
+{
+    if (colour == slot.light || !slot.gamepad)
+        return;
+    slot.light = colour;  // a pad without a light is asked once for each colour, and says no
+    SDL_SetGamepadLED(slot.gamepad, colour.red, colour.green, colour.blue);
+}
+
+void PadSystem::healthLight(int target)
+{
+    using sh::game_state::GameState;
+    const GameState state = sh::game_state::game_state();
+    const bool playing = state == GameState::InGame || state == GameState::MapEvent ||
+                         state == GameState::InventoryScreen;
+    // The map, the options and the loads come from the game and from the title alike: the light stays as it was.
+    const bool title = state < GameState::InGame;
+    const bool on = sh::config::settings().padLight != 0;
+    for (int i = 0; i < kPorts; ++i)
+    {
+        if (!live(i))
+            continue;
+        if (!on || title || i != target)
+            setLight(slots_[i], kIdleLight);
+        else if (playing)
+            setLight(slots_[i],
+                     health_light(static_cast<int>(sh::game::player().get(sh::game::PlayerVar::Health) >> 12)));
+    }
+}
+
+void PadSystem::release()
+{
+    for (int i = 0; i < kPorts; ++i)
+        if (live(i))
+            setLight(slots_[i], kIdleLight);
+    sh::audio::DualSenseOutput& output = sh::audio::DualSenseOutput::instance();
+    sh::audio::DualSenseOutput::Frame frame;
+    if (live(activeSlot_))
+    {
+        frame.pad = slots_[activeSlot_].gamepad;
+        frame.id = slots_[activeSlot_].instance;
+    }
+    output.update(frame);
+    output.shutdown();
+    waveformSlot_ = -1;
 }
 
 #if defined(SDL_PLATFORM_ANDROID)
@@ -706,7 +829,9 @@ int PadSystem::axisValue(int sdlAxis) const
 bool init_pads() { return PadSystem::instance().init(); }
 void on_pad_added(std::uint32_t instance) { PadSystem::instance().onDeviceAdded(SDL_JoystickID(instance)); }
 void on_pad_removed(std::uint32_t instance) { PadSystem::instance().onDeviceRemoved(SDL_JoystickID(instance)); }
+void share_pads(int player, int (*owner)(int, int)) { PadSystem::instance().share(player, owner); }
 void update_pads() { PadSystem::instance().update(); }
+void release_pads() { PadSystem::instance().release(); }
 void set_keyboard_action_source(KeyboardActionSource source) { PadSystem::instance().setActionSource(source); }
 void set_touch_source(TouchSource source) { PadSystem::instance().setTouchSource(source); }
 void set_touch_skip(TouchSkip skip) { PadSystem::instance().setTouchSkip(skip); }

@@ -2,6 +2,7 @@
 // clip and attack rows, the inventory counts, the weapon's motor, rays, the alternate camera's aim and the weapon
 // effects. The rays, effects and attack table belong to other modules (plain-type declarations below).
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -10,9 +11,11 @@
 
 #include "engine/chara/behavior_host.h"
 #include "engine/chara/runtime/chara_data.h"
+#include "engine/config/pc_config.h"
 #include "engine/coop/coop_link.h"
 #include "engine/effects/combat_effects.h"
 #include "engine/entities/character_record.h"
+#include "engine/entities/game/modern_play_host.h"
 #include "engine/game_state/save_record.h"
 #include "engine/game_state/session.h"
 #include "engine/ids/game_numbers.h"
@@ -24,9 +27,12 @@
 extern "C" {
 extern std::int32_t g_TpsCamPos[3];
 extern std::int32_t g_TpsCamFwd[3];
+int ShView_LongViewOn(void);
 int HarryAttack_Info(int attack, int* reach, int* hit_start, int* hit_length);
 void Player_WeaponModelStateSet(std::int32_t state, std::int8_t weapon_attack);
+extern std::int32_t g_bulletHitActive;  // pc_glue_host.cpp
 bool Ray_CharaTraceQuery(sh::game::RayHit* trace, const std::int32_t* from, std::int32_t* offset, void* excluded);
+bool Ray_CharaPastPostsQuery(sh::game::RayHit* trace, const std::int32_t* from, std::int32_t* offset, void* excluded);
 bool Ray_TraceQuery(sh::game::RayHit* trace, const std::int32_t* from, const std::int32_t* to);
 std::int32_t ShAim_FindTarget(const std::int32_t* position, const std::int32_t* forward, std::int32_t range,
                               std::int32_t* aim_point);
@@ -68,7 +74,7 @@ const char* const kNames[] = {
     "entity.tps_camera",       "entity.aim_assist_find",    "entity.harry_bone_world",
     "entity.harry_weapon_effect", "entity.weapon_beam",     "entity.hyper_blaster_beam",
     "entity.mod_attack",       "entity.weapon_data",       "entity.weapon_keyframes",
-    "entity.weapon_reload_on_raise", "entity.weapon_muzzle",
+    "entity.weapon_reload_on_raise", "entity.weapon_muzzle", "entity.gun_lock_range",
 };
 
 struct Vec {
@@ -117,6 +123,15 @@ int call(std::string_view fn, const Args& a, long long* out, char* err, int errC
         out[0] = row[0], out[1] = row[1], out[2] = row[2];
         out[3] = sh::inventory::item_catalog().gun_clip(static_cast<int>(i));
         return 4;
+    }
+    if (fn == "gun_lock_range") {
+        // gun_lock_range(range) -> how far the aim's lock looks with a gun: `range` (Q12) with the guns' longer reach
+        // (gun_reach), but no farther than monsters are drawn in the thick fog.
+        const std::int64_t range = a.integer(0, 0);
+        std::int64_t longer = range * sh::play::gun_reach_times();
+        if (!ShView_LongViewOn()) longer = std::max(range, std::min<std::int64_t>(longer, 15 * 4096));
+        out[0] = static_cast<std::int32_t>(longer);
+        return 1;
     }
     if (fn == "mod_attack") {
         // mod_attack(attack) -> the weapon number a mod's weapon row belongs to (-1: an attack of the original,
@@ -220,8 +235,10 @@ int call(std::string_view fn, const Args& a, long long* out, char* err, int errC
         return 0;
     }
     if (fn == "ray_trace_slot") {
-        // ray_trace_slot(slot, x, y, z, dx, dy, dz) -> hit, the slot of the character hit (-1 none), the point.
-        // The ray runs from (x, y, z) along (dx, dy, dz) against the world and the characters but `slot`'s.
+        // ray_trace_slot(slot, x, y, z, dx, dy, dz, [bullet], [past_posts]) -> hit, the slot of the character hit (-1
+        // none), the point. The ray runs from (x, y, z) along (dx, dy, dz) against the world and the characters but
+        // `slot`'s; bullet = 1: against their bodies as the player's bullets meet them (bullet_fat_hitbox);
+        // past_posts = 1: thin trunks and posts do not stop it, as a shot at a locked enemy (sure_aim).
         ent::CharacterRecord* r = slots.record(static_cast<int>(a.integer(0, -1)));
         if (r == nullptr) {
             return fail(err, errCap, "bad character slot");
@@ -229,7 +246,12 @@ int call(std::string_view fn, const Args& a, long long* out, char* err, int errC
         const Vec from = vec(a, 1);
         Vec offset = vec(a, 4);
         sh::game::RayHit trace{};
-        out[0] = Ray_CharaTraceQuery(&trace, from.v, offset.v, r) ? 1 : 0;
+        g_bulletHitActive = a.integer(7, 0) != 0 && sh::config::settings().bulletFatHitbox != 0 ? 1 : 0;
+        out[0] = (a.integer(8, 0) != 0 ? Ray_CharaPastPostsQuery(&trace, from.v, offset.v, r)
+                                       : Ray_CharaTraceQuery(&trace, from.v, offset.v, r))
+                     ? 1
+                     : 0;
+        g_bulletHitActive = 0;
         out[1] = trace.character != nullptr ? slots.slot_of(trace.character) : -1;
         out[2] = trace.target[0], out[3] = trace.target[1], out[4] = trace.target[2];
         return 5;

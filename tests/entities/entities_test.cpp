@@ -466,6 +466,53 @@ SH_TEST(entities_world_addresses_more_than_32_npc_slots) {
     SH_CHECK(world.remove(100));
 }
 
+// A character two games of a session spawn by the same call has the same id in both, whatever slot it falls into; one
+// brought over from a partner's game is what the script's own spawn then finds.
+SH_TEST(entities_world_names_spawns_alike_in_every_game) {
+    struct Fake final : ent::EntityWorld::Host {
+        ent::CharacterSlots* slots = nullptr;
+        int next = 1;
+        const sh::chara::CharacterDef* def(int) override { return nullptr; }
+        const sh::chara::BehaviorLayout* var_layout(int) override { return nullptr; }
+        const sh::chara::BehaviorLayout* var_layout_naming(std::string_view) override { return nullptr; }
+        ent::EntityWorld::BoneBinding bones(int) override { return {}; }
+        int create(int id, const ent::Vec3&, const ent::Angles&, int) override {
+            slots->npcs[next - 1].model.chara_id = static_cast<std::int8_t>(id);
+            return next++;
+        }
+        bool remove(int slot) override {
+            slots->npcs[slot - 1].model.chara_id = 0;
+            return true;
+        }
+    };
+    struct Game {
+        std::unique_ptr<ent::CharacterSlots> slots = std::make_unique<ent::CharacterSlots>();
+        ent::EntityWorld world;
+        explicit Game(int first_slot) {
+            auto fake = std::make_unique<Fake>();
+            fake->slots = slots.get();
+            fake->next = first_slot;
+            world.set_storage(slots.get());
+            world.set_host(std::move(fake));
+        }
+        int spawn(int chara, std::int32_t x) { return world.create(chara, ent::Vec3{x, 0, 0}, ent::Angles{0, 0, 0}, 3); }
+    };
+    Game a(1), b(20);
+    const int a1 = a.spawn(4, 100), a2 = a.spawn(4, 100), a3 = a.spawn(5, 100);
+    const int b3 = b.spawn(5, 100), b1 = b.spawn(4, 100), b2 = b.spawn(4, 100);
+    SH_CHECK(a1 != b1);
+    SH_CHECK(a.world.spawn_id(a1) == b.world.spawn_id(b1) && a.world.spawn_id(a2) == b.world.spawn_id(b2));
+    SH_CHECK(a.world.spawn_id(a3) == b.world.spawn_id(b3));
+    SH_CHECK(a.world.spawn_id(a1) != a.world.spawn_id(a2) && a.world.spawn_id(a1) >= ent::EntityWorld::kFirstSpawnId);
+
+    const int a4 = a.spawn(6, 700);
+    const int brought = b.world.bring(6, ent::Vec3{900, 0, 0}, ent::Angles{0, 0, 0}, 3, a.world.spawn_id(a4));
+    SH_CHECK(b.world.spawn_id(brought) == a.world.spawn_id(a4));
+    SH_CHECK(b.spawn(6, 700) == brought);  // the script's own call: it is there already
+    const int another = b.spawn(6, 700);   // the script asks for a second one
+    SH_CHECK(another != brought && b.world.spawn_id(another) != b.world.spawn_id(brought));
+}
+
 namespace {
 
 // A two-track file: bone 2 reads translation track 0 (x = `first` + keyframe) and rotation track 0.

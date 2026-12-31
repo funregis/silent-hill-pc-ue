@@ -23,7 +23,7 @@ constexpr std::int32_t kOne = 4096;                   // 1.0 in Q12
 constexpr std::int32_t kMotorAudible = 256 * kOne;    // a gas sound level above this is heard
 constexpr std::int32_t kSoundLevelMax = 511 * kOne;
 constexpr std::int32_t kMaxShotDeviation = 170;       // Q12 turns
-constexpr std::int32_t kFreeAimShotCap = 5;           // 0.5 degrees
+constexpr std::int32_t kTrueShotCap = 5;              // 0.5 degrees: an alternate camera's shot, a sure_aim one
 constexpr int kSweepSteps = 4;                        // a melee swing is tested at four points per tick
 
 // A shot of several pellets (the shotgun's): its rays share one hit per target.
@@ -104,6 +104,9 @@ std::int32_t strike(CombatView& view, int attacker, AttackState& state, int targ
                     std::int32_t scale) {
     const Combatant victim = view.combatant(target);
     if (victim.no_collide) {
+        return 0;
+    }
+    if (target == kPlayerSlot && attacker != kPlayerSlot && !view.partner_stands_in() && view.player_evades()) {
         return 0;
     }
     // In a multiplayer game only the owner's monster hurts (its own target, in its own game). A copy's blow at the
@@ -217,6 +220,18 @@ std::int32_t strike(CombatView& view, int attacker, AttackState& state, int targ
             const std::int32_t inverse = (4096 * kOne) / length;
             direction = Vec3{mul_q12_wide(direction.x, inverse), mul_q12_wide(direction.y, inverse),
                              mul_q12_wide(direction.z, inverse)};
+        }
+    }
+
+    // GAMEPLAY CHANGE (hit_feel): the player's blows knock back harder. The pellets of a scattered shot have no
+    // direction of their own; the first to land shoves along its ray.
+    if (attacker == kPlayerSlot && target != kPlayerSlot && push != 0) {
+        const int extra = view.extra_push_percent(row);
+        if (extra > 0 && scatter_shot(row)) {
+            push = static_cast<std::uint32_t>(static_cast<std::uint64_t>(push) * static_cast<unsigned>(extra) / 100);
+            direction = state.segment[1];
+        } else if (extra > 0) {
+            push += static_cast<std::uint32_t>(static_cast<std::uint64_t>(push) * static_cast<unsigned>(extra) / 100);
         }
     }
 
@@ -436,6 +451,44 @@ std::int32_t sweep_step(CombatView& view, int attacker, AttackState& state, std:
     return struck;
 }
 
+// GAMEPLAY CHANGE (melee_assist): the weapon's hit box stands at its tip only, so a swing passes over a monster pressed
+// against the player. One that ends without a hit strikes the nearest standing in front of him.
+void strike_nearest(CombatView& view, AttackState& state, const WeaponAttack& row, std::int32_t scale) {
+    const CombatView::MeleeAssist assist = view.melee_assist();
+    const Combatant self = view.combatant(kPlayerSlot);
+    if (!assist.on || view.game_over() || self.health <= 0) return;
+    constexpr std::int32_t kAbove = 3 * kOne / 10;  // how far over his head a swing still reaches
+    const Vec3 eye{self.position.x, self.position.y + self.box_top, self.position.z};
+    int nearest = -1;
+    std::int32_t best = row.reach_q12 + assist.reach;
+    Vec3 point;
+    for (int slot = 1; slot <= sh::entities::kNpcSlotCount; ++slot) {
+        const Combatant t = view.combatant(slot);
+        if (!t.present || t.health <= 0 || !t.collidable || t.no_collide || !t.traits.enemy) continue;
+        const Vec3 center{t.position.x + t.box_offset_x, t.position.y, t.position.z + t.box_offset_z};
+        const std::int32_t gap = planar_distance(self.position, center) - t.radius;
+        if (gap >= best) continue;
+        const std::int32_t high = t.position.y + t.box_top, low = t.position.y + t.box_height;
+        if (low < eye.y - kAbove || high > self.position.y + kAbove) continue;
+        std::int32_t turn = fixed_atan2(center.x - self.position.x, center.z - self.position.z) - view.player_yaw();
+        turn = ((turn + kOne / 2) & (kOne - 1)) - kOne / 2;
+        if (turn < -assist.half_angle || turn > assist.half_angle) continue;
+        if (view.line_blocked(eye, Vec3{center.x, high, center.z})) continue;
+        nearest = slot;
+        best = gap;
+        point = Vec3{center.x, (high + low) / 2, center.z};
+    }
+    if (nearest > 0) state.hit_mask |= strike(view, kPlayerSlot, state, nearest, point, scale);
+}
+
+// GAMEPLAY CHANGE (sure_aim): the shot goes to the enemy the player's aim is locked on. The original scatters it by up
+// to 15 degrees in fog, however close the target, and a trunk or a post in the line stops it.
+bool sure_shot(const CombatView& view, int slot) {
+    if (slot != kPlayerSlot || !view.sure_aim() || view.alternate_camera()) return false;
+    const int npc = view.target_npc();
+    return npc >= 0 && view.combatant(npc + 1).traits.enemy;
+}
+
 struct ShotPlan {
     std::int32_t deviation = 0;   // largest random deviation of a ray from the aim
     int distance_band = -1;       // AttackStat of a single-ray gun's shot, -1 when it had no target
@@ -500,8 +553,9 @@ ShotPlan plan_single_shot(CombatView& view, int slot, const Combatant& self, con
     }
 
     plan.deviation = mul_q12_wide(deviation, view.random_q12());
-    if (view.alternate_camera() && slot == kPlayerSlot && plan.deviation > kFreeAimShotCap) {
-        plan.deviation = kFreeAimShotCap;
+    const bool aims_true = (view.alternate_camera() && slot == kPlayerSlot) || sure_shot(view, slot);
+    if (aims_true && plan.deviation > kTrueShotCap) {
+        plan.deviation = kTrueShotCap;
     }
     return plan;
 }
@@ -592,7 +646,7 @@ std::int32_t run_attack(CombatView& view, int slot, AttackState& state) {
             std::int32_t shots_left = state.shots_left;
             std::uint32_t shots_fired = state.shots_fired;
             const std::int32_t interval = row.shot_interval_q12();
-            const std::int32_t reach = row.reach_q12;
+            const std::int32_t reach = row.reach_q12 * (slot == kPlayerSlot ? view.gun_reach_times() : 1);
             std::uint32_t max_shots = 1;
             if (interval != 0 && row.max_shots() != 0) {
                 max_shots = row.max_shots();
@@ -602,12 +656,25 @@ std::int32_t run_attack(CombatView& view, int slot, AttackState& state) {
             const int pellets = row.pellets();
             const std::int32_t step = stride * sector;
             const Combatant self = view.combatant(slot);
+            const bool past_posts = sure_shot(view, slot);
 
             std::int32_t deviation = row.spread_q12();
             if (interval == 0 && pellets == 1) {
                 const ShotPlan plan = plan_single_shot(view, slot, self, row);
                 deviation = plan.deviation;
                 distance_band = plan.distance_band;
+            }
+            if (reach > row.reach_q12 && deviation > 0) {
+                // GAMEPLAY CHANGE (gun_reach): past the row's own reach a shot scatters no wider than at its end, or
+                // the reach would be there in name only.
+                const Direction d = direction_of(yaw, pitch);
+                const ShotTrace ahead =
+                    view.trace_shot(state.origin, Vec3{mul_q12(reach, d.x), mul_q12(reach, d.y), mul_q12(reach, d.z)},
+                                    slot, view.bullet_fat_hitbox(), past_posts);
+                const std::int32_t far = ahead.hit ? planar_distance(state.origin, ahead.point) : reach;
+                if (far > row.reach_q12) {
+                    deviation = static_cast<std::int32_t>(std::int64_t{deviation} * row.reach_q12 / far);
+                }
             }
 
             std::int32_t around = mul_q12(step, phase_now - phase::kFirstTick);
@@ -625,7 +692,7 @@ std::int32_t run_attack(CombatView& view, int slot, AttackState& state) {
                         view.rumble(5);
                     }
                     const bool fat = view.bullet_fat_hitbox() && slot == kPlayerSlot;
-                    const ShotTrace trace = view.trace_shot(state.origin, state.segment[0], slot, fat);
+                    const ShotTrace trace = view.trace_shot(state.origin, state.segment[0], slot, fat, past_posts);
                     if (trace.hit && !trace.character && slot == kPlayerSlot) {
                         view.bullet_impact(trace.point, state.segment[0], state.origin);
                     } else if (!trace.hit && slot == kPlayerSlot) {
@@ -726,6 +793,9 @@ std::int32_t run_attack(CombatView& view, int slot, AttackState& state) {
                     stopped = stop_on_hit;
                     done = done || stopped;
                 }
+            }
+            if (done && slot == kPlayerSlot && state.hit_mask == 0 && !row.gas) {
+                strike_nearest(view, state, row, swing_share);
             }
             checked = time;
             state.origin = origin;

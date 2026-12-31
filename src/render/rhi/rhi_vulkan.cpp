@@ -26,6 +26,7 @@
 #endif
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cstdarg>
 #include <cmath>
@@ -37,6 +38,7 @@
 #include <functional>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -54,6 +56,7 @@ constexpr std::uint32_t kMaxUniformSlots = 8;
 constexpr std::uint32_t kMaxStorageSlots = 4;
 constexpr VkDeviceSize kUniformChunk = VkDeviceSize{4} << 20;
 constexpr VkDeviceSize kStagingChunk = VkDeviceSize{8} << 20;
+constexpr std::uint32_t kIdleChunkFrames = 120;  // of one frame slot
 constexpr std::uint64_t kFenceTimeoutNs = 10'000'000'000ull;
 // A hidden or occluded window may never give an image under FIFO: the frame is skipped instead of hanging.
 constexpr std::uint64_t kAcquireTimeoutNs = 1'000'000'000ull;
@@ -123,8 +126,15 @@ std::uint32_t bytesPerTexel(TextureFormat f) {
             return 4;
         case TextureFormat::RGBA16F:
             return 8;
+        case TextureFormat::BC7:
+            return 1;
     }
     return 4;
+}
+
+VkDeviceSize pixelBytes(TextureFormat f, std::uint32_t width, std::uint32_t height) {
+    if (f == TextureFormat::BC7) return VkDeviceSize((width + 3) / 4) * ((height + 3) / 4) * 16;
+    return VkDeviceSize(width) * height * bytesPerTexel(f);
 }
 
 const char* hdrBlockText(VulkanHdrBlock b) {
@@ -303,6 +313,8 @@ struct HostChunk {
     VmaAllocation alloc = nullptr;
     std::byte* mapped = nullptr;
     VkDeviceSize size = 0;
+    std::uint32_t idle = 0;  // frames in a row that did not need it
+    bool touched = false;    // something was handed out of it since the reset
 };
 
 struct Ring {
@@ -423,6 +435,23 @@ struct VkPipe {
     std::vector<Variant> variants;
 };
 
+using StageCode = std::array<vkn::SpirvCode, vkn::GraphicsRecipe::kStages>;
+
+StageCode stageCode(const VkPipe& p) {
+    using R = vkn::GraphicsRecipe;
+    StageCode code{};
+    auto put = [&](R::Stage st, const std::shared_ptr<ShaderModule>& m) {
+        if (m) code[st] = m->code;
+    };
+    put(R::kTask, p.task);
+    put(R::kMesh, p.mesh);
+    put(R::kVertex, p.vs);
+    put(R::kTessControl, p.tcs);
+    put(R::kTessEval, p.tes);
+    put(R::kFragment, p.fs);
+    return code;
+}
+
 struct Span {
     std::array<char, 24> name{};
     std::uint32_t begin = 0;
@@ -507,6 +536,22 @@ public:
     Backend backend() const override { return Backend::Vulkan; }
     const Caps& caps() const override { return caps_; }
     const VulkanCaps& vulkanCaps() const { return vkCaps_; }
+    MemoryUse memoryUse() const override {
+        MemoryUse out;
+        if (!memoryBudget_) return out;
+        const VkPhysicalDeviceMemoryProperties* mem = nullptr;
+        vmaGetMemoryProperties(allocator_, &mem);
+        std::array<VmaBudget, VK_MAX_MEMORY_HEAPS> budgets{};
+        vmaGetHeapBudgets(allocator_, budgets.data());
+        for (std::uint32_t i = 0; i < mem->memoryHeapCount; ++i) {
+            if (!(mem->memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT)) continue;
+            out.used += budgets[i].usage;
+            out.budget += budgets[i].budget;
+            out.total += mem->memoryHeaps[i].size;
+            out.spare += budgets[i].statistics.blockBytes - budgets[i].statistics.allocationBytes;
+        }
+        return out;
+    }
     Result<TextureH> createTexture(const TextureDesc& desc) override;
     Result<BufferH> createBuffer(const BufferDesc& desc) override;
     Result<SamplerH> createSampler(const SamplerDesc& desc) override;
@@ -526,6 +571,8 @@ public:
     ProfileStats takeProfileStats() override;
     void traceFrames(int frames) override { traceFrames_ = std::max(frames, 0); }
     void preparePipeline(const PipelineDesc& desc) override;
+    bool beginPreparation(TextureFormat sceneColor) override;
+    void endPreparation() override;
     PipelineWarmup pipelineWarmup() const override;
 
     // rhi_vulkan_native.h.
@@ -631,6 +678,8 @@ private:
                 return depthFormat_;
             case TextureFormat::RGBA16F:
                 return VK_FORMAT_R16G16B16A16_SFLOAT;
+            case TextureFormat::BC7:
+                return VK_FORMAT_BC7_UNORM_BLOCK;
         }
         return VK_FORMAT_R8G8B8A8_UNORM;
     }
@@ -639,7 +688,16 @@ private:
     void collectGarbage();
     bool allocHost(Ring& ring, VkBufferUsageFlags usage, VkDeviceSize chunkSize, VkDeviceSize size, VkDeviceSize align,
                    VkDeviceSize reserve, Slice* out);
+    // Only once the frame that used the ring is done. A chunk no frame needed for a while goes: the uploads of a map
+    // with large pictures left hundreds of megabytes behind for the rest of the session.
     void resetRing(Ring& ring) {
+        std::erase_if(ring.chunks, [&](HostChunk& c) {
+            c.idle = c.touched ? 0 : c.idle + 1;
+            c.touched = false;
+            if (c.idle < kIdleChunkFrames) return false;
+            vmaDestroyBuffer(allocator_, c.buffer, c.alloc);
+            return true;
+        });
         ring.current = 0;
         ring.offset = 0;
         ring.used = false;
@@ -657,8 +715,11 @@ private:
     // The pipeline cache on disk and the manifest of the pipelines made (RENDER.md section 2.2d).
     void loadPipelineStore();
     void startPrewarm();
+    std::uint32_t queueManifest(const pipeline_store::Manifest& manifest);
+    void queueVariant(const VkPipe& p, VkFormat color, VkFormat depth, int rotation = 0);
+    void queueVariants(const VkPipe& p);
     void notePipeline(std::uint64_t key, std::vector<std::uint8_t> bytes, const vkn::GraphicsRecipe& recipe,
-                      const VkPipe& p);
+                      const StageCode& code);
     void savePipelineStore(bool wait);
     void pipelineStoreFrame();
     void barrier(VkCommandBuffer cmd, VkImage image, VkImageAspectFlags aspect, VkImageLayout from, VkImageLayout to);
@@ -853,11 +914,24 @@ private:
     std::filesystem::path storeDir_;  // empty: the cache stays in memory
     pipeline_store::Identity storeId_;
     bool cacheValid_ = false;          // the cache file matched this build and driver
-    std::uint32_t prewarmQueued_ = 0;  // recipes of the manifest queued at start
+    // The recipes of earlier runs; with a valid cache the cache file holds their pipelines.
+    std::unordered_set<std::uint64_t> manifestKeys_;
+    std::set<std::uint64_t> liveShaders_;  // hashes of the shaders this run made
+    // The attachments earlier runs drew a pipeline into, by GraphicsRecipe::shape().
+    struct Attachments {
+        VkFormat color = VK_FORMAT_UNDEFINED;
+        VkFormat depth = VK_FORMAT_UNDEFINED;
+        int rotation = 0;
+        auto operator<=>(const Attachments&) const = default;
+    };
+    std::unordered_map<std::uint64_t, std::set<Attachments>> drawnInto_;
+    bool manifestWaits_ = false;  // its recipes are queued by endPreparation()
+    bool preparing_ = false, prepared_ = false;
+    VkFormat sceneColor_ = VK_FORMAT_UNDEFINED;
     bool prewarmLogged_ = false;
     bool storeReady_ = false;  // the device started: a device that failed to start writes nothing
     Uint64 prewarmStartMs_ = 0;
-    pipeline_store::Manifest earlier_;  // read at start, read-only after
+    pipeline_store::Manifest earlier_;  // read at start; changed under saveMutex_
     std::mutex storeMutex_;             // created_, also reached from the app event watch on Android
     pipeline_store::Manifest created_;
     std::unordered_set<std::uint64_t> createdKeys_;
@@ -993,6 +1067,11 @@ Result<void> VulkanDevice::createInstance() {
     // The instance comes from the library SDL makes the surface with (loadVulkanLibrary).
     if (!loadVulkanLibrary())
         return Result<void>::fail("vulkan: no MoltenVK or Vulkan loader (brew install molten-vk, or the Vulkan SDK)");
+    volkInitializeCustom(reinterpret_cast<PFN_vkGetInstanceProcAddr>(SDL_Vulkan_GetVkGetInstanceProcAddr()));
+#elif defined(__PROSPERO__)
+    // PlayStation 5: volk's own dlopen would load a second copy of the driver, which holds the video output.
+    if (!SDL_Vulkan_LoadLibrary(nullptr))
+        return Result<void>::fail(std::string("vulkan: SDL_Vulkan_LoadLibrary: ") + SDL_GetError());
     volkInitializeCustom(reinterpret_cast<PFN_vkGetInstanceProcAddr>(SDL_Vulkan_GetVkGetInstanceProcAddr()));
 #else
     if (VkResult r = volkInitialize(); r != VK_SUCCESS) return Result<void>::fail(vkError("no Vulkan loader", r));
@@ -1236,6 +1315,7 @@ Result<void> VulkanDevice::createLogicalDevice() {
     VkPhysicalDeviceSynchronization2FeaturesKHR fs2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SYNCHRONIZATION_2_FEATURES_KHR};
     VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
     f2.features.fillModeNonSolid = supported.fillModeNonSolid;
+    f2.features.textureCompressionBC = supported.textureCompressionBC;
     if (core13) {
         f13.dynamicRendering = useDynamic ? VK_TRUE : VK_FALSE;
         f13.synchronization2 = useSync2 ? VK_TRUE : VK_FALSE;
@@ -1327,6 +1407,8 @@ Result<void> VulkanDevice::createLogicalDevice() {
     a.device = device_;
     a.instance = instance_;
     a.vulkanApiVersion = apiVersion_;
+    // Of the default 256 MB a block is seldom empty again, and textures let go free nothing for a second game.
+    a.preferredLargeHeapBlockSize = VkDeviceSize{64} << 20;
     if (VkResult r = vmaImportVulkanFunctionsFromVolk(&a, &functions); r != VK_SUCCESS)
         return Result<void>::fail(vkError("vmaImportVulkanFunctionsFromVolk", r));
     a.pVulkanFunctions = &functions;
@@ -1467,6 +1549,7 @@ void VulkanDevice::fillCaps() {
         VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
     caps_.floatTargets = (fp.optimalTilingFeatures & need) == need;
     caps_.storageBuffers = true;
+    caps_.blockTextures = features.textureCompressionBC == VK_TRUE;
     caps_.tessellation = tessellation_;
     caps_.meshShaders = meshShaders_;
     caps_.fragmentQuadOps = c.fragmentQuadOps;
@@ -1828,6 +1911,8 @@ Result<TextureH> VulkanDevice::makeImage(const TextureDesc& desc, VkFormat forma
 Result<TextureH> VulkanDevice::createTexture(const TextureDesc& desc) {
     if (desc.samples > 1) return Result<TextureH>::fail("vulkan: multisampled targets are not supported");
     if (desc.width == 0 || desc.height == 0) return Result<TextureH>::fail("vulkan: texture of size 0");
+    if (desc.format == TextureFormat::BC7 && (!caps_.blockTextures || desc.usage != kUsageSampled))
+        return Result<TextureH>::fail("vulkan: no BC7 textures for this use");
     VkImageUsageFlags usage = 0;
     if (desc.format == TextureFormat::D24S8) {
         if (desc.usage & kUsageDepthStencilTarget) usage |= VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
@@ -1935,6 +2020,7 @@ Result<ShaderH> VulkanDevice::createShader(const ShaderDesc& desc) {
     VkDevice dev = device_;
     const std::uint64_t hash = pipeline_store::hash64(std::span<const std::uint32_t>(used));
     auto code = std::make_shared<const std::vector<std::uint32_t>>(std::move(used));
+    liveShaders_.insert(hash);
     s.module =
         std::shared_ptr<ShaderModule>(new ShaderModule{module, hash, std::move(code)}, [this, dev](ShaderModule* m) {
             const VkShaderModule handle = m->module;
@@ -2046,6 +2132,10 @@ Result<PipelineH> VulkanDevice::createPipeline(const PipelineDesc& desc) {
     auto made = makePipe(desc);
     if (!made) return Result<PipelineH>::fail(made.error());
     VkPipe& p = made.value();
+    if (preparing_) {
+        queueVariants(p);
+        return Result<PipelineH>::ok(pipelines_.add(std::move(p)));
+    }
     // Bake the declared formats now: an error shows at creation, as on the other backends.
     const VkFormat color = textureFormat(desc.colorFormat);
     const VkFormat depth = desc.hasDepthStencil ? textureFormat(desc.depthStencilFormat) : VK_FORMAT_UNDEFINED;
@@ -2174,7 +2264,7 @@ VkPipeline VulkanDevice::variant(VkPipe& p, VkFormat color, VkFormat depth, int 
             return VK_NULL_HANDLE;
         }
     }
-    notePipeline(key, std::move(bytes), recipe, p);
+    notePipeline(key, std::move(bytes), recipe, stageCode(p));
     shared_[key] = {pipeline, 1};
     p.variants.push_back({color, depth, pipeline, key, rotation});
     return pipeline;
@@ -2187,21 +2277,6 @@ constexpr const char* kCacheFile = "vulkan.cache";
 constexpr const char* kManifestFile = "vulkan.manifest";
 constexpr Uint64 kStoreQuietMs = 5000;  // a save waits this long after the last new pipeline
 constexpr Uint64 kBuildLogMs = 5000;
-
-std::array<vkn::SpirvCode, vkn::GraphicsRecipe::kStages> stageCode(const VkPipe& p) {
-    using R = vkn::GraphicsRecipe;
-    std::array<vkn::SpirvCode, R::kStages> code{};
-    auto put = [&](R::Stage st, const std::shared_ptr<ShaderModule>& m) {
-        if (m) code[st] = m->code;
-    };
-    put(R::kTask, p.task);
-    put(R::kMesh, p.mesh);
-    put(R::kVertex, p.vs);
-    put(R::kTessControl, p.tcs);
-    put(R::kTessEval, p.tes);
-    put(R::kFragment, p.fs);
-    return code;
-}
 }  // namespace
 
 void VulkanDevice::loadPipelineStore() {
@@ -2255,6 +2330,24 @@ void VulkanDevice::startPrewarm() {
         shader_log(0, "[GPU] pipeline prewarm: off (shader_prewarm = 0)");
         return;
     }
+    for (const pipeline_store::Recipe& entry : earlier_.recipes) {
+        manifestKeys_.insert(entry.key());
+        if (const auto recipe = vkn::GraphicsRecipe::decode(entry.bytes))
+            drawnInto_[recipe->shape()].insert({recipe->color, recipe->depth, static_cast<int>(recipe->preRotate)});
+    }
+    // Without a valid cache each is a full compile, and after an update many name shaders the game no longer has:
+    // endPreparation() queues those that are still true.
+    if (!cacheValid_) {
+        manifestWaits_ = true;
+        shader_log(0, "[GPU] pipeline prewarm: no valid cache, full builds on " + std::to_string(threads) + " threads");
+        return;
+    }
+    const std::uint32_t queued = queueManifest(earlier_);
+    shader_log(0, "[GPU] pipeline prewarm: " + std::to_string(queued) + " pipelines of the manifest on " +
+                      std::to_string(threads) + " threads");
+}
+
+std::uint32_t VulkanDevice::queueManifest(const pipeline_store::Manifest& manifest) {
     using R = vkn::GraphicsRecipe;
     auto attachable = [&](VkFormat f, VkFormatFeatureFlags need) {
         if (f == VK_FORMAT_UNDEFINED) return true;
@@ -2262,10 +2355,11 @@ void VulkanDevice::startPrewarm() {
         vkGetPhysicalDeviceFormatProperties(physical_, f, &fp);
         return (fp.optimalTilingFeatures & need) == need;
     };
+    std::uint32_t queued = 0;
     std::unordered_map<std::uint64_t, vkn::SpirvCode> code;
-    for (const auto& [hash, words] : earlier_.shaders)
+    for (const auto& [hash, words] : manifest.shaders)
         code.emplace(hash, std::make_shared<const std::vector<std::uint32_t>>(words));
-    for (const pipeline_store::Recipe& entry : earlier_.recipes) {
+    for (const pipeline_store::Recipe& entry : manifest.recipes) {
         const std::optional<R> recipe = R::decode(entry.bytes);
         if (!recipe) continue;
         if ((recipe->shader[R::kTessControl] || recipe->shader[R::kTessEval]) && !tessellation_) continue;
@@ -2276,6 +2370,7 @@ void VulkanDevice::startPrewarm() {
         vkn::PipelineWarmer::Job job;
         job.key = entry.key();
         job.recipe = *recipe;
+        job.cold = !cacheValid_ || !manifestKeys_.contains(job.key);
         bool complete = true;
         for (std::uint32_t st = 0; st < R::kStages; ++st) {
             if (!recipe->shader[st]) continue;
@@ -2287,23 +2382,22 @@ void VulkanDevice::startPrewarm() {
         }
         if (!complete) continue;
         job.target = buildTarget(*recipe);
-        if (warmer_.add(std::move(job))) ++prewarmQueued_;
+        if (warmer_.add(std::move(job))) ++queued;
     }
-    shader_log(0, "[GPU] pipeline prewarm: " + std::to_string(prewarmQueued_) + " pipelines of the manifest on " +
-                      std::to_string(threads) + " threads" + (cacheValid_ ? "" : " (no valid cache: full builds)"));
+    return queued;
 }
 
 void VulkanDevice::notePipeline(std::uint64_t key, std::vector<std::uint8_t> bytes, const vkn::GraphicsRecipe& recipe,
-                                const VkPipe& p) {
+                                const StageCode& code) {
     if (storeDir_.empty()) return;
     std::lock_guard<std::mutex> lock(storeMutex_);
     if (!createdKeys_.insert(key).second) return;
     pipeline_store::Recipe entry;
     entry.bytes = std::move(bytes);
     entry.shaders = recipe.shaders();
-    for (const std::shared_ptr<ShaderModule>* m : {&p.task, &p.mesh, &p.vs, &p.tcs, &p.tes, &p.fs}) {
-        if (*m && (*m)->code && !created_.shaders.contains((*m)->hash))
-            created_.shaders.emplace((*m)->hash, *(*m)->code);
+    for (std::uint32_t st = 0; st < vkn::GraphicsRecipe::kStages; ++st) {
+        if (code[st] && !created_.shaders.contains(recipe.shader[st]))
+            created_.shaders.emplace(recipe.shader[st], *code[st]);
     }
     created_.recipes.push_back(std::move(entry));
     storeDirty_ = true;
@@ -2311,7 +2405,8 @@ void VulkanDevice::notePipeline(std::uint64_t key, std::vector<std::uint8_t> byt
 }
 
 void VulkanDevice::savePipelineStore(bool wait) {
-    if (storeDir_.empty() || !pipelineCache_ || !storeReady_) return;
+    // While the manifest waits the files on disk stay as they are: the next start then builds what this one did not.
+    if (storeDir_.empty() || !pipelineCache_ || !storeReady_ || manifestWaits_) return;
     if (!wait && (saving_.exchange(true) || !warmer_.running())) {
         if (!warmer_.running()) saving_ = false;
         return;
@@ -2324,6 +2419,7 @@ void VulkanDevice::savePipelineStore(bool wait) {
     }
     auto work = [this, snapshot = std::move(snapshot), wait]() {
         std::lock_guard<std::mutex> lock(saveMutex_);
+        const std::vector<std::uint64_t> unbuilt = warmer_.unbuilt();
         std::size_t size = 0;
         bool cacheOk = false;
         if (vkGetPipelineCacheData(device_, pipelineCache_, &size, nullptr) == VK_SUCCESS && size > 0 &&
@@ -2335,7 +2431,9 @@ void VulkanDevice::savePipelineStore(bool wait) {
                                                             pipeline_store::pack_cache(storeId_, data));
             }
         }
-        const pipeline_store::Manifest merged = pipeline_store::merge(earlier_, snapshot);
+        // A recipe in the manifest is a pipeline in the cache.
+        const pipeline_store::Manifest merged = pipeline_store::merge(pipeline_store::without(earlier_, unbuilt),
+                                                                      pipeline_store::without(snapshot, unbuilt));
         const bool manifestOk =
             pipeline_store::write_file_atomic(storeDir_ / kManifestFile, pipeline_store::pack_manifest(merged));
         if (!cacheOk || !manifestOk)
@@ -2350,7 +2448,7 @@ void VulkanDevice::savePipelineStore(bool wait) {
 
 void VulkanDevice::pipelineStoreFrame() {
     const Uint64 now = SDL_GetTicks();
-    if (prewarmQueued_ > 0 && !prewarmLogged_) {
+    if (prepared_ && !prewarmLogged_) {
         const vkn::PipelineWarmer::Progress pr = warmer_.progress();
         if (pr.finished >= pr.queued) {
             prewarmLogged_ = true;
@@ -2362,7 +2460,7 @@ void VulkanDevice::pipelineStoreFrame() {
                           pr.failed);
             shader_log(0, line);
             // The cache now holds what the workers built, taken or not.
-            if (!cacheValid_ && !storeDir_.empty()) {
+            if (pr.cold > 0 && !storeDir_.empty()) {
                 storeDirty_ = true;
                 lastNewPipelineMs_ = now;
             }
@@ -2381,32 +2479,83 @@ void VulkanDevice::pipelineStoreFrame() {
     if (storeDirty_ && !saving_ && now - lastNewPipelineMs_ >= kStoreQuietMs) savePipelineStore(false);
 }
 
+void VulkanDevice::queueVariant(const VkPipe& p, VkFormat color, VkFormat depth, int rotation) {
+    vkn::PipelineWarmer::Job job;
+    job.recipe = recipeFor(p, color, depth, rotation);
+    std::vector<std::uint8_t> bytes = job.recipe.encode();
+    job.key = pipeline_store::hash64(bytes);
+    if (shared_.contains(job.key)) return;
+    job.cold = !cacheValid_ || !manifestKeys_.contains(job.key);
+    job.code = stageCode(p);
+    job.target.layout = p.layout;
+    job.target.renderPass = passApi_.compatiblePass(color, depth);
+    notePipeline(job.key, std::move(bytes), job.recipe, job.code);
+    warmer_.add(std::move(job));
+}
+
 void VulkanDevice::preparePipeline(const PipelineDesc& desc) {
     if (!desc_.pipelinePrewarm || !warmer_.running()) return;
     auto made = makePipe(desc);
     if (!made) return;
-    const VkPipe& p = made.value();
-    const VkFormat color = textureFormat(desc.colorFormat);
-    const VkFormat depth = desc.hasDepthStencil ? textureFormat(desc.depthStencilFormat) : VK_FORMAT_UNDEFINED;
-    vkn::PipelineWarmer::Job job;
-    job.recipe = recipeFor(p, color, depth);
-    job.key = pipeline_store::hash64(job.recipe.encode());
-    {
-        std::lock_guard<std::mutex> lock(storeMutex_);
-        if (createdKeys_.contains(job.key)) return;
+    if (preparing_) {
+        queueVariants(made.value());
+        return;
     }
-    job.code = stageCode(p);
-    job.target.layout = p.layout;
-    job.target.renderPass = passApi_.compatiblePass(color, depth);
-    warmer_.add(std::move(job));
+    queueVariant(made.value(), textureFormat(desc.colorFormat),
+                 desc.hasDepthStencil ? textureFormat(desc.depthStencilFormat) : VK_FORMAT_UNDEFINED);
+}
+
+bool VulkanDevice::beginPreparation(TextureFormat sceneColor) {
+    if (!desc_.pipelinePrewarm || !warmer_.running()) return false;
+    preparing_ = true;
+    sceneColor_ = textureFormat(sceneColor);
+    return true;
+}
+
+void VulkanDevice::queueVariants(const VkPipe& p) {
+    const VkFormat color = textureFormat(p.desc.colorFormat);
+    const VkFormat depth = p.desc.hasDepthStencil ? textureFormat(p.desc.depthStencilFormat) : VK_FORMAT_UNDEFINED;
+    queueVariant(p, color, depth);
+    if (p.desc.colorFormat == TextureFormat::RGBA8) {
+        queueVariant(p, sceneColor_, depth);
+        // The passes over the finished picture end in the window's image.
+        if (!p.desc.hasDepthStencil && swapFormat_ != VK_FORMAT_UNDEFINED) queueVariant(p, swapFormat_, depth);
+    }
+    // The manifest already says where an earlier run drew with these very shaders. Changed ones are drawn where the
+    // pipelines of the same shape were.
+    const vkn::GraphicsRecipe declared = recipeFor(p, color, depth);
+    if (manifestKeys_.contains(pipeline_store::hash64(declared.encode()))) return;
+    if (const auto it = drawnInto_.find(declared.shape()); it != drawnInto_.end())
+        for (const Attachments& a : it->second) queueVariant(p, a.color, a.depth, a.rotation);
+}
+
+void VulkanDevice::endPreparation() {
+    if (!preparing_) return;
+    preparing_ = false;
+    prepared_ = true;
+    if (manifestWaits_) {
+        const std::size_t before = earlier_.recipes.size();
+        {
+            std::lock_guard<std::mutex> lock(saveMutex_);
+            earlier_ = pipeline_store::with_shaders(earlier_, liveShaders_);
+        }
+        manifestWaits_ = false;
+        queueManifest(earlier_);
+        if (before > earlier_.recipes.size())
+            shader_log(0, "[GPU] pipeline prewarm: " + std::to_string(before - earlier_.recipes.size()) +
+                              " pipelines of shaders the game no longer has were dropped");
+    }
+    const vkn::PipelineWarmer::Progress pr = warmer_.progress();
+    shader_log(0, "[GPU] pipeline prewarm: " + std::to_string(pr.queued) + " pipelines wanted, " +
+                      std::to_string(pr.cold) + " not in the cache");
 }
 
 PipelineWarmup VulkanDevice::pipelineWarmup() const {
     const vkn::PipelineWarmer::Progress pr = warmer_.progress();
     PipelineWarmup w;
-    w.total = pr.queued;
-    w.done = std::min(pr.finished, pr.queued);
-    w.fresh = !cacheValid_ && prewarmQueued_ > 0;
+    w.total = pr.cold;
+    w.done = std::min(pr.coldFinished, pr.cold);
+    w.cacheValid = cacheValid_;
     return w;
 }
 
@@ -2503,6 +2652,7 @@ bool VulkanDevice::allocHost(Ring& ring, VkBufferUsageFlags usage, VkDeviceSize 
     ring.current = index;
     ring.offset = offset + size;
     ring.used = true;
+    ring.chunks[index].touched = true;
     out->chunk = index;
     out->offset = offset;
     out->ptr = ring.chunks[index].mapped + offset;
@@ -3082,11 +3232,12 @@ void VulkanList::uploadTextureLevel(TextureH texture, std::uint32_t level, const
                                     std::span<const std::byte> pixels) {
     VkTexture* t = dev_.textures_.get(texture);
     if (!t || t->swapchain || rect.w <= 0 || rect.h <= 0 || level >= t->desc.mipLevels) return;
-    const VkDeviceSize size = VkDeviceSize(rect.w) * VkDeviceSize(rect.h) * bytesPerTexel(t->desc.format);
+    const VkDeviceSize size =
+        pixelBytes(t->desc.format, static_cast<std::uint32_t>(rect.w), static_cast<std::uint32_t>(rect.h));
     if (pixels.size() < size) return;
     Slice s;
     if (!dev_.allocHost(dev_.frame().staging, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, kStagingChunk, size, 16, 0, &s)) return;
-    std::memcpy(s.ptr, pixels.data(), size);
+    parallel_copy(s.ptr, pixels.data(), size);
     dev_.textureUploadBytes_ += size;
     ++dev_.counts_.textureUploads;
     dev_.counts_.uploadBytes += size;

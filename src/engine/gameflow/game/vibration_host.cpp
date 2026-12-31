@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "audio/game/game_sound_driver.h"
 #include "engine/app/pc_paths.h"
 #include "engine/game_state/session.h"
 #include "engine/gameflow/flow_data.h"
@@ -79,6 +80,19 @@ int named_step(const char* name) {
     return step;
 }
 
+// Each time the heartbeat's motor starts, the pad's own speaker gives the stroke too.
+void sound_heartbeat() {
+    static const int step = named_step("Heartbeat1");
+    static bool was_beating = false;
+    const std::vector<gf::VibrationStep>& steps = scripts().steps();
+    const bool beating = step >= 0 && static_cast<std::size_t>(step) < steps.size() &&
+                         vibration().driving(steps[static_cast<std::size_t>(step)].id);
+    if (beating && !was_beating) {
+        sh::audio::pad_heartbeat();
+    }
+    was_beating = beating;
+}
+
 gf::MotorWeaponRumble& motor_rumble() {
     static gf::MotorWeaponRumble r;
     return r;
@@ -98,8 +112,10 @@ std::int32_t Vibration_Update(void) {
         vibration().set_scripts(&scripts());
     }
     GamePad pad;
-    return vibration().update(pad, sh::game::session().game.settings.vibration != 0,
-                              static_cast<std::uint32_t>(link::vblanks()));
+    const int effects = vibration().update(pad, sh::game::session().game.settings.vibration != 0,
+                                           static_cast<std::uint32_t>(link::vblanks()));
+    sound_heartbeat();
+    return effects;
 }
 
 void Vibration_Play(std::int32_t step) {

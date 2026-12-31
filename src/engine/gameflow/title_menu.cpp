@@ -20,7 +20,8 @@ bool kind_from(std::string_view name, TitleEntryKind& out) {
         TitleEntryKind kind;
     } kKinds[] = {{"load", TitleEntryKind::Load},       {"continue", TitleEntryKind::Continue},
                   {"new_game", TitleEntryKind::NewGame}, {"options", TitleEntryKind::Options},
-                  {"exit", TitleEntryKind::Exit},         {"menu", TitleEntryKind::Menu}};
+                  {"exit", TitleEntryKind::Exit},         {"menu", TitleEntryKind::Menu},
+                  {"web", TitleEntryKind::Web}};
     for (const auto& k : kKinds) {
         if (k.name == name) {
             out = k.kind;
@@ -62,7 +63,7 @@ bool number(const json::Value& obj, std::string_view key, int lo, int hi, int& o
 // An entry kind that is always listed (the others depend on saves).
 bool always_shown(TitleEntryKind k) {
     return k == TitleEntryKind::NewGame || k == TitleEntryKind::Options || k == TitleEntryKind::Exit ||
-           k == TitleEntryKind::Menu;
+           k == TitleEntryKind::Menu || k == TitleEntryKind::Web;
 }
 
 }  // namespace
@@ -95,7 +96,7 @@ Result<TitleMenuData> TitleMenuData::parse(std::string_view json_text) {
         if (!text(item, "label", e.label, error) || !number(item, "offset_x", 0, 320, e.offset_x, error) ||
             !text(item, "sound", e.sound, error) || !text(item, "next", e.next, error) ||
             !text(item, "next_alt", e.next_alt, error) || !text(item, "menu", e.menu, error) ||
-            !text(item, "shown_if", e.shown_if, error)) {
+            !text(item, "url", e.url, error) || !text(item, "shown_if", e.shown_if, error)) {
             return R::fail("title_menu.json: " + error);
         }
         if (e.label.empty()) {
@@ -103,6 +104,10 @@ Result<TitleMenuData> TitleMenuData::parse(std::string_view json_text) {
         }
         if (e.kind == TitleEntryKind::Menu && e.menu.empty()) {
             return R::fail("title_menu.json: " + at(item, "an entry of kind menu needs a \"menu\""));
+        }
+        // Only web pages: the system would also start a program or open a file by its address.
+        if (e.kind == TitleEntryKind::Web && !e.url.starts_with("https://")) {
+            return R::fail("title_menu.json: " + at(item, "an entry of kind web needs an https:// \"url\""));
         }
         out.entries.push_back(std::move(e));
     }
@@ -591,6 +596,11 @@ void TitleMenu::pick(TitleHost& host) {
         if (host.open_menu(e.menu)) host.play_sound(e.sound);
         return;
     }
+    if (e.kind == TitleEntryKind::Web) {
+        host.play_sound(e.sound);
+        host.open_web_page(e.url);
+        return;
+    }
     host.stay_in_title();
     if (host.state_step() != 1) {
         host.set_state_step(1);
@@ -622,6 +632,7 @@ void TitleMenu::pick(TitleHost& host) {
         quit_ = true;
         break;
     case TitleEntryKind::Menu:
+    case TitleEntryKind::Web:
         break;
     }
 }

@@ -41,6 +41,7 @@ constexpr int kRunForward = 2;
 constexpr int kRunRight = 6;
 constexpr int kRunLeft = 7;
 constexpr int kRunJumpBackward = 13;
+constexpr int kFirstAim = 19;  // from here up the weapon is out: aiming, the attack, the reload
 constexpr int kAimStartTargetLock = 22;
 constexpr int kAimTargetLockSwitch = 23;
 constexpr int kAttack = 25;

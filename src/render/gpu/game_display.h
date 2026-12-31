@@ -7,8 +7,10 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 #include "render/draw2d/draw2d.h"
+#include "render/draw3d/draw3d.h"
 #include "render/frame/frame.h"
 #include "render/gpu/gpu_types.h"
 #include "render/gpu/split_builder.h"
@@ -39,6 +41,8 @@ void swap_buffers();
 // The layers drawn next are the last presented frame's, drawn again (a frame between two game updates): the
 // frame's depth maximum is the one they were first drawn with.
 void set_presenting_again(bool again);
+// The camera the next frames show against the one the last update drew with; nullopt: the same one.
+void set_view_change(const std::optional<sh::draw3d::ViewChange>& change);
 // The buffer being built (0 or 1).
 int active_buffer();
 // Clears the background of the buffer being built to (r, g, b) from now on.

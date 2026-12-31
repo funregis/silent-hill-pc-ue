@@ -148,6 +148,10 @@ public:
     PrimRenderer(const PrimRenderer&) = delete;
     PrimRenderer& operator=(const PrimRenderer&) = delete;
 
+    // Queues the pipelines the frames of play draw with, where the backend builds ahead (RENDER.md section 2.2d):
+    // every blend mode writing and testing the mask, flat and depth-tested.
+    void preparePipelines();
+
     Result<void> uploadVertices(CommandList& cmd, std::span<const PrimVertex> vertices);
     // The ramp of `fog` into fogRamp(), only when its bytes changed. Outside a render pass.
     void uploadFogRamp(CommandList& cmd, const FogRampUniforms& fog);

@@ -1,6 +1,6 @@
 # Building
 
-How to build Silent Hill PC from source on Linux and macOS, and for Windows and Android. Nothing is installed into the system by the build or by any script of the project: sources of dependencies that are not vendored in `third_party/` are fetched at pinned tags and commits into `third_party/deps/` (ignored by git), and built there.
+How to build Silent Hill PC from source on Linux and macOS, and for Windows, Android and PlayStation 5 homebrew. Nothing is installed into the system by the build or by any script of the project: sources of dependencies that are not vendored in `third_party/` are fetched at pinned tags and commits into `third_party/deps/` (ignored by git), and built there.
 
 The commands below are the ones the CI runs ([.github/workflows/](../.github/workflows/)). How to run the checks after a build: [DEVELOPMENT.md](DEVELOPMENT.md), section 4.
 
@@ -182,6 +182,8 @@ python3 -I tools/ci/check_package.py check dist/SilentHillPC-dev-macos-arm64.tar
 tools/ci/package_dmg.sh dist/SilentHillPC-dev-macos-arm64.tar.gz dist
 ```
 
+A Mac also builds for the other CPU: set `SH_MACOS_ARCH` (`arm64` or `x86_64`) for all the commands above and add `-DCMAKE_TOOLCHAIN_FILE=cmake/toolchains/macos.cmake` to the configure line. CI makes the Apple silicon package this way on an Intel runner, so its tests do not run there: a change that concerns arm64 wants a try on such a Mac.
+
 `package_dmg.sh` turns the checked package into what Mac users install: `Silent Hill PC.app` (the binaries and dylibs in `Contents/MacOS`, everything else in `Contents/Resources`, the icon made from `assets/icon/master.png`) in `SilentHillPC-<version>-macos-<cpu>.dmg` beside an *Applications* link. A bundle cannot be written to, so the game started from it keeps its root (`config.cfg`, `gamedata/` with the import, `.savegames/`, `logs/`, `mods/`) in `~/Library/Application Support/Silent Hill PC/` and copies the bundle's resources there once per build (`src/engine/app/app_bundle.h`; `PcPaths_BinDir` is where the binaries are, `PcPaths_ResourceDir` the read-only files).
 
 Without a certificate the app is signed ad hoc and not notarized: macOS refuses a downloaded copy once, until *Open Anyway* in *System Settings > Privacy & Security* (or `xattr -dr com.apple.quarantine` on it). With an Apple Developer ID the workflow signs with the hardened runtime and notarizes: set the repository secrets `MACOS_CERTIFICATE_P12` (the base64 of the exported "Developer ID Application" certificate), `MACOS_CERTIFICATE_PASSWORD`, `MACOS_SIGN_IDENTITY` (its name, `Developer ID Application: <name> (<team>)`), and for notarization `MACOS_NOTARY_APPLE_ID`, `MACOS_NOTARY_TEAM_ID` and `MACOS_NOTARY_PASSWORD` (an app-specific password). Locally the same comes from `SH_MACOS_SIGN_IDENTITY` and `SH_NOTARY_*`.
@@ -195,7 +197,7 @@ Without a certificate the app is signed ad hoc and not notarized: macOS refuses 
 
 ## 4. Packages
 
-`tools/ci/package.sh <build> <linux|windows|macos> <version> [<out dir>]` writes `SilentHillPC-<version>-<platform>-<cpu>.tar.gz` (Linux, macOS) or `.zip` (Windows); `<cpu>` is `x86_64`, on macOS the build's (`arm64` or `x86_64`; CI builds both, the Intel one natively on an Intel runner): the executable, `sh-import`, the libraries, `assets/`, `config.default.cfg` (the game copies it to `config.cfg` when there is none, so unpacking over an older release keeps the settings), the licenses and `gamedata/` strictly from the files tracked by git. It follows the import tables of every binary to decide which libraries go in, and refuses to write a package in which an imported library is missing or anything disc-derived is present. `python3 -I tools/ci/check_package.py check <archive> <linux|windows|macos> --run` checks a package unpacked into an empty directory. Releases: [DEVELOPMENT.md](DEVELOPMENT.md), section 5.
+`tools/ci/package.sh <build> <linux|windows|macos> <version> [<out dir>]` writes `SilentHillPC-<version>-<platform>-<cpu>.tar.gz` (Linux, macOS) or `.zip` (Windows); `<cpu>` is `x86_64`, on macOS the build's (`arm64` or `x86_64`; CI builds both on an Intel runner): the executable, `sh-import`, the libraries, `assets/`, `config.default.cfg` (the game copies it to `config.cfg` when there is none, so unpacking over an older release keeps the settings), the licenses and `gamedata/` strictly from the files tracked by git. It follows the import tables of every binary to decide which libraries go in, and refuses to write a package in which an imported library is missing or anything disc-derived is present. `python3 -I tools/ci/check_package.py check <archive> <linux|windows|macos> --run` checks a package unpacked into an empty directory. Releases: [DEVELOPMENT.md](DEVELOPMENT.md), section 5.
 
 ## 5. Android
 
@@ -251,3 +253,52 @@ adb shell touch /sdcard/Android/data/io.github.keklick1337.silenthillpc/files/pe
 ```
 
 With the profiler overlay on (Options > Interface > Performance Overlay > Profiler, or `fps_profiler = 1`) the overlay shows the same counts (`Passes`, `Binds`) and the capture's countdown. `SH_VK_NO_MERGE=1` in the environment of a desktop run turns off the backend's pass merging and hoisted uploads ([RENDER.md](RENDER.md) 2.2a), to compare the counts and the picture.
+
+## 6. PlayStation 5 (homebrew)
+
+For a console that runs homebrew, with the free tools of [ps5-payload-dev](https://github.com/ps5-payload-dev); nothing here uses or needs Sony's development kit. The installed title of section 6.4 has been started on a console with firmware 13.60; the program for a launcher (6.2, 6.3) compiles and links but **has not been run on one yet**.
+
+### 6.1 Requirements
+
+- Linux with CMake, Ninja, `git`, `curl`, `zip`, Python 3, clang, lld and llvm 15 or newer (the SDK's compiler wrappers run the host's), glslang or glslc.
+- About 1.5 GB for the SDK, which `tools/ps5-deps/fetch.sh` downloads (pinned by SHA-256) into `third_party/deps/ps5-sdk/`.
+
+### 6.2 Build
+
+```sh
+bash tools/ps5/build.sh dev            # .tmp/ps5-dist/SilentHillPC-dev-ps5.zip
+```
+
+The zip holds one folder, `SilentHillPC-ue/`: `eboot.elf` (the game), `libvulkan.so.1` (Mesa's RADV for the console), `homebrew.js` and `sce_sys/icon0.png` for the launcher, the repository's base data, `config.default.cfg` with the console's picture, the licenses. `tools/ps5/check_imports.py` refuses a program that imports a function the console's modules do not export.
+
+### 6.3 On the console
+
+1. Import the disc with the game on a computer: the console's build has no file picker. Copy that `gamedata/` (and `mods/`, `.savegames/` when wanted) over the folder's own.
+2. Copy `SilentHillPC-ue/` to `/data/homebrew/` or to `homebrew/` on a USB drive.
+3. With [ps5-payload-websrv](https://github.com/ps5-payload-dev/websrv) running, open `http://<console>:8080` (or its launcher on the console) and choose Silent Hill.
+4. The log is `logs/silenthill-<time>.log` in the game's folder. A start that ends before the log exists says why in the kernel log ([klogsrv](https://github.com/ps5-payload-dev/klogsrv)).
+
+What differs from the desktop build:
+
+- Vulkan only, through SDL's video driver of `tools/ps5-deps/sdl/`: one 3840x2160 screen at 60 Hz, in step. `width` and `height` are the scene's size, scaled to the screen. Ray tracing is off. The rows of *Options > Graphics* that cannot change there (window mode, V-Sync, present mode, renderer, HDR output, split screen layout, ray tracing) are dimmed.
+- Memory and thread stacks come from direct memory, the pool the GPU uses too (`cmake/ps5.cmake`).
+- Sound goes through SDL3 (AudioOut), the pad through ScePad as a DualSense; the CREATE button belongs to the console, so the touch pad's click takes its place. The pad's speaker has an output of its own there (`pad_speaker` works as on a computer); the haptics are the ordinary vibration.
+- No multiplayer, no mp4 movies of mods, no update check, no second window for split screen by process, and the quick setup is skipped. A restart that a setting asks for has to be done by hand.
+
+### 6.4 As an installed title (fpkg)
+
+An icon on the home screen needs a title: a fake-signed `eboot.bin` in a package, for a console whose jailbreak installs packages of its firmware. `tools/ps5/title/link.sh` links the objects of section 6.2 again as one, with a Mesa RADV inside the program, since a title loads no library of its own.
+
+The *Build PS5* workflow (`.github/workflows/build-ps5.yml`) does steps 1 to 3 on every push and offers the folder as its artifact, `SilentHillPC-ps5`; how a player makes the package from it is in [its README](../tools/ps5/title/kit/README.txt). By hand, after section 6.2:
+
+1. `bash tools/ps5/title/deps.sh` builds what comes from [PS5_Vulkan](https://github.com/mihawk-99/PS5_Vulkan) and [PS5_Mesa](https://github.com/mihawk-99/PS5_Mesa), pinned, in `third_party/deps/ps5-title/`. Beyond section 6.1 it needs meson 1.4 or newer, rsync, flex, bison, mako, and LLVM 18's development packages with libclc, the SPIR-V translator and compiler-rt (the workflow lists Ubuntu's).
+2. `bash tools/ps5/title/link.sh third_party/deps/ps5-title/PS5_Vulkan .tmp/ps5-dist/SilentHillPC-dev-ps5/SilentHillPC-ue <out>` makes `<out>/PPSA91999/`.
+3. `bash tools/ps5/title/kit.sh <out> dev` adds the packing tool for Windows (.NET SDK 9 or newer), `make-fpkg.bat` and the instructions.
+4. On Windows, drop the PC game's folder on `make-fpkg.bat`. Elsewhere, copy the imported `gamedata/` into that folder, without replacing files, and pack it on your own machine with `ultrapkg-tool` of [ps5-ultrapack](https://github.com/knutwurst/ps5-ultrapack) (`16e1ffb41345`, .NET SDK 9 or newer). A package with imported data holds the game's files: it is for the console of whoever owns the disc and is not to be passed on.
+
+```sh
+ultrapkg-tool build <out>/PPSA91999 <pkg dir> --content-id UP9000-PPSA91999_00-SILENTHILLPC0000 \
+    --title-id PPSA91999 --title "Silent Hill PC UE" --no-ampr-index
+```
+
+A package is read-only. `tools/ps5/title/title_files.c` gives the game one folder made of two: what it writes (settings, saves, logs, caches) goes to `/download0/silenthill`, 1 GB kept for the title and **removed with it**, and what is not there is read from the package. The journal also goes to the kernel log, as `/download0` is not reached from outside.

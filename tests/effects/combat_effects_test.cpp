@@ -3,6 +3,7 @@
 
 #include "engine/effects/combat_effects.h"
 
+#include "engine/effects/effect_view.h"
 #include "formats/common/json.h"
 #include "framework/sh_test.h"
 
@@ -50,6 +51,9 @@ public:
     std::int32_t option = 0;
     std::optional<fx::FlashPlace> place;
     int flash_quads = 0;
+    std::vector<std::array<fx::Vec3s, 4>> ground_quads;  // the corners of each quad laid on the ground
+    std::vector<std::int32_t> set_backs;
+    int behind_x = INT16_MIN;  // what lies left of it is behind the eye
 
     FakeHost() { v.screen_distance = 512; }
 
@@ -71,7 +75,9 @@ public:
     void play_landing_sound(const fx::Vec3&) override {}
     std::int32_t darkness(std::int32_t, std::int32_t, std::int32_t) override { return 0; }
     const fx::SlotView& view() override { return v; }
-    fx::ScreenPoint project(const fx::Vec3s& r) override { return {r.x, r.z, depth}; }
+    fx::ScreenPoint project(const fx::Vec3s& r) override {
+        return {r.x, r.z, r.x < behind_x ? 0 : depth};
+    }
     void project_corners(const fx::Vec3s r[4], fx::ScreenPoint out[4]) override { project_quad(r, out); }
     int slot_count() override { return static_cast<int>(table.size()); }
     fx::EffectSlot load(int s) override { return table[static_cast<std::size_t>(s)]; }
@@ -129,7 +135,26 @@ public:
         flash_quads++;
         emit_quad(p, bucket, true);
     }
+    void emit_ground_quad(const sh::draw3d::Polygon& p, const fx::Vec3s c[4], std::int32_t bucket,
+                          std::int32_t set_back) override {
+        ground_quads.push_back({c[0], c[1], c[2], c[3]});
+        set_backs.push_back(set_back);
+        emit_quad(p, bucket, false);
+    }
 };
+
+// A puddle of half size 20 units on the ground at (x, z) in the view's units (the fake projects them to the screen).
+fx::EffectSlot puddle_at(std::int32_t x, std::int32_t z) {
+    fx::EffectSlot s;
+    s.kind = fx::combat_kind::kBloodDrop;
+    s.flags = 2;
+    s.x = x * 16;
+    s.z = z * 16;
+    s.b = 0xCC0;
+    fx::set_byte(s.a, 1, 10);
+    fx::set_byte(s.a, 3, 0x80);
+    return s;
+}
 
 }  // namespace
 
@@ -201,6 +226,59 @@ SH_TEST(combat_effects_drop_lands_and_releases_its_anchor) {
     host.table[1].flags = fx::kNoAnchor * 4;
     fx::CombatEffects::draw_drop(host, 1);
     SH_CHECK(host.table[1].kind == 0);
+}
+
+// A stain is drawn as long as any of it is in the picture or about to enter it, whichever corner left it first.
+SH_TEST(combat_effects_puddle_stays_while_any_of_it_shows) {
+    FakeHost host;
+    const auto drawn = [&](std::int32_t x, std::int32_t z) {
+        host.emitted.clear();
+        host.ground_quads.clear();
+        host.table[0] = puddle_at(x, z);
+        const bool answer = fx::CombatEffects::draw_drop(host, 0);
+        SH_CHECK(answer == !host.emitted.empty());
+        SH_CHECK(host.ground_quads.size() == host.emitted.size());
+        return answer;
+    };
+    SH_CHECK(drawn(0, 0));
+    for (const int side : {-1, 1}) {
+        SH_CHECK(drawn(side * 270, 0) && !drawn(side * 290, 0));
+        SH_CHECK(drawn(0, side * 230) && !drawn(0, side * 250));
+    }
+    // A wider frame shows more to the sides.
+    fx::set_screen_box_gain(54);
+    SH_CHECK(drawn(325, 0) && !drawn(345, 0));
+    fx::set_screen_box_gain(0);
+    // Not with a corner behind the eye.
+    host.behind_x = 0;
+    SH_CHECK(!drawn(10, 0) && drawn(30, 0));
+}
+
+// Every cell of a pool is laid on the ground by its own corners and goes only when all of it left the picture.
+SH_TEST(combat_effects_pool_cells_lie_on_the_ground) {
+    const auto draw = [](FakeHost& host, std::uint8_t kind, std::int32_t x) {
+        fx::EffectSlot& s = host.table[0];
+        s = {};
+        s.kind = kind;
+        s.x = x * 16;
+        s.b = 20480;  // fully spread
+        fx::set_hi16(s.a, 80);
+        fx::CombatEffects::draw_pool(host, 0);
+    };
+    FakeHost host;
+    host.lit = false;  // one layer a cell
+    draw(host, fx::combat_kind::kBodyPool, 0);
+    SH_CHECK(host.emitted.size() == 16 && host.ground_quads.size() == 16);
+    if (host.ground_quads.size() != 16) return;
+    const auto& first = host.ground_quads.front();
+    SH_CHECK(first[0].x == -80 && first[0].z == -80 && first[1].x == -40 && first[2].z == -40);
+    SH_CHECK(first[3].x == -40 && first[3].z == -40);
+    SH_CHECK(host.set_backs.front() == 12);
+    // From -364 to -204 across: the third column, whose left corners are at -284, may still show.
+    FakeHost edge;
+    edge.lit = false;
+    draw(edge, fx::combat_kind::kWoundPool, -284);
+    SH_CHECK(edge.ground_quads.size() == 8 && edge.set_backs.front() == 0);
 }
 
 SH_TEST(combat_effects_flash_blades_mirror) {

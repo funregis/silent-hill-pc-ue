@@ -55,6 +55,10 @@ void AtmospherePass::note_world(const rhi::AtmosphereInputs& in) {
     have_world_ = true;
 }
 
+void AtmospherePass::prepare_pipelines(rhi::TextureFormat color) {
+    if (wanted()) impl_->prepare(color);
+}
+
 void AtmospherePass::apply() {
     if (!have_world_) return;
     have_world_ = false;

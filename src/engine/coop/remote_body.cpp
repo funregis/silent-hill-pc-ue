@@ -22,6 +22,12 @@ std::array<std::int16_t, 4> quaternion_of(const std::int16_t m[3][3]) {
     double a[3][3];
     for (int r = 0; r < 3; ++r)
         for (int c = 0; c < 3; ++c) a[r][c] = m[r][c] / kQ12;
+    // A sized root (harry_size) is a rotation times one factor: only the rotation is wanted.
+    for (auto& row : a) {
+        const double length = std::sqrt(row[0] * row[0] + row[1] * row[1] + row[2] * row[2]);
+        if (length > 1e-6 && std::fabs(length - 1.0) > 0.02)
+            for (double& v : row) v /= length;
+    }
     double x, y, z, w;
     const double trace = a[0][0] + a[1][1] + a[2][2];
     if (trace > 0) {

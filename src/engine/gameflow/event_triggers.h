@@ -74,6 +74,7 @@ struct EventTrigger {
     std::uint8_t item = 0;           // item id an Item event waits for
     std::uint8_t state = 0;          // GameState value the event runs in (5-bit field)
     std::uint8_t param = 0;          // state parameter (message, sound, callback index, ...)
+    bool held = false;               // the host keeps it back this frame: the scan passes over it
 };
 
 // Per-game rules of the trigger scan (data of the game, supplied by the host).
@@ -108,6 +109,10 @@ struct TriggerFrame {
     // a parameter above 1 are skipped.
     bool dark_without_light = false;
     std::int32_t facing_reach = 0;    // Q12 reach of FacingPoint triggers
+    // GAMEPLAY CHANGE (easy_interact): when it is not 0, a press that no button event answers by the rules above is
+    // tried again with this reach (Q12) and this half angle (Q12 turns) to the facing shapes; item events always are.
+    std::int32_t easy_reach = 0;
+    std::int32_t easy_cone = 0;
 };
 
 // What the scan decided. Fields left empty keep the host's previous value.
@@ -156,10 +161,18 @@ public:
     // Shape tests, exposed for tests.
     bool facing_point(const TriggerFrame& frame, const TriggerPoint& p);
     static bool facing_segment(const TriggerFrame& frame, const TriggerPoint& p);
+    static bool box(const TriggerFrame& frame, const TriggerPoint& p);
     static bool oriented_box(const TriggerFrame& frame, const TriggerPoint& p);
+    // The facing shapes with easy_reach and easy_cone.
+    static bool easy_facing_point(const TriggerFrame& frame, const TriggerPoint& p);
+    static bool easy_facing_segment(const TriggerFrame& frame, const TriggerPoint& p);
 
 private:
     void clear_slots();
+    bool gates_open(const EventTrigger& ev, const EventHost& host) const;
+    static bool hidden_by_dark(const TriggerFrame& frame, const EventTrigger& ev);
+    // The nearest button event the easy forms reach, -1 none.
+    int easy_button_event(const TriggerFrame& frame, std::span<const EventTrigger> events, const EventHost& host) const;
 
     EventRules rules_{};
     std::array<ItemSlot, kItemSlots> slots_{};

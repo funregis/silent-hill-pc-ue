@@ -348,7 +348,7 @@ bool ModSettings::needs_restart() const {
 }
 
 bool ModSettings::save(std::string& err) const {
-    if (path_.empty()) return true;
+    if (path_.empty() || keep_file_) return true;
     std::ostringstream out;
     std::set<std::string, std::less<>> written;
     if (lines_.empty()) out << "# Mod settings (sh.config), written by the game. One `key = value` per line.\n";

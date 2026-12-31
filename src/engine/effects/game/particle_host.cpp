@@ -12,6 +12,7 @@
 #include <optional>
 #include <string>
 
+#include "engine/entities/game/modern_play_host.h"
 #include "engine/loader/active_map.h"
 #include "engine/app/pc_paths.h"
 #include "engine/camera/view_system.h"
@@ -273,7 +274,7 @@ extern "C" void WeaponBeam_HyperBlasterDraw(const std::int32_t* from, const std:
     fx::HyperBlasterShot shot;
     shot.from = fx::Vec3{from[0], from[1], from[2]};
     shot.origin = vec(player().position);
-    shot.range = sh::chara::game::link::attack_row(sys().combat.weapon_attack).reach_q12;
+    shot.range = sh::chara::game::link::attack_row(sys().combat.weapon_attack).reach_q12 * sh::play::gun_reach_times();
     shot.yaw = *yaw;
     shot.pitch = *pitch;
     shot.color_option = sh::items::hyper_blaster_beam_color(sh::chara::game::link::special_items_picked_up());

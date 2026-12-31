@@ -84,6 +84,11 @@ struct FrameLight {
     // A light a script gave a character to carry (sh.light.carry): part of the story, so it is shaded by every
     // renderer whatever the light settings are.
     bool carried = false;
+    // A street lamp (setting street_lamps): shaded by every renderer too, and it does what no other light does: the fog
+    // is thinner by this share on what stands in its light, and its own faces within `glow` of it shine.
+    bool street_lamp = false;
+    float clears_fog = 0;
+    float glow = 0;
 };
 
 // A flashlight a script gave a character (sh.light.carry "flashlight") beside the frame's own beam, in world units:
@@ -222,6 +227,10 @@ struct ObjectRef {
 
 // The scene item of frame.objects[i] is kObjectItem + i (cells are -1, posed meshes 0 .. prelit.size() - 1).
 inline constexpr int kObjectItem = 0x20000000;
+// The same object in two entries, so that each stands where it belongs in the frame: its solid texels alone, and its
+// semi-transparent materials' blended texels alone.
+inline constexpr int kObjectSolidItem = 0x30000000;
+inline constexpr int kObjectBlendItem = 0x40000000;
 // The scene item of the water surface: it is not drawn with the cells but at the point of the frame the console sorts
 // it to, after the lamp's glint and octagon, which it darkens (the frame's scene entry of code kWaterItem + 1).
 inline constexpr int kWaterItem = 0x10000000;
@@ -254,6 +263,9 @@ struct Frame {
     // The view depth the water surface is sorted at this frame (WaterSurface::slot in view units; 0: none).
     float water_depth = 0;
     std::vector<FrameLight> lights;
+    // Where it is dark and the street lamps shine: how far their light is seen (view units), whatever the flashlight
+    // makes of the fog. 0: the world's own fog.
+    float lamp_view = 0;
     FrameSun sun;
     // Whose body the frame's flashlight beam is held by (PrelitMesh::beam_holder), and the other flashlights.
     int beam_holder = 1;
@@ -264,6 +276,7 @@ struct Frame {
 };
 
 inline constexpr std::size_t kSceneLights = 32;
+inline constexpr std::size_t kSceneLamps = 16;  // scene.frag StreetLamps: the nearest street lamps in view
 inline constexpr std::size_t kSceneFlakes = 64;
 inline constexpr std::size_t kFlakeGrid = 16;    // scene.frag FlakeShadowSun
 inline constexpr std::size_t kFlakeList = 1024;
@@ -314,6 +327,13 @@ struct LightBlock {
     std::array<float, 4> lamp_far{};   // rgb 0..255
     std::array<float, 4> lamp_vec{};   // view axes, direction times intensity (Q12)
     std::array<float, 4> lamp_pos{};   // view space
+    // The street lamps for the fog they thin and the glow of their bulbs (scene.frag StreetLamps), with and without ray
+    // tracing; their light on the surfaces is that of any other light.
+    std::array<float, 4> street_info{};                          // x: how many, y: Frame::lamp_view
+    std::array<std::array<float, 4>, kSceneLamps> street_pos{};  // xyz, w: range
+    std::array<std::array<float, 4>, kSceneLamps> street_dir{};  // the cone's axis (zero: all around), w: outer cosine
+    std::array<std::array<float, 4>, kSceneLamps> street_look{};  // rgb, w: inner cone cosine
+    std::array<std::array<float, 4>, kSceneLamps> street_fog{};   // x: share of the fog taken off, y: glow's reach
 };
 
 // The PS1 frame state at the scene point: what the PS1 prims around the scene are drawn with.
@@ -369,10 +389,19 @@ struct LibraryModel;
 
 // The frame being described by the game (one per process; the game is single threaded).
 Frame& current_frame();
+// The map and its objects are left undrawn nearer to the eye than this view depth (view units; 0: all is drawn): the
+// third-person camera keeps its distance to Harry with a wall between them, and looks past it.
+void set_view_cut(float depth);
+float view_cut();
 // The cells and world objects of the last frame that drew the world: what stands in the world between frames.
 const std::vector<CellRef>& placed_cells();
 const std::vector<ObjectRef>& placed_objects();
 void set_file_reader(FileReader reader);
+// Where the file `relative` is on this machine as the reader would take it (mods first), empty when there is none or
+// when the reader builds it: a worker then reads the file itself. Without a query every file is read on the game's
+// thread.
+using FilePathQuery = std::function<std::string(std::string_view relative)>;
+void set_file_path_query(FilePathQuery query);
 // True when the picture the reader returned last for `relative` needs a mip chain beyond what its size asks for.
 // Without a query no texture has one for that reason.
 using MipmapQuery = std::function<bool(std::string_view relative)>;
@@ -387,6 +416,8 @@ using HiddenPieces = std::function<std::vector<std::string>()>;
 void set_hidden_pieces(HiddenPieces source);
 // A gamedata file through the reader (mods first); empty without a reader or the file.
 std::optional<std::vector<std::uint8_t>> read_scene_file(std::string_view relative);
+// Where the file query finds `relative` on this machine; empty without a query or the file.
+std::string scene_file_path(std::string_view relative);
 void set_log(LogFn log);
 void log(int level, const std::string& message);
 
@@ -415,6 +446,8 @@ void prefetch_area_files(std::span<const AreaPrefetch> files);
 // other early read: the files of the map's added world objects (a mod's furnished rooms), which find_model would
 // otherwise read on the game's thread the first frame one comes into view.
 void prefetch_model_files(std::span<const AreaPrefetch> files);
+// Whether find_model would answer without waiting for a read of `file` under way.
+bool model_file_ready(std::string_view file);
 // A map texture by gamedata path ("convert/textures/BG/X.p09.png") with its TIM palette for the STP bit; decoded on
 // first use. Null when it cannot be read (logged once).
 std::shared_ptr<const SceneTexture> find_texture(const std::string& path, int palette);
@@ -422,18 +455,49 @@ std::shared_ptr<const SceneTexture> find_texture(const std::string& path, int pa
 // frame would otherwise decode its large pictures one after another, seconds of a frozen frame. find_texture then
 // finds them.
 void prefetch_textures(std::span<const std::pair<std::string, int>> wanted);
-// The textures of `wanted` that are neither loaded nor being decoded: their pictures are read here and decoded on
-// workers, and nothing waits for them. texture_ready tells when find_texture would no longer wait: a mesh is drawn
+// The textures of `wanted` that are neither loaded nor being decoded: their pictures are read and decoded on
+// workers, and nothing waits for them. texture_ready tells when find_texture would no longer wait (false for a
+// picture whose decode did not start yet, true for one that cannot be read): a mesh is drawn
 // once all of its pictures are, a frame or a few later, instead of the game standing still while a large picture
 // decodes (a 4096x4096 one took most of a second, mip chain included).
 void start_texture_decodes(std::span<const std::pair<std::string, int>> wanted);
 bool texture_ready(const std::string& path, int palette);
 // Every frame, the cells around the player (stems, any case): the textures of those cells whose area is read and
-// that are not loaded yet are read a few per frame and decoded on workers, so a cell that comes into the drawn window
+// that are not loaded yet are found a few per frame and decoded on workers, so a cell that comes into the drawn window
 // finds them ready (prefetch_textures and find_texture take a decode under way, waiting for it if it is not done).
 void prefetch_cell_textures(std::span<const std::string> stems);
+// Every frame: the other textures of the map's cells and model files, a few at a time while nothing nearer waits,
+// until the textures held take `bytes` of set_texture_warmup (0, the start: none ahead) or the texture cache's size.
+// So a walk through a map whose pictures fit in memory reads none of them.
+void set_texture_warmup(std::size_t bytes);
+// The longest side a picture keeps (0, the start: any): a larger one is scaled down as it is decoded, for two games
+// that share one video memory. The map's pictures already loaded are read again from the next begin_map() on.
+void set_texture_side(int max_side);
+// `t` by set_texture_side.
+SceneTexture sized_texture(SceneTexture t);
+// Large pictures are packed into BC7 blocks as they are decoded, a quarter of the video memory (off at the start).
+// Pictures already decoded stay as they are.
+void set_texture_blocks(bool on);
+// The renderer's word on set_texture_blocks: the device takes such textures. Without it none is packed.
+void allow_texture_blocks(bool taken);
+// Makes the mip chain of a `mipmapped` picture ahead of its upload, packed by set_texture_blocks. For the workers.
+void prepare_levels(SceneTexture& t);
+// Lets the pixels of a picture packed by prepare_levels go: its blocks are all an upload needs, a third of the memory
+// the picture took with them. For the pictures of characters, which stay in memory and whose texels nothing reads.
+void keep_blocks_only(SceneTexture& t);
+void warm_map_textures();
+// Whether the video memory has room for them (the renderer tells; none are read before it did).
+void allow_texture_warmup(bool room);
+// A texture decoded ahead that no mesh took yet, for the renderer to upload with what the frame has left; none
+// without a texture cache.
+std::optional<std::pair<std::string, int>> next_decoded_texture();
 // Texture of posed meshes, registered with the first mesh that used the key.
 void add_prelit_texture(std::uint64_t key, int width, int height, const std::uint8_t* rgba);
+// The same with the picture already made (its mip chain too): the renderer uploads it before a mesh draws with it,
+// within the frame's budget. prelit_textures_ahead: those it has not uploaded yet.
+void add_prelit_texture(std::uint64_t key, std::shared_ptr<const SceneTexture> texture);
+std::span<const std::uint64_t> prelit_textures_ahead();
+void prelit_texture_uploaded(std::uint64_t key);
 std::shared_ptr<const SceneTexture> prelit_texture(std::uint64_t key);
 // A loaded texture's file changed: the map textures whose path `match` accepts are read
 // again at their next use and the posed-mesh texture `key` is registered again by its next mesh, texture by texture,
@@ -508,6 +572,18 @@ void begin_map();
 // the GPU, while it was drawn within the last `maps` maps and the kept textures fit in `bytes`; the longest unused go
 // first. 0 bytes keeps only what begin_map() keeps.
 void set_texture_cache(std::size_t bytes, std::uint32_t maps);
+// The device has the texture (path, palette): of a large one the store keeps a small picture for the queries that look
+// at its texels. Whole, the pictures of a mod's town filled the machine's memory a second time.
+void texture_uploaded(const std::string& path, int palette);
+// Lets a reduced texture go, so that it is read again whole: a renderer without a GPU copy needs it.
+void reread_texture(const std::string& path, int palette);
+// A renderer short of video memory let its copy go: the texture is read again at its next use.
+void drop_texture(const std::string& path, int palette);
+// What the texture takes on the device, in bytes; 0 for one not in memory.
+std::size_t texture_bytes_held(const std::string& path, int palette);
+// Another game draws on the same adapter (split screen): each keeps to a part of the video memory.
+void share_video_memory(bool shared);
+bool video_memory_shared();
 // The texture (path, palette) is in memory: a renderer keeps its GPU copy while it is.
 bool texture_resident(const std::string& path, int palette);
 // Counts the begin_map() calls that released something: the renderers then drop GPU copies of meshes that are no
@@ -523,12 +599,15 @@ public:
     SceneRenderer(const SceneRenderer&) = delete;
     SceneRenderer& operator=(const SceneRenderer&) = delete;
 
+    // Makes ahead the pipelines draw() makes on first use with the settings in force (ground_relief, model_upscaling).
+    void prepare_pipelines();
+
     // Uploads what `frame` needs and the device does not have yet. Outside a render pass.
     Result<void> prepare(rhi::CommandList& cmd, const Frame& frame);
     // Draws into the open pass; the caller set the viewport. A pass with depth (D24S8) is expected.
     // item < 0: the map cells; item >= 0: that posed mesh of frame.prelit (each is sorted into the frame on its own,
     // like the PS1 prims it replaces, so effects in front of and behind it keep their order); item >= kObjectItem:
-    // frame.objects[item - kObjectItem].
+    // frame.objects[item - kObjectItem], or one of its two halves (kObjectSolidItem, kObjectBlendItem).
     // layer: Color, or one of the flashlight shadow map's two layers of the same item from view.fs.shadowMatrix:
     // ShadowDepth takes the solid texels, ShadowTint what the blended ones let through (view.fs.shadowQ[3]: the
     // light's far plane).

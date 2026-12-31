@@ -3,7 +3,7 @@
 -- server's rooms, the page "multiplayer"; LAN: the local network's, "multiplayer.lan") with a filter line and the
 -- buttons Create, Connect, Refresh, Settings and Back; in a session both pages are the lobby. Its other pages:
 -- multiplayer.room (a room's details over the browser, Join / Cancel), multiplayer.connect (by invitation code or by
--- address), multiplayer.create and multiplayer.settings. multiplayer.pause is the session's pause menu over the running
+-- address), multiplayer.create, multiplayer.split (two players on this screen) and multiplayer.settings. multiplayer.pause is the session's pause menu over the running
 -- game (src/features/coop/coop_pause.cpp opens it). Every call goes through sh.coop (docs/coop/api.md); a page is
 -- defined again whenever what it shows changes. Texts: gamedata/text/<lang>/coop_menu.json.
 
@@ -35,10 +35,12 @@ local message    -- the answer of the last action on the root page: {key, detail
 local browse = { source = "internet", query = "" }
 local sort = { column = "ping", down = false }  -- the table's order: a column of COLUMNS, descending or not
 local chosen     -- the room of the browser the room dialog shows
-local room_message, connect_message, create_message, settings_message
+local room_message, connect_message, create_message, split_message, settings_message
 
 -- Create's choices, kept while the screen is open (and across the load screen that picks a save).
 local create = { name = "", public = true, password = "", max = 4, relay = "auto", story = "", difficulty = 0 }
+-- The same for two players on this screen.
+local split = { story = "", difficulty = 0 }
 -- Connect: by invitation code (through the master server) or by the host's address (directly, no code).
 local connect = { by = "code", code = "", address = "", password = "", asks_password = false }
 
@@ -123,7 +125,7 @@ local function percent(st)
     return st.mods_received * 100 // st.mods_bytes
 end
 
-local rebuild, define_room, define_create, define_connect, define_settings, define_pause
+local rebuild, define_room, define_create, define_split, define_connect, define_settings, define_pause
 
 -- Whether a master server is set (the build's own, or one in Settings; "off" is none).
 local function has_master()
@@ -353,6 +355,14 @@ local function browser_buttons(source)
             end,
         },
         {
+            id = "split", label = "ui.coop.split.title", help = "ui.coop.split.help", mobile = false,
+            activate = function()
+                split_message = nil
+                define_split()
+                sh.menu.enter(ID .. ".split")
+            end,
+        },
+        {
             id = "refresh", label = "ui.coop.browser.refresh", help = "ui.coop.browser.refresh.help",
             activate = function()
                 message = nil
@@ -548,6 +558,55 @@ local function relay_choices()
     return choices
 end
 
+-- What a game begins with, the same on Create and Split Screen: the story, the difficulty, a new game or a save.
+-- `choices` keeps them, `page` is the page's name, answered(message) shows what an action said.
+local function begin_rows(rows, choices, page, answered)
+    -- The base story or one of the active mods' stories; with no story mod the base one is the only choice.
+    local stories = { { value = "", label = "ui.title.main_story" } }
+    for _, s in ipairs(sh.coop.stories()) do
+        stories[#stories + 1] = { value = s.id, label = s.title }
+    end
+    rows[#rows + 1] = {
+        kind = "choice", id = "story", label = "ui.coop.story", help = "ui.coop.create.story.help", choices = stories,
+        get = function() return choices.story end,
+        set = function(v) choices.story = v end,
+    }
+    rows[#rows + 1] = {
+        kind = "choice", id = "difficulty", label = "ui.coop.difficulty", choices = difficulty_choices(),
+        get = function() return tostring(choices.difficulty) end,
+        set = function(v) choices.difficulty = tonumber(v) end,
+    }
+    local function pick()
+        local ok, err = sh.coop.pick_save(page)
+        choices.picking = ok
+        answered(answer_of(ok, err), false)
+    end
+    -- Saved game opens the game's own load screen; the save picked there comes back here.
+    rows[#rows + 1] = {
+        kind = "choice", id = "begin", label = "ui.coop.begin", help = "ui.coop.begin.help",
+        choices = {
+            { value = "new", label = "ui.coop.begin.new" },
+            { value = "saved", label = "ui.coop.begin.saved" },
+        },
+        get = function() return sh.coop.picked_save() ~= "" and "saved" or "new" end,
+        set = function(v)
+            if v == "saved" then
+                pick()
+            else
+                sh.coop.clear_picked_save()
+                answered(nil, true)
+            end
+        end,
+    }
+    if sh.coop.picked_save() ~= "" then
+        rows[#rows + 1] = note("ui.coop.begin.picked", { number = sh.coop.picked_save() }, { id = "picked" })
+        rows[#rows + 1] = {
+            kind = "action", id = "repick", label = "ui.coop.begin.repick", help = "ui.coop.begin.help",
+            activate = pick,
+        }
+    end
+end
+
 local function create_now(listed)
     local ok, err = sh.coop.host_room{
         name = create.name, public = listed, password = listed and create.password or "",
@@ -628,51 +687,10 @@ define_create = function()
             set = function(v) create.relay = v end,
         }
     end
-    -- The base story or one of the active mods' stories; with no story mod the base one is the only choice.
-    local stories = { { value = "", label = "ui.title.main_story" } }
-    for _, s in ipairs(sh.coop.stories()) do
-        stories[#stories + 1] = { value = s.id, label = s.title }
-    end
-    rows[#rows + 1] = {
-        kind = "choice", id = "story", label = "ui.coop.story", help = "ui.coop.create.story.help", choices = stories,
-        get = function() return create.story end,
-        set = function(v) create.story = v end,
-    }
-    rows[#rows + 1] = {
-        kind = "choice", id = "difficulty", label = "ui.coop.difficulty", choices = difficulty_choices(),
-        get = function() return tostring(create.difficulty) end,
-        set = function(v) create.difficulty = tonumber(v) end,
-    }
-    -- Saved game opens the game's own load screen; the save picked there comes back here.
-    rows[#rows + 1] = {
-        kind = "choice", id = "begin", label = "ui.coop.begin", help = "ui.coop.begin.help",
-        choices = {
-            { value = "new", label = "ui.coop.begin.new" },
-            { value = "saved", label = "ui.coop.begin.saved" },
-        },
-        get = function() return sh.coop.picked_save() ~= "" and "saved" or "new" end,
-        set = function(v)
-            if v == "saved" then
-                local ok, err = sh.coop.pick_save()
-                create_message = answer_of(ok, err)
-                create.picking = ok
-            else
-                sh.coop.clear_picked_save()
-                define_create()
-            end
-        end,
-    }
-    if sh.coop.picked_save() ~= "" then
-        rows[#rows + 1] = note("ui.coop.begin.picked", { number = sh.coop.picked_save() }, { id = "picked" })
-        rows[#rows + 1] = {
-            kind = "action", id = "repick", label = "ui.coop.begin.repick", help = "ui.coop.begin.help",
-            activate = function()
-                local ok, err = sh.coop.pick_save()
-                create_message = answer_of(ok, err)
-                create.picking = ok
-            end,
-        }
-    end
+    begin_rows(rows, create, ID .. ".create", function(m, again)
+        create_message = m
+        if again then define_create() end
+    end)
     message_rows(rows, create_message)
     sh.menu.define{
         id = ID .. ".create", title = "ui.coop.create.title", background = CREATE_BACKGROUND, rows = rows,
@@ -730,6 +748,71 @@ local function voice_rows(rows, visible_if)
         rows[#rows + 1] = row
     end
     return rows
+end
+
+-- ---- two players on this screen (docs/coop/split-screen.md) -------------------------------------------------------
+
+local function split_now()
+    local ok, err = sh.coop.split_start{
+        story = split.story, difficulty = split.difficulty, save = sh.coop.picked_save(),
+    }
+    split_message = answer_of(ok, err)
+    split.starting = ok
+    if ok then sh.coop.clear_picked_save() end
+    define_split()
+end
+
+define_split = function()
+    local rows = {}
+    if split.starting then
+        rows[#rows + 1] = note("ui.coop.split.starting", nil, { id = "starting" })
+    else
+        rows[#rows + 1] = setting_row("split_screen")
+        begin_rows(rows, split, ID .. ".split", function(m, again)
+            split_message = m
+            if again then define_split() end
+        end)
+        rows[#rows + 1] = note("ui.coop.split.controls", nil, { id = "controls" })
+    end
+    message_rows(rows, split_message)
+    sh.menu.define{
+        id = ID .. ".split", title = "ui.coop.split.title", background = CREATE_BACKGROUND, rows = rows,
+        buttons = split.starting and { CANCEL } or {
+            BACK,
+            { id = "go", label = "ui.coop.split.go", help = "ui.coop.split.help", activate = split_now },
+        },
+        on_open = function()
+            split.starting = sh.coop.split_screen() == "starting"
+            define_split()
+            if split.picking then
+                split.picking = false
+                sh.menu.focus(ID .. ".split", "begin")
+            end
+        end,
+        on_update = function()
+            if split.starting and sh.coop.split_screen() == "" then
+                -- The second game did not come: why, on the page that asked for it.
+                split.starting = false
+                local e = sh.coop.status().error
+                if e ~= "" then
+                    local key, detail = split_error(e)
+                    split_message = { key, detail }
+                end
+                sh.coop.clear_error()
+                define_split()
+            end
+        end,
+        -- Backing out while the second player's game starts calls it off.
+        leave_confirm = split.starting and function() return "ui.coop.split.cancel" end or nil,
+        on_leave = split.starting and function(yes)
+            if yes then
+                split.starting = false
+                sh.coop.leave()
+                define_split()
+            end
+            return false
+        end or nil,
+    }
 end
 
 -- The nickname: the same row on Multiplayer > Settings and Options > Interface. In a session the others see a new
@@ -1718,6 +1801,7 @@ define_lobby_settings()
 define_give()
 define_room()
 define_create()
+define_split()
 define_connect()
 define_settings()
 define_pause()

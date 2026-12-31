@@ -14,6 +14,20 @@
 #include <immintrin.h>
 #endif
 
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#elif defined(__linux__)
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#include <unistd.h>
+#endif
+
 namespace sh {
 
 namespace {
@@ -23,6 +37,18 @@ constexpr unsigned kMaxHelpers = 7;
 // How long a helper looks for the next loop before it sleeps. A frame runs dozens of loops close together, each
 // shorter than it takes to wake a thread.
 constexpr std::chrono::microseconds kAwake{150};
+
+// Set on the threads that work behind the game (work_behind_the_game).
+thread_local bool t_behind = false;
+
+void lower_priority() {
+#ifdef _WIN32
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+#elif defined(__linux__)
+    // On Linux the nice value is the thread's own when it is given by the thread's id.
+    setpriority(PRIO_PROCESS, static_cast<id_t>(syscall(SYS_gettid)), 5);
+#endif
+}
 
 void relax() {
 #if defined(__x86_64__) || defined(__i386__)
@@ -34,10 +60,15 @@ void relax() {
 
 class Helpers {
 public:
-    Helpers() {
+    explicit Helpers(bool behind) {
         const unsigned cores = std::max(1u, std::thread::hardware_concurrency());
-        count_ = std::min(kMaxHelpers, cores / 2);
-        for (unsigned i = 0; i < count_; ++i) std::thread([this] { loop(); }).detach();
+        count_ = std::min(kMaxHelpers, behind ? cores / 4 : cores / 2);
+        for (unsigned i = 0; i < count_; ++i) {
+            std::thread([this, behind] {
+                if (behind) lower_priority();
+                loop();
+            }).detach();
+        }
     }
 
     void run(std::size_t count, std::size_t grain, detail::RangeBody body, void* context) {
@@ -129,7 +160,12 @@ private:
 };
 
 Helpers& helpers() {
-    static Helpers* h = new Helpers;  // never destroyed: its threads wait on it until the process ends
+    // Never destroyed: their threads wait on them until the process ends.
+    if (t_behind) {
+        static Helpers* behind = new Helpers(true);
+        return *behind;
+    }
+    static Helpers* h = new Helpers(false);
     return *h;
 }
 
@@ -148,6 +184,12 @@ void run_ranges(std::size_t count, std::size_t grain, RangeBody body, void* cont
 }
 
 }  // namespace detail
+
+void work_behind_the_game() {
+    if (t_behind) return;
+    t_behind = true;
+    lower_priority();
+}
 
 void parallel_copy(void* to, const void* from, std::size_t bytes) {
     constexpr std::size_t kBlock = 256 * 1024;

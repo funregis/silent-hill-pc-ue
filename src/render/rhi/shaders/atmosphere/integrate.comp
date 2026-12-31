@@ -28,6 +28,9 @@ void main() {
                 s_weight[s] = max(b - after, b * s_weight[s]);
                 b = min(b, after);
                 s_left[s] = b;
+                if (u_lightInfo.z > 0.0)
+                    s_weight[s] = (1.0 - exp(-u_scatter.z * (SliceDepth(float(s + 1)) - SliceDepth(float(s))))) *
+                                  NightLeft(SliceDepth(float(s + 1)));
             }
         }
         barrier();
@@ -47,8 +50,10 @@ void main() {
     for (int s = 0; s < slices; s++) {
         float after = Transmittance(SliceDepth(float(s + 1)));
         // Where the ramp gives no fog (interiors, the Otherworld) a faint haze still scatters; it dims nothing.
-        float haze = before * (1.0 - exp(-u_scatter.z * (SliceDepth(float(s + 1)) - SliceDepth(float(s)))));
-        sum += imageLoad(i_inject, ivec3(at, s)).rgb * max(before - after, haze);
+        float haze = 1.0 - exp(-u_scatter.z * (SliceDepth(float(s + 1)) - SliceDepth(float(s))));
+        // At night among street lamps that haze alone scatters, up to where they are seen.
+        float weight = u_lightInfo.z > 0.0 ? haze * NightLeft(SliceDepth(float(s + 1))) : max(before - after, before * haze);
+        sum += imageLoad(i_inject, ivec3(at, s)).rgb * weight;
         before = min(before, after);
         imageStore(i_volume, ivec3(at, s + 1), vec4(sum, before));
     }

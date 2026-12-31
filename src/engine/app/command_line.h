@@ -38,6 +38,7 @@ struct CommandLine {
     std::optional<std::string> mod;            // --mod <id or folder>
     std::optional<std::string> story;          // --story <id>: the story the map editor holds the map in
     std::optional<int> map_editor_mcp;         // --mapeditor-mcp[=port]
+    std::optional<std::string> split_partner;  // --split-partner <start>: engine/coop/split_screen.h PartnerStart
     std::vector<std::string> unknown;          // words the parser did not take, for one warning at start
 };
 

@@ -90,6 +90,13 @@ public:
     // Duration of Harry's variable-speed clips (`status` the clip playing, at `keyframe`); 0 for the others.
     std::int32_t clip_duration(int status, int keyframe);
 
+    // The dodge: his jump back (the clip of the original's own) from wherever he stands or walks, without its way,
+    // which the caller gives by add_outside_push(). An aimed weapon stays up.
+    void hop_back();
+    // The same to a side, a small hop on the side run's stride.
+    void hop_side(bool left);
+    bool hopping_back() const { return hop_back_; }
+
     // Packed clip status of Harry's table: entry `clip`, blend phase or playing.
     static constexpr int status(int clip, bool active) { return (clip << 1) | (active ? 1 : 0); }
 
@@ -114,6 +121,12 @@ private:
     void alt_steer_orbit(unsigned keys, std::int32_t pad);
     bool alt_jump_back();
     void alt_quick_turn(bool jump_back);
+    void start_alt_jump(bool take_upper_body);
+    void start_hop(int side);
+    int hop_clip() const;
+    // The legs' own machine moves him this tick, not the PC control layer.
+    bool original_legs() const;
+    void settle_hop_back();
     void alt_legs_clip();
     void alt_aim_and_fire();
     void alt_lower_state();
@@ -132,6 +145,9 @@ private:
     std::int32_t diag_fade_ = 0;
     int diag_side_ = 0;
     BoneMatrix diag_last_[18];
+    // The dodge's jump runs; it began with the weapon aimed.
+    bool hop_back_ = false, hop_back_aimed_ = false;
+    int hop_side_ = 0;  // -1 left, 1 right, 0 back
     // The rear look's head yaw (eases toward over-the-shoulder while held).
     std::int32_t rear_head_yaw_ = 0;
 

@@ -32,6 +32,9 @@ bool draw_world(int shift);
 // ("THR_GLB"; empty: none): their area files are read and parsed on workers while the map loads (scene.h
 // prefetch_area_files), so the first frame that draws them does not.
 void prefetch_map_files(std::string_view cell_area, std::string_view library_stem);
+// While a map loads, once its cells are in: starts the decodes of the pictures of the player's cell and those around
+// it; true when they are all done. Reads the cells' area file if no worker brought it yet.
+bool pictures_near_ready();
 // The model files of the map's added world objects ("convert/models/X/Y.glb", "maps/areas/HU.glb"), read and parsed
 // on workers (scene.h prefetch_model_files); a file that is not there is left to the draw's own report.
 void prefetch_object_models(std::span<const std::string> files);
@@ -54,6 +57,10 @@ bool draw_held_item(std::string_view model_file, const Pose& pose, int shift, co
 // A world object drawn from an item model file ("ITEM/UNQ46.TMD"): the first model of its converted glb at the
 // pose, `scale` times its size, lit like any other world object.
 bool draw_item_model(std::string_view model_file, const Pose& pose, double scale, int shift);
+
+// The same model before it is shown: starts the decodes of its pictures on workers; true when it would be drawn whole
+// at once (or has no model to wait for). Asked again until then: the reads of one frame are bounded.
+bool item_model_ready(std::string_view model_file);
 
 // A mesh held in memory drawn as a world object (the map editor's mesh being edited, before it is a file): `rot`
 // is model to world, row-major, and may carry a scale; `trans` the place in world units (256 a metre).

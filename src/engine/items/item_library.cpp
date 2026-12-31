@@ -255,6 +255,9 @@ void merge_item(const Value& entry, ItemDef& item) {
     if (const Value* model = entry.find("close_up_model"); model && model->is_string()) {
         item.close_up_model = model->string();
     }
+    if (const Value* model = entry.find("detailed_model"); model && model->is_string()) {
+        item.detailed_model = model->string();
+    }
     if (const Value* fix = entry.find("close_up_fix"); fix && fix->is_string()) {
         item.close_up_fix = fix->string();
     }

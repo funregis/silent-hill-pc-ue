@@ -53,7 +53,7 @@ Either writes `~/.local/share/applications/silent-hill-pc.desktop` (with the abs
 
 ## Controls
 
-Defaults; everything can be rebound in *Options > Controls*. A controller uses the original PlayStation layout, with the buttons in the places of the PlayStation's (East is Circle, West is Square): Cross acts and confirms, Circle turns the flashlight on and off, Square runs while held, Triangle opens the map, Select the inventory, Start pauses and skips, R2 readies the weapon, L2 looks, L1 and R1 side step (both together turn round); Circle, Square and Triangle cancel on the menu screens.
+Defaults; everything can be rebound in *Options > Controls*. A controller uses the original PlayStation layout, with the buttons in the places of the PlayStation's (East is Circle, West is Square): Cross acts and confirms, Circle turns the flashlight on and off, Square runs while held, Triangle opens the map, Select the inventory, Start pauses and skips, R2 readies the weapon, L2 looks, L1 and R1 side step (both together turn round); Circle, Square and Triangle cancel on the menu screens. The left stick pressed in (L3) and held for a second opens the weapon wheel (`pad_hold_s` in `config/modern_play.json`), the right stick picks in it, and the right stick pressed in (R3) changes the camera. LB (L1) pressed twice quickly makes Harry hop to his left, RB (R1) to his right. L2 pressed together with the d-pad heals (down) or takes the next weapon (right); with the alternate cameras the d-pad does it alone.
 
 | Action | Keyboard and mouse |
 | --- | --- |
@@ -63,6 +63,9 @@ Defaults; everything can be rebound in *Options > Controls*. A controller uses t
 | Interact, confirm | Space, Enter |
 | Ready weapon (hold) / attack | Right mouse button or Z / left mouse button or Left Ctrl |
 | Flashlight / reload | F / R |
+| Turn round | C |
+| Heal / next weapon | H / X |
+| Weapon wheel (hold) | G |
 | Inventory / map | Tab or I / M |
 | Look (search view) | V |
 | Pause, back | Pause / Esc |
@@ -72,7 +75,19 @@ Defaults; everything can be rebound in *Options > Controls*. A controller uses t
 | Console | `` ` `` |
 | Modding tools (when enabled) | F2 |
 
+Two players can share one screen: *Multiplayer > Split Screen* ([coop/split-screen.md](coop/split-screen.md)).
+
 The controller mapping and the control styles are in *Options > Controls*. The multiplayer nickname is also in *Options > Interface* and the voice chat (on or off, voice activation or push to talk, the microphone, its level and threshold) in *Options > Audio*, the same settings as *Multiplayer > Settings*, also from the pause menu of a session, where they apply at once; a phone in push to talk has a talk button on screen. In play Esc opens the pause menu (Continue, Save, Load, Options, Exit); *Options > Gameplay* has rows for it (*Pause Menu on Back*, and *Pause Menu*, a gameplay change that gives the Pause button the same menu and stops the clock). The last row of *Options* is *Return to Title* (in play).
+
+### PlayStation 5 controller
+
+With a DualSense or DualSense Edge the game plays some sounds from the controller's own speaker (the radio's static, Harry's heavy breath, crying, the telephone, Harry's shots and the clicks of an empty gun, the siren that brings the nightmare, the chime of an item taken, and Harry's heartbeat when he is hurt) and turns its haptic actuators into a third output: steps, doors, blows and shots are felt with the shape of their sound. *Options > Controls* has a level for each, *Controller Speaker* and *Haptic Feedback*; at 0 % the sounds stay in the room and the vibration is the ordinary one. *Vibration* off also turns the haptics off. The light bar shows Harry's health while he is played: green, then yellow, orange and red (*Health on the Light Bar*, `pad_light`); it is any controller's with a coloured light, a DualShock 4's too.
+
+- **USB**: the controller is a sound device of the system, and the game opens it by itself. Leave another device as the system's default output: while the controller is the default, no sound is moved to its speaker. The system's volume for the controller counts.
+- **Bluetooth**: the sound goes to the controller directly, at a volume of its own; no setting of the system is needed.
+- Start the game outside Steam, or turn Steam Input off for it: Steam shows the game another controller, without speaker or actuators.
+- With two controllers on one screen, both on USB, the haptics stay the ordinary vibration.
+- The console command `pad_test` plays a tone on the speaker, then a pulse on each side, and says how the controller is reached.
 
 ### Touch controls
 
@@ -97,7 +112,7 @@ Most settings are in the in-game *Options* screens. All of them, with explanatio
 
 Languages: *Options > Language* on the title screen, or `language = <code>` in `config.cfg` (`auto`, the default, is English): `ar de en es fr it ja ko pl pt ru tr zh zh-Hant`. Letters come from the game's own font and the glyph sheets in `gamedata/font/`; a character it lacks is drawn from a bundled or system font. A mod can add a language or replace any line.
 
-Updates: *Options > Interface > Check for Updates* (`check_updates`, on by default) asks GitHub once per start, when the title screen first shows, for the latest release, sending only the game's version; when it is newer, the title offers to open its page in the browser. Without a network nothing is shown, only a line in the log.
+Updates: *Options > Interface > Check for Updates* (`check_updates`, off by default in this fork: the releases are those of the original project) asks GitHub once per start, when the title screen first shows, for the latest release, sending only the game's version; when it is newer, the title offers to open its page in the browser. Without a network nothing is shown, only a line in the log.
 
 ### Renderers
 
@@ -136,7 +151,7 @@ The game follows the original "about 1:1". What differs by default:
 - **Loading is instant** (`cd_fast_load`); `cd_speed_ps1 = 1` restores the console's disc pace. All map cells are loaded at once; collision for logic still covers the original's window of cells.
 - **Widescreen, resolution, graphics presets, controls and camera styles** are options of the PC version; `original` and the classic control style give the console's picture and controls.
 
-Every change of rules, balance or story is an option marked `GAMEPLAY CHANGE` in `config.cfg`, off by default, with a note saying which value is the original: a pause menu, saving anywhere, instant quick save and load, enemies' bodies that remain, fixes of the original's bugs (the nurse's grab, slopes), stick and melee changes and others. One is on by default by the project's decision: `aim_resume_after_inventory` (Options > Gameplay). The Nowhere newspaper the US release lost through a bug is always restored, as in the PAL release.
+Every change of rules, balance or story is an option marked `GAMEPLAY CHANGE` in `config.cfg`, off by default, with a note saying which value is the original: a pause menu, saving anywhere, instant quick save and load, enemies' bodies that remain, fixes of the original's bugs (the nurse's grab, slopes), stick and melee changes and others. These are on by default by the project's decision (all in Options > Gameplay): `aim_resume_after_inventory`; `smart_enemies`, the monsters that hunt as a pack; `dodge`; `hit_feel`, blows that hold the clock for an instant, shake the picture and push monsters back; `weapon_wheel`, the weapons and healing items in a ring while time runs slowly; `stealth`, monsters that notice Harry from half as far when he walks with the flashlight and the radio off; `gun_reach`, guns that strike and aim three times as far; `sure_aim`, a shot at the locked enemy that fog and thin trees no longer turn aside; `melee_assist`, a swing that misses but strikes the monster pressed against Harry; `easy_interact`, an action button that reaches a little farther and wider; `large_stacks`, up to 999 of each health item and ammunition instead of 100 and 200; and `harry_size`, Harry's size beside doors and furniture in percent (100 is the original's). The Nowhere newspaper the US release lost through a bug is always restored, as in the PAL release.
 
 ## Troubleshooting
 

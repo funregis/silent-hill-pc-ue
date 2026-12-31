@@ -5,6 +5,8 @@
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
+#include <string>
+#include <unordered_set>
 
 namespace sh::world {
 
@@ -331,16 +333,15 @@ Result<WorldObjectTable> parse_world_objects(std::string_view json_text) {
     if (!objects || !objects->is_array()) {
         return R::fail("world_objects.json: no \"objects\" array");
     }
+    std::unordered_set<std::string> names;
     for (const Value& o : objects->array()) {
         WorldObjectDef def;
         const Result<void> r = read_object(o, def);
         if (!r) {
             return R::fail(r.error());
         }
-        for (const WorldObjectDef& prev : table.objects) {
-            if (prev.name == def.name) {
-                return R::fail("world_objects.json: " + where(o) + ": the name \"" + def.name + "\" is used twice");
-            }
+        if (!names.insert(def.name).second) {
+            return R::fail("world_objects.json: " + where(o) + ": the name \"" + def.name + "\" is used twice");
         }
         table.objects.push_back(std::move(def));
     }

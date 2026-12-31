@@ -136,6 +136,7 @@ public:
         std::array<float, 4> ambient{};        // rgb: the map light without the flashlight, w: fog's opaque distance
         std::array<float, 4> up{0, -1, 0, 0};  // xyz: the world's up in view space (wet faces turn to it)
         float nearClip = 24.0f;                // shadow rays stop this short of the lens (the hand that holds it)
+        float cut = 0.0f;                      // view depth the drawn world starts at (scene.h set_view_cut)
         int shadowRays = 2;
         bool shadows = false;
         bool reflections = false;
@@ -153,6 +154,7 @@ public:
             float nearClip = 0.0f;             // shadow rays stop this short of it
             bool shadows = true;
             bool gi = true;
+            float glow = 0.0f;  // a street lamp: its bulb shines in the fog around it this far (not used by the rays)
         };
         bool lights = false;
         std::vector<Light> mapLights;     // at most kMaxRayLights, the nearest first

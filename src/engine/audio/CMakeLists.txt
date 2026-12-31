@@ -10,6 +10,9 @@ add_library(sh_audio STATIC
     effects.cpp
     voice_stream.cpp
     file_player.cpp
+    pad_bus.cpp
+    pad_render.cpp
+    pad_packet.cpp
     music_player.cpp
     engine.cpp
     sound_api.cpp
@@ -36,7 +39,7 @@ add_library(sh_audio STATIC
 
 target_compile_features(sh_audio PUBLIC cxx_std_20)
 target_include_directories(sh_audio PUBLIC ${PROJECT_SOURCE_DIR}/src)
-target_link_libraries(sh_audio PUBLIC sh_common sh_convert_audio sh_world)
+target_link_libraries(sh_audio PUBLIC sh_common sh_convert_audio sh_world PRIVATE ${SH_OPUS_TARGET})
 target_compile_options(sh_audio PRIVATE
     $<$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>:-Wall -Wextra -Wpedantic>)
 

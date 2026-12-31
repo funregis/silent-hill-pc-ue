@@ -27,6 +27,9 @@ void install_terminate_handler();
 void debug_key(int key, bool down);
 void debug_mouse_motion(int x, int y);
 
+/* The window keeps to a part of the display (set_window_area): its size is not one the player chose. */
+bool window_area_set();
+
 }  // namespace sh::platform
 
 #endif

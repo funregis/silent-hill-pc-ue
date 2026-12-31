@@ -1,9 +1,11 @@
 #include "render/scene/item_model.h"
 
+#include "formats/common/background_read.h"
 #include "formats/common/json.h"
 #include "formats/gltf/cgltf_prefixed.h"
 #include "formats/png/sh_png.h"
 #include "formats/png/stb_png.h"
+#include "render/scene/area_cells.h"
 #include "render/scene/scene.h"
 
 #include <algorithm>
@@ -111,6 +113,8 @@ struct GlbTriangle {
     int material = 0;
     std::array<std::array<float, 3>, 3> position{};
     std::array<std::array<float, 2>, 3> uv{};
+    std::array<std::array<float, 3>, 3> normal{};
+    std::array<float, 3> gloss{};
     std::array<std::uint8_t, 3> color{128, 128, 128};
 };
 
@@ -205,6 +209,7 @@ Result<ItemMesh> read_item_mesh(std::span<const std::uint8_t> glb, std::span<con
             if (pos == nullptr) continue;
             const cgltf_accessor* uv = attribute(p, cgltf_attribute_type_texcoord);
             const cgltf_accessor* col = attribute(p, cgltf_attribute_type_color);
+            const cgltf_accessor* nor = attribute(p, cgltf_attribute_type_normal);
             auto [it, added] = material_index.try_emplace(p.material, static_cast<int>(materials.size()));
             if (added) materials.push_back(material_of(raw, p.material));
             const cgltf_size count = p.indices != nullptr ? p.indices->count : pos->count;
@@ -225,6 +230,15 @@ Result<ItemMesh> read_item_mesh(std::span<const std::uint8_t> glb, std::span<con
                                      static_cast<float>(-wp[1] * kUnitsPerMetre * unscale),
                                      static_cast<float>(wp[2] * kUnitsPerMetre * unscale)};
                     t.uv[k] = {lt[0], lt[1]};
+                    if (nor != nullptr) {
+                        float ln[3] = {0, 0, 0};
+                        cgltf_accessor_read_float(nor, v, ln, 3);
+                        float wn[3];
+                        for (int r = 0; r < 3; ++r)
+                            wn[r] = world[0 * 4 + r] * ln[0] + world[1 * 4 + r] * ln[1] + world[2 * 4 + r] * ln[2];
+                        t.normal[k] = {-wn[0], -wn[1], wn[2]};
+                        t.gloss[k] = col != nullptr ? std::clamp(lc[0], 0.0f, 1.0f) : 0.0f;
+                    }
                     if (k == 0 && col != nullptr)
                         for (int c = 0; c < 3; ++c)
                             t.color[static_cast<std::size_t>(c)] =
@@ -249,6 +263,8 @@ Result<ItemMesh> read_item_mesh(std::span<const std::uint8_t> glb, std::span<con
             const int pc = corners[static_cast<std::size_t>(k)] - first_corner;
             f.position[static_cast<std::size_t>(pc)] = t.position[static_cast<std::size_t>(k)];
             f.uv[static_cast<std::size_t>(pc)] = t.uv[static_cast<std::size_t>(k)];
+            f.normal[static_cast<std::size_t>(pc)] = t.normal[static_cast<std::size_t>(k)];
+            f.gloss[static_cast<std::size_t>(pc)] = t.gloss[static_cast<std::size_t>(k)];
             if (gm.material.textured && !gm.material.own_rgba) {
                 const int w = gm.material.sheet ? gm.tim_width : 256, h = gm.material.sheet ? gm.tim_height : 256;
                 const int u0 = gm.material.sheet ? gm.material.sheet->u0 : 0;
@@ -402,6 +418,91 @@ std::shared_ptr<const ItemMesh> find_item_mesh(std::string_view model, int objec
     return out;
 }
 
+std::shared_ptr<const ItemMesh> find_detailed_item_mesh(std::string_view model, bool& reading) {
+    struct Read {
+        ItemMesh mesh;
+        std::vector<std::shared_ptr<SceneTexture>> pictures;  // by material; null: none
+        std::string error;
+    };
+    struct Entry {
+        std::shared_ptr<BackgroundTask<Read>> task;
+        std::shared_ptr<const ItemMesh> mesh;
+    };
+    static std::map<std::string, Entry, std::less<>> s_entries;
+    static std::uint32_t s_generation = asset_generation();
+    if (s_generation != asset_generation()) {
+        s_entries.clear();
+        s_generation = asset_generation();
+    }
+    reading = false;
+    auto it = s_entries.find(model);
+    if (it == s_entries.end()) {
+        it = s_entries.emplace(std::string(model), Entry{}).first;
+        const std::string relative = item_glb_path(model);
+        // Looked up here, on the game's thread; a file only the reader can give is read here too.
+        const std::string file = scene_file_path(relative);
+        std::optional<std::vector<std::uint8_t>> bytes;
+        if (file.empty()) bytes = read_scene_file(relative);
+        it->second.task = BackgroundTask<Read>::start(
+            [relative, file, bytes = std::move(bytes)]() mutable -> std::optional<Read> {
+                Read out;
+                if (!file.empty()) bytes = read_whole_file(file);
+                if (!bytes) {
+                    out.error = relative + ": not found";
+                    return out;
+                }
+                auto mesh = read_item_mesh(*bytes, {}, 0, nullptr, relative);
+                if (!mesh) {
+                    out.error = mesh.error();
+                    return out;
+                }
+                out.mesh = std::move(mesh.value());
+                for (ItemMaterial& m : out.mesh.materials) {
+                    std::shared_ptr<SceneTexture>& t = out.pictures.emplace_back();
+                    if (!m.own_rgba) continue;
+                    t = std::make_shared<SceneTexture>();
+                    t->width = m.own_width;
+                    t->height = m.own_height;
+                    t->rgba = *m.own_rgba;
+                    m.own_rgba.reset();
+                    *t = sized_texture(std::move(*t));
+                    t->mipmapped = true;
+                    prepare_levels(*t);
+                    keep_blocks_only(*t);
+                }
+                // Lit when every corner has a normal.
+                out.mesh.lit = !out.mesh.faces.empty();
+                for (const ItemFace& f : out.mesh.faces)
+                    for (const auto& n : f.normal)
+                        if (n[0] == 0.0f && n[1] == 0.0f && n[2] == 0.0f) out.mesh.lit = false;
+                return out;
+            },
+            {}, true);
+    }
+    Entry& e = it->second;
+    if (e.task) {
+        if (!e.task->ready()) {
+            reading = true;
+            return nullptr;
+        }
+        std::optional<Read> done = e.task->take();
+        e.task.reset();
+        if (!done || !done->error.empty()) {
+            log(1, "[SCENE] " + (done ? done->error : std::string(model)) + "; the item keeps its other model");
+            return nullptr;
+        }
+        static std::uint64_t s_keys = 0;
+        for (std::size_t i = 0; i < done->pictures.size(); ++i) {
+            if (!done->pictures[i]) continue;
+            // Never 0, apart from the sheets' hashes by its fixed high bits.
+            done->mesh.materials[i].own_key = 0xD17E000000000000ull | ++s_keys;
+            add_prelit_texture(done->mesh.materials[i].own_key, std::move(done->pictures[i]));
+        }
+        e.mesh = std::make_shared<const ItemMesh>(std::move(done->mesh));
+    }
+    return e.mesh;
+}
+
 Result<std::vector<std::uint8_t>> item_sheet_rgba(std::span<const std::uint8_t> indexed_png,
                                                   std::span<const std::uint8_t> tim_json, int palette, int& width,
                                                   int& height) {
@@ -494,6 +595,39 @@ int sort_bucket(const PrelitVertex (&v)[3], int shift) {
     return static_cast<int>(otz >> shift);
 }
 
+// A normal of the model in view space (x right, y down, z away), whatever the pose's scale.
+std::array<float, 3> turned(const ItemModelPose& pose, const std::array<float, 3>& n) {
+    std::array<float, 3> v{};
+    for (int r = 0; r < 3; ++r)
+        v[static_cast<std::size_t>(r)] = pose.m[r][0] * n[0] + pose.m[r][1] * n[1] + pose.m[r][2] * n[2];
+    const float length = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (length > 0.0f)
+        for (float& c : v) c /= length;
+    return v;
+}
+
+// The lamp of the item screens on a detailed model: what its picture is multiplied by. A pale lamp above the left
+// shoulder, a dim cold light from below right, and the lamp's reflection on what shines. The picture holds the soft
+// shade of the hollows already, so the darkest side keeps over half of it.
+std::array<float, 3> lamp_light(const std::array<float, 3>& n, float gloss) {
+    constexpr std::array<float, 3> kLamp = {-0.424f, -0.636f, -0.645f};
+    constexpr std::array<float, 3> kHalf = {-0.234f, -0.351f, -0.907f};  // between the lamp and the eye
+    constexpr std::array<float, 3> kCold = {0.802f, 0.267f, -0.535f};
+    const auto facing = [&n](const std::array<float, 3>& d) {
+        return std::max(0.0f, n[0] * d[0] + n[1] * d[1] + n[2] * d[2]);
+    };
+    const float lamp = facing(kLamp), cold = facing(kCold);
+    float shine = 0.0f;
+    if (gloss > 0.0f) {
+        // To the 28th and to the 12th power: thousands of corners a frame, where std::pow costs.
+        const auto fourth = [](float x) { return x * x * x * x; };
+        const float h4 = fourth(facing(kHalf)), c4 = fourth(cold);
+        shine = gloss * (0.9f * h4 * h4 * h4 * fourth(h4) + 0.25f * c4 * c4 * c4);
+    }
+    return {0.56f + 0.66f * lamp + 0.07f * cold + shine, 0.56f + 0.63f * lamp + 0.10f * cold + shine,
+            0.57f + 0.57f * lamp + 0.14f * cold + shine};
+}
+
 }  // namespace
 
 ItemModelDraw add_item_model(const ItemMesh& model, const ItemModelPose& pose, const ItemProjection& projection,
@@ -511,6 +645,10 @@ ItemModelDraw add_item_model(const ItemMesh& model, const ItemModelPose& pose, c
     for (std::size_t i = 0; i < model.materials.size(); ++i) {
         const ItemMaterial& m = model.materials[i];
         if (!m.textured) continue;
+        if (m.own_key != 0) {
+            bound[i].texture.key = m.own_key;
+            continue;
+        }
         if (m.own_rgba) {
             // The model's own picture: registered once, keyed by the picture's address.
             static std::map<const void*, SheetTexture> s_own;
@@ -570,7 +708,7 @@ ItemModelDraw add_item_model(const ItemMesh& model, const ItemModelPose& pose, c
         const bool double_sided = m.textured && f.double_sided;
         const double nclip = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0]);
         if (!visible || !(double_sided || nclip > 0.0)) continue;
-        if (m.textured && m.own_rgba) {
+        if (m.textured && (m.own_rgba || m.own_key != 0)) {
             t.texture = b.texture.key;
             float bu0 = 1, bv0 = 1, bu1 = 0, bv1 = 0;
             for (const auto& uv : f.uv) {
@@ -582,6 +720,16 @@ ItemModelDraw add_item_model(const ItemMesh& model, const ItemModelPose& pose, c
                 o.u = f.uv[static_cast<std::size_t>(k)][0];
                 o.v = f.uv[static_cast<std::size_t>(k)][1];
                 o.r = o.g = o.b = shade(0x80);
+                if (model.lit) {
+                    const auto light = lamp_light(turned(pose, f.normal[static_cast<std::size_t>(k)]),
+                                                  f.gloss[static_cast<std::size_t>(k)]);
+                    o.r = shade(static_cast<int>(light[0] * 128.0f));
+                    o.g = shade(static_cast<int>(light[1] * 128.0f));
+                    o.b = shade(static_cast<int>(light[2] * 128.0f));
+                }
+                // A detailed model's picture is laid out with margins and has a mip chain: a box would cut its thin
+                // triangles.
+                if (m.own_key != 0) continue;
                 o.box_u0 = bu0;
                 o.box_v0 = bv0;
                 o.box_u1 = bu1;
@@ -626,12 +774,14 @@ ItemModelDraw add_item_model(const ItemMesh& model, const ItemModelPose& pose, c
 
     // Opaque first, then the semi-transparent triangles back to front without depth writes, as the PS1 path's item
     // pass drew them: bucket order cannot separate a shell from what is inside it.
-    std::stable_sort(tris.begin(), tris.end(), [](const ItemTriangle& a, const ItemTriangle& b) {
+    const auto before = [](const ItemTriangle& a, const ItemTriangle& b) {
         const bool ta = a.blend != Blend::Opaque, tb = b.blend != Blend::Opaque;
         if (ta != tb) return !ta;
         if (!ta) return a.texture < b.texture;
         return a.depth > b.depth;
-    });
+    };
+    // A model of one opaque picture is in order as it is.
+    if (!std::is_sorted(tris.begin(), tris.end(), before)) std::stable_sort(tris.begin(), tris.end(), before);
     Frame& frame = current_frame();
     for (std::size_t i = 0; i < tris.size();) {
         std::size_t end = i;
@@ -645,6 +795,7 @@ ItemModelDraw add_item_model(const ItemMesh& model, const ItemModelPose& pose, c
         m.h = h;
         m.geom_ofs_x = ofs_x;
         m.geom_ofs_y = ofs_y;
+        m.vertices.reserve((end - i) * 3);
         for (std::size_t j = i; j < end; j++) {
             for (const PrelitVertex& v : tris[j].v) {
                 m.indices.push_back(static_cast<std::uint32_t>(m.vertices.size()));

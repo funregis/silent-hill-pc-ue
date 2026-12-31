@@ -131,7 +131,8 @@ void menu_textured_quad(int layer, const TexturedQuad& q)
 bool chara_model_loaded(int chara_id)
 {
     const sh::chara::CharaModelRecord* m = sh::chara::chara_models().registered(chara_id);
-    return m != nullptr && m->loaded;
+    // A type of an earlier map can still point at a group's record that holds another type by now.
+    return m != nullptr && m->loaded && m->chara == chara_id;
 }
 
 int chara_anim_slot(int chara_id)

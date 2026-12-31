@@ -19,6 +19,7 @@ ent::CorpseRemains groaner(std::int32_t x, std::int32_t z) {
     c.palette = 2;
     c.timer = -7;
     c.variant = 3;
+    c.hidden_parts = (std::uint64_t{1} << 2) | (std::uint64_t{1} << 55);
     return c;
 }
 
@@ -110,11 +111,15 @@ SH_TEST(remains_json_rejects_damage) {
     SH_CHECK(!ent::RemainsStore::from_json(
         "{\"format\": \"sh-remains/1\", \"maps\": [{\"map\": \"m\", \"corpses\": [{\"chara\": \"a\", \"position\": [1, 2, 3],"
         " \"rotation\": [0, 0, 0], \"pose\": {\"clip\": 1, \"time\": 2, \"keyframe\": 99999}}]}]}"));
+    SH_CHECK(!ent::RemainsStore::from_json(
+        "{\"format\": \"sh-remains/1\", \"maps\": [{\"map\": \"m\", \"corpses\": [{\"chara\": \"a\", \"position\": [1, 2, 3],"
+        " \"rotation\": [0, 0, 0], \"pose\": {\"clip\": 1, \"time\": 2, \"keyframe\": 3}, \"hidden_parts\": [64]}]}]}"));
     // The optional members may be missing; an empty document is an empty store.
     auto bare = ent::RemainsStore::from_json(
         "{\"format\": \"sh-remains/1\", \"maps\": [{\"map\": \"m\", \"corpses\": [{\"chara\": \"a\", \"position\": [1, 2, 3],"
         " \"rotation\": [0, 0, 0], \"pose\": {\"clip\": 1, \"time\": 2, \"keyframe\": 3}}],"
         " \"stains\": [{\"position\": [4, 5, 6], \"size\": 7}]}]}");
+    SH_CHECK(static_cast<bool>(bare) && !bare.value().find("m")->corpses[0].hidden_parts);
     SH_CHECK(static_cast<bool>(bare) && bare.value().find("m")->corpses[0].keyframe == 3 &&
              bare.value().find("m")->stains[0].size == 7);
     auto none = ent::RemainsStore::from_json("{\"format\": \"sh-remains/1\", \"maps\": []}");

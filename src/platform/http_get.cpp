@@ -314,6 +314,19 @@ private:
     bool cancelled_ = false;
 };
 
+#elif defined(__PROSPERO__)
+
+// PlayStation 5 homebrew: no curl program and nothing to update from.
+class NoFetcher final : public sh::update::Fetcher {
+public:
+    Fetched get(const std::string&, const std::string&, int) override {
+        Fetched f;
+        f.error = "no network requests on this system";
+        return f;
+    }
+    void cancel() override {}
+};
+
 #else
 
 // The system's curl program: --write-out appends the HTTP status on a line of its own after the body.
@@ -463,6 +476,8 @@ std::unique_ptr<sh::update::Fetcher> make_http_fetcher() {
     return std::make_unique<WinHttpFetcher>();
 #elif defined(__ANDROID__)
     return std::make_unique<AndroidFetcher>();
+#elif defined(__PROSPERO__)
+    return std::make_unique<NoFetcher>();
 #else
     return std::make_unique<CurlFetcher>();
 #endif

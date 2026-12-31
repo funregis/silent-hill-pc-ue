@@ -1,0 +1,77 @@
+name: Build PS5
+
+# The PlayStation 5 homebrew title (docs/BUILDING.md section 6) on Ubuntu, with the free tools of ps5-payload-dev,
+# PS5_Vulkan and ps5-ultrapack, all pinned. The artifact is a folder the player turns into an fpkg on their own
+# computer (tools/ps5/title/kit/README.txt): no package is made here, as it would need an imported disc.
+on:
+  push:
+    branches: ['**']
+    paths-ignore: ['docs/**', '**.md']
+  pull_request:
+    paths-ignore: ['docs/**', '**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: build-ps5-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ps5:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # LLVM 18 with libclc and the SPIR-V translator: Mesa compiles its OpenCL kernels with them.
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build glslang-tools zip rsync flex bison pkg-config \
+            clang-18 lld-18 llvm-18 llvm-18-dev libclang-18-dev libclang-cpp18-dev libclang-rt-18-dev \
+            libclc-18-dev llvm-spirv-18 libllvmspirvlib-18-dev spirv-tools
+          python3 -m venv "$RUNNER_TEMP/meson"
+          "$RUNNER_TEMP/meson/bin/pip" install meson==1.9.2 mako==1.4.3 pyyaml==6.0.5 packaging==26.4
+          echo "$RUNNER_TEMP/meson/bin" >> "$GITHUB_PATH"
+          echo /usr/lib/llvm-18/bin >> "$GITHUB_PATH"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # Rebuilt whenever the pinned list changes.
+      - name: Cache the title's dependencies
+        id: deps
+        uses: actions/cache@v4
+        with:
+          path: third_party/deps/ps5-title
+          key: ps5-title-deps-ubuntu-24.04-${{ hashFiles('tools/ps5/title/deps.sh') }}
+
+      - name: Build the driver
+        run: bash tools/ps5/title/deps.sh
+
+      - name: Version
+        id: ver
+        run: echo "version=$(git describe --tags --always)" >> "$GITHUB_OUTPUT"
+
+      # Checks the imports of the program and that nothing disc-derived got in.
+      - name: Build the game
+        run: bash tools/ps5/build.sh '${{ steps.ver.outputs.version }}' dist
+
+      - name: Link the title
+        run: |
+          bash tools/ps5/title/link.sh third_party/deps/ps5-title/PS5_Vulkan \
+            'dist/SilentHillPC-${{ steps.ver.outputs.version }}-ps5/SilentHillPC-ue' kit
+
+      - name: Add the packing tool and the instructions
+        run: bash tools/ps5/title/kit.sh kit '${{ steps.ver.outputs.version }}'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SilentHillPC-ps5
+          path: kit
+          if-no-files-found: error

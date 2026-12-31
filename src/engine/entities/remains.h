@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -35,6 +36,9 @@ struct CorpseRemains {
     std::uint8_t palette = 0;
     std::int16_t timer = 0;
     std::uint8_t variant = 0;
+    // Bit p: part p of its model is hidden (one of several heads shows); none: the character has no such choice, or
+    // the save is older than this member.
+    std::optional<std::uint64_t> hidden_parts;
     bool operator==(const CorpseRemains&) const = default;
 };
 

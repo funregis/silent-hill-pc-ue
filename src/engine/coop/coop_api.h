@@ -226,6 +226,11 @@ public:
     virtual void measure_relays() = 0;
     // A lobby with what Create chose.
     virtual Result<void> host_room(const HostOptions& options) = 0;
+    // Two players on this screen (docs/coop/split-screen.md): a room only this machine reaches, and a second game
+    // started beside this one that joins it; the game begins by itself once it is there. `options` gives the story,
+    // the difficulty and the save. split_screen() is "" without one, "starting" until the game begins, then "on".
+    virtual Result<void> start_split(const HostOptions& options) = 0;
+    virtual std::string split_screen() const = 0;
     // A room of games(): its `target`, and the password a locked one asks for.
     virtual Result<void> join_room(const std::string& target, const std::string& password) = 0;
     virtual Result<void> join_code(const std::string& code) = 0;
@@ -234,7 +239,7 @@ public:
     virtual Result<void> join_address(const std::string& address, const std::string& password) = 0;
     // The Create screen's save: opens the game's own load screen to pick one (the title comes back after it);
     // picked_save() is the number picked ("" none yet), cleared by clear_picked_save().
-    virtual Result<void> pick_save() = 0;
+    virtual Result<void> pick_save(const std::string& menu) = 0;
     virtual std::string picked_save() const = 0;
     virtual void clear_picked_save() = 0;
     // The name others see: the nickname, or the character's name without one.

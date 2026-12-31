@@ -321,9 +321,7 @@ std::string field_string(lua_State* L, int t, const char* key, const char* fallb
 }
 
 // sh.coop.host_room{name, public, password, max_players, relay, story, difficulty, save}
-int l_host_room(lua_State* L) {
-    Api* api = sh::coop::api();
-    if (api == nullptr) return no_session(L);
+sh::coop::HostOptions host_options(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     sh::coop::HostOptions o;
     o.name = field_string(L, 1, "name", "");
@@ -340,7 +338,24 @@ int l_host_room(lua_State* L) {
     o.difficulty = lua_isinteger(L, -1) ? static_cast<int>(lua_tointeger(L, -1)) : 0;
     lua_pop(L, 1);
     o.save = field_string(L, 1, "save", "");
-    return answer(L, api->host_room(o));
+    return o;
+}
+
+int l_host_room(lua_State* L) {
+    Api* api = sh::coop::api();
+    return api != nullptr ? answer(L, api->host_room(host_options(L))) : no_session(L);
+}
+
+int l_split_start(lua_State* L) {
+    Api* api = sh::coop::api();
+    return api != nullptr ? answer(L, api->start_split(host_options(L))) : no_session(L);
+}
+
+int l_split_screen(lua_State* L) {
+    const Api* api = sh::coop::api();
+    const std::string s = api != nullptr ? api->split_screen() : std::string();
+    lua_pushlstring(L, s.data(), s.size());
+    return 1;
 }
 
 int l_join_room(lua_State* L) {
@@ -361,7 +376,7 @@ int l_join_address(lua_State* L) {
 
 int l_pick_save(lua_State* L) {
     Api* api = sh::coop::api();
-    return api != nullptr ? answer(L, api->pick_save()) : no_session(L);
+    return api != nullptr ? answer(L, api->pick_save(luaL_optstring(L, 1, "multiplayer.create"))) : no_session(L);
 }
 
 int l_picked_save(lua_State* L) {
@@ -691,6 +706,7 @@ void open_coop_api(lua_State* L) {
                                    {"browse", l_browse},         {"browser", l_browser},
                                    {"stop_browsing", l_stop_browsing}, {"relays", l_relays},
                                    {"measure_relays", l_measure_relays}, {"host_room", l_host_room},
+                                   {"split_start", l_split_start}, {"split_screen", l_split_screen},
                                    {"join_room", l_join_room},   {"join_code", l_join_code},
                                    {"join_address", l_join_address}, {"pick_save", l_pick_save},
                                    {"picked_save", l_picked_save}, {"clear_picked_save", l_clear_picked_save},

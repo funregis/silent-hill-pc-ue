@@ -8,8 +8,10 @@
 #include "render/scene/scene.h"
 #include "render/scene/scene_c.h"
 
+#include <cstdlib>
 #include <cstring>
 #include <map>
+#include <memory>
 #include <vector>
 
 namespace {
@@ -251,6 +253,51 @@ SH_TEST(scene_texture_over_device_limit_is_scaled_not_dropped) {
     const RecordingDevice::Tex* halved = quiet.find(1024, 768);
     SH_CHECK(halved != nullptr && halved->uploads == 1);
     SH_CHECK(same(quiet.find(512, 256), other));
+    ShScene_FrameEnd();
+}
+
+// A character's picture kept as blocks alone: a device that takes no blocks gets it unpacked, at the size it can hold.
+SH_TEST(scene_texture_kept_as_blocks_is_unpacked_for_a_device_without_them) {
+    const std::uint64_t key = 0x9001;
+    const auto whole = [] {
+        sc::SceneTexture t;
+        t.width = t.height = 512;
+        t.mipmapped = true;
+        for (int i = 0; i < 512 * 512; ++i) t.rgba.insert(t.rgba.end(), {40, 80, 120, 255});
+        return t;
+    };
+    sc::SceneTexture unpacked = whole();
+    sc::keep_blocks_only(unpacked);
+    SH_CHECK(!unpacked.rgba.empty());  // never packed: nothing is let go
+
+    sc::set_texture_blocks(true);
+    sc::allow_texture_blocks(true);
+    sc::SceneTexture packed = whole();
+    sc::prepare_levels(packed);
+    sc::keep_blocks_only(packed);
+    sc::set_texture_blocks(false);
+    sc::allow_texture_blocks(false);
+    SH_CHECK(packed.rgba.empty() && packed.blocks.size() == 10);
+
+    for (const std::uint32_t limit : {0u, 256u}) {
+        ShScene_FrameEnd();
+        sc::add_prelit_texture(key + limit, std::make_shared<const sc::SceneTexture>(packed));
+        add_mesh(key + limit, 0, 0, {});
+        RecordingDevice dev;
+        dev.caps_info.maxTextureSize = limit;
+        auto r = sc::SceneRenderer::create(dev, TextureFormat::RGBA8);
+        SH_CHECK(r);
+        if (!r) return;
+        SH_CHECK(r.value()->prepare(dev, sc::current_frame()));
+        SH_CHECK(dev.out_of_bounds_uploads == 0);
+        const int side = limit == 0 ? 512 : 256;
+        const RecordingDevice::Tex* t = dev.find(side, side);
+        SH_CHECK(t != nullptr);
+        if (t == nullptr) continue;
+        const int got[3] = {std::to_integer<int>(t->texels[0]), std::to_integer<int>(t->texels[1]),
+                            std::to_integer<int>(t->texels[2])};
+        SH_CHECK(std::abs(got[0] - 40) <= 2 && std::abs(got[1] - 80) <= 2 && std::abs(got[2] - 120) <= 2);
+    }
     ShScene_FrameEnd();
 }
 

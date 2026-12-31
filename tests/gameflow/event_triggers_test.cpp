@@ -80,6 +80,20 @@ SH_TEST(event_triggers_box_edges_are_inside) {
     SH_CHECK(r.has_event && r.event == -1 && r.state == kNone && r.param == 0);
 }
 
+SH_TEST(event_triggers_held_event_lets_the_next_answer) {
+    auto t = make();
+    auto h = host_with_box();
+    std::vector<gf::EventTrigger> ev{box_event(kReadMessage, 3), box_event(kReadMessage, 4)};
+    ev[0].shape = gf::TriggerShape::Always;
+    const gf::TriggerFrame inside = at(10 * kMetre, 5 * kMetre);
+    SH_CHECK(t.update(inside, ev, true, h).event == 0);
+    ev[0].held = true;
+    const auto r = t.update(inside, ev, true, h);
+    SH_CHECK(r.event == 1 && r.param == 4);
+    ev[1].held = true;
+    SH_CHECK(t.update(inside, ev, true, h).event == -1);
+}
+
 SH_TEST(event_triggers_no_list_keeps_selection) {
     auto t = make();
     auto h = host_with_box();
@@ -223,6 +237,48 @@ SH_TEST(event_triggers_oriented_box) {
     f.player_z = 1000;
     f.player_x = 1025;
     SH_CHECK(!gf::EventTriggers::oriented_box(f, p));
+}
+
+// easy_interact: a press nothing answers takes the nearest thing within the wider reach and angle; what the original's
+// rules reach still comes first, and a press beside it all starts nothing.
+SH_TEST(event_triggers_easy_reach_takes_the_nearest) {
+    auto t = make();
+    FakeHost h;
+    h.points.push_back(gf::TriggerPoint{kMetre, kMetre, 0, 0});           // 1.4 m off, 45 degrees to the right
+    h.points.push_back(gf::TriggerPoint{0, kMetre + kMetre / 10, 0, 0});  // 1.1 m ahead
+    std::vector<gf::EventTrigger> ev{box_event(kReadMessage, 3), box_event(kReadMessage, 4)};
+    for (std::size_t i = 0; i < ev.size(); ++i) {
+        ev[i].shape = gf::TriggerShape::FacingPoint;
+        ev[i].activation = gf::Activation::Button;
+        ev[i].point = static_cast<std::uint8_t>(i);
+    }
+    gf::TriggerFrame f = at(0, 0);
+    f.tick = 1;
+    f.action_pressed = true;
+    SH_CHECK(t.update(f, ev, true, h).event == -1);
+    f.easy_reach = 3 * kMetre / 2;
+    f.easy_cone = 800;
+    SH_CHECK(t.update(f, ev, true, h).event == 1);
+    SH_CHECK(t.button_event_in_reach(f, ev, h) == 1);
+    h.points[1].z = -kMetre;  // behind him
+    SH_CHECK(t.update(f, ev, true, h).event == 0);
+    f.action_pressed = false;
+    SH_CHECK(t.update(f, ev, true, h).event == -1);
+    f.player_heading = 2048 + 1024;  // the other way
+    f.action_pressed = true;
+    h.points[1].z = 3 * kMetre;
+    SH_CHECK(t.update(f, ev, true, h).event == -1);
+
+    // A door's segment 1 m ahead answers from its front only.
+    const gf::TriggerPoint door{0, kMetre, 128, 16};
+    gf::TriggerFrame g = at(kMetre / 4, 0);
+    g.easy_reach = 3 * kMetre / 2;
+    g.easy_cone = 800;
+    SH_CHECK(!gf::EventTriggers::facing_segment(g, door));
+    SH_CHECK(gf::EventTriggers::easy_facing_segment(g, door));
+    g.player_z = 2 * kMetre;
+    g.player_heading = 2048;
+    SH_CHECK(!gf::EventTriggers::easy_facing_segment(g, door));
 }
 
 SH_TEST(event_triggers_facing_segment) {

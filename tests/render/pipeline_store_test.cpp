@@ -118,6 +118,32 @@ SH_TEST(pipeline_manifest_merge_keeps_what_runs_create) {
     SH_CHECK(next.shaders.size() == 1 && next.shaders.contains(a));
 }
 
+SH_TEST(pipeline_manifest_drops_recipes_of_changed_shaders) {
+    const std::vector<std::uint32_t> code_a{0x07230203u, 10}, code_b{0x07230203u, 20};
+    const std::uint64_t a = ps::hash64(code_a), b = ps::hash64(code_b);
+    ps::Manifest m;
+    m.shaders = {{a, code_a}, {b, code_b}};
+    m.recipes = {recipe(1, a), recipe(2, b), recipe(3, a)};
+    m.recipes[2].shaders = {a, b};
+    // Only what the game still has every shader of, and no code nobody reads.
+    const ps::Manifest live = ps::with_shaders(m, {a, a + b + 1});
+    SH_CHECK(live.recipes.size() == 1 && live.recipes[0].bytes[0] == 1);
+    SH_CHECK(live.shaders.size() == 1 && live.shaders.contains(a));
+    SH_CHECK(ps::with_shaders(m, {a, b}).recipes.size() == 3);
+}
+
+SH_TEST(pipeline_manifest_without_the_unbuilt) {
+    const std::vector<std::uint32_t> code{0x07230203u, 10};
+    const std::uint64_t a = ps::hash64(code);
+    ps::Manifest m;
+    m.shaders = {{a, code}};
+    m.recipes = {recipe(1, a), recipe(2, a)};
+    const std::vector<std::uint64_t> unbuilt{m.recipes[0].key(), 42};
+    const ps::Manifest built = ps::without(m, unbuilt);
+    SH_CHECK(built.recipes.size() == 1 && built.recipes[0].bytes[0] == 2);
+    SH_CHECK(ps::without(m, {}).recipes.size() == 2);
+}
+
 SH_TEST(pipeline_store_writes_atomically) {
     static const unsigned tag = std::random_device{}();
     const fs::path dir = fs::temp_directory_path() / ("sh_pipeline_store_" + std::to_string(tag));

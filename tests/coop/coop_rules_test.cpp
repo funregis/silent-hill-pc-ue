@@ -255,6 +255,15 @@ SH_TEST(coop_room_percents_read_and_scale_monster_health) {
     SH_CHECK(coop::nearest_step({50, 100, 200}, 999) == 200);
 }
 
+SH_TEST(coop_revive_beside_the_fallen_reads) {
+    const std::string base = R"({"characters": [{"id": "Harry"}, {"id": "Cybil"}])";
+    const sh::Result<coop::Rules> plain = coop::parse_rules(base + "}");
+    SH_CHECK(plain && plain.value().revive_radius == 6144 && plain.value().revive_hold_ms == 3000);
+    const sh::Result<coop::Rules> off =
+        coop::parse_rules(base + R"(, "revive": {"beside_radius_m": 2, "beside_hold_s": 0}})");
+    SH_CHECK(off && off.value().revive_radius == 8192 && off.value().revive_hold_ms == 0);
+}
+
 SH_TEST(coop_revive_health_percent_reads_and_validates) {
     const std::string base = R"({"characters": [{"id": "Harry"}, {"id": "Cybil"}])";
     const sh::Result<coop::Rules> plain = coop::parse_rules(base + "}");
@@ -342,6 +351,15 @@ SH_TEST(coop_bone_rotation_survives_the_wire) {
     const std::int16_t identity[3][3] = {{4096, 0, 0}, {0, 4096, 0}, {0, 0, 4096}};
     const std::array<std::int16_t, 4> qi = coop::quaternion_of(identity);
     SH_CHECK(qi[0] == 0 && qi[1] == 0 && qi[2] == 0 && qi[3] == 16384);
+}
+
+SH_TEST(coop_bone_rotation_leaves_the_size_out) {
+    // The same turn on a body at 108 % (harry_size): the partner gets the turn alone.
+    const std::int16_t sized[3][3] = {{0, 0, 4424}, {0, 4424, 0}, {-4424, 0, 0}};
+    const std::int16_t plain[3][3] = {{0, 0, 4096}, {0, 4096, 0}, {-4096, 0, 0}};
+    const std::array<std::int16_t, 4> a = coop::quaternion_of(sized);
+    const std::array<std::int16_t, 4> b = coop::quaternion_of(plain);
+    for (std::size_t i = 0; i < a.size(); ++i) SH_CHECK(a[i] - b[i] <= 2 && b[i] - a[i] <= 2);
 }
 
 SH_TEST(coop_remote_body_blends_between_states) {

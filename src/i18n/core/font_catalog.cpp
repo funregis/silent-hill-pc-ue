@@ -159,7 +159,7 @@ std::size_t FontCatalog::add_file(const fs::path& file, FontTier tier) {
     return faces.size();
 }
 
-std::size_t FontCatalog::add_directory(const fs::path& dir, FontTier tier) {
+std::size_t FontCatalog::add_directory(const fs::path& dir, FontTier tier, bool subdirectories) {
     std::error_code ec;
     if (!fs::is_directory(dir, ec)) {
         return 0;
@@ -171,6 +171,9 @@ std::size_t FontCatalog::add_directory(const fs::path& dir, FontTier tier) {
         if (it.depth() > 8) {
             it.disable_recursion_pending();
             continue;
+        }
+        if (!subdirectories) {
+            it.disable_recursion_pending();
         }
         if (it->is_regular_file(ec) && is_font_file(it->path())) {
             files.push_back(it->path());

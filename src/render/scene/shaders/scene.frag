@@ -85,7 +85,8 @@ SH_UBO(2) uniform SceneMaterial {
                      // w: texels drawn (0 all, 1 solid only, 2 STP only, 3 all as STP), plus 4 for an isolated
                      // model (item preview: no world fog, no flashlight)
     vec4 u_rt;       // ray-traced results bound (native Vulkan): x flashlight shadow, y reflection (2: mirror rays,
-                     // not only highlights), z bounce light; w: the share of the draw's pixels left out (a ghost)
+                     // not only highlights), z bounce light; w: the share of the draw's pixels left out (a ghost);
+                     // below 0: what is nearer than -w is left out (scene.h set_view_cut)
     vec4 u_mat2;     // x: mip levels of the texture (above 1 only for a large one of a mod), y and z: the
                      // low and high 16 bits of the mask of the map lights that can reach the draw, w: the water's
                      // mirrored picture under it (1), or a flashlight holder's own body (2: of the frame's own
@@ -178,6 +179,12 @@ SH_UBO(3) uniform SceneFrame {
     vec4 u_lampFar;   // rgb: far colour 0..255
     vec4 u_lampVec;   // direction times intensity (Q12)
     vec4 u_lampPos;
+    // The street lamps (StreetLamps), whatever shades their light.
+    vec4 u_sInfo;      // x: how many, y: at night how far their light is seen (view units), 0 by day
+    vec4 u_sPos[16];   // xyz, w: range
+    vec4 u_sDir[16];   // the cone's axis (zero: all around), w: outer cone cosine
+    vec4 u_sLook[16];  // rgb, w: inner cone cosine
+    vec4 u_sFog[16];   // x: share of the fog taken off, y: how far from the bulb the lamp's own faces shine
     // The water's picture (scene.h WaterPicture): 32 x 32 PS1 colour words, two a uint, that the water reads as its
     // 15-bit texels.
     uvec4 u_owWords[128];
@@ -555,8 +562,11 @@ float ModernFalloff(float d, float range) {
 
 float ModernTurn(float nl) { return 0.1 + 0.9 * max((nl + 0.3) / 1.3, 0.0); }
 
-// The fog of a stretch of `d` view units, as the surface shading takes it (rt_trace.comp FogAt).
-float FogAlong(float d) { return u_fogRampP.x > 0.5 ? clamp(FogAmountAtZ(d) * u_fog.a, 0.0, 1.0) : 0.0; }
+// The fog of a stretch of `d` view units, as the surface shading takes it (rt_trace.comp FogAt). None at night among
+// street lamps: their light is the same whether the flashlight has the black fog on or off.
+float FogAlong(float d) {
+    return u_fogRampP.x > 0.5 && u_sInfo.y <= 0.0 ? clamp(FogAmountAtZ(d) * u_fog.a, 0.0, 1.0) : 0.0;
+}
 
 // The PBR-lite specular lobe (GGX distribution, Smith-Schlick visibility, Schlick Fresnel) times n.l, scaled like the
 // diffuse term (the shading takes albedo times light, without the 1/pi of a Lambert lobe), the twin of rt_trace.comp's.
@@ -827,7 +837,8 @@ vec4 TexelAt(ivec2 t, ivec2 size, int level) {
 // stays where nearest sampling puts it, and the STP class is the weighted majority, so the edge of a solid cut-out is
 // never blended into an additive band (the light rims of blood pools and blinds).
 vec4 SampleLevel(int level, bool linear) {
-    ivec2 isz = textureSize(s_tex, level);
+    // From level 0: a software renderer takes one level's size for a whole group of pixels, the wrong one at an edge.
+    ivec2 isz = max(textureSize(s_tex, 0) >> level, ivec2(1));
     vec2 size = vec2(isz);
     bool boxed = v_box.z >= v_box.x;
     vec2 q = v_uv * size;
@@ -936,6 +947,33 @@ vec3 SurfaceNormal(vec3 p) {
     if (v_seam.w > 0.5) N = v_seam.xyz;
     if (dot(N, p) > 0.0) N = -N;
     return N;
+}
+
+// The street lamps at p (facing N). Returns the share of the fog's density left there: what stands in a lamp's light is
+// seen through thinner fog, fading out towards the light's edge. `shine` gets the glow of the lamp's own faces around
+// the bulb; under a cone only the faces that look at it shine, the back of the head stays dark.
+// `lit`: how much of a lamp's light reaches here, 0..1.
+float StreetLamps(vec3 p, vec3 N, out vec3 shine, out float lit) {
+    float left = 1.0;
+    lit = 0.0;
+    shine = vec3(0.0);
+    int count = int(u_sInfo.x + 0.5);
+    for (int i = 0; i < count; ++i) {
+        vec3 d = p - u_sPos[i].xyz;
+        float d2 = dot(d, d);
+        float range = u_sPos[i].w;
+        if (d2 >= range * range) continue;
+        float dist = sqrt(d2);
+        vec3 l = d / max(dist, 1e-3);
+        bool spot = dot(u_sDir[i].xyz, u_sDir[i].xyz) > 0.5;
+        float reach = 1.0 - smoothstep(0.5 * range, range, dist);
+        if (spot) reach *= smoothstep(u_sDir[i].w, u_sLook[i].w, dot(l, u_sDir[i].xyz));
+        left *= 1.0 - u_sFog[i].x * reach;
+        lit = max(lit, reach);
+        float near = 1.0 - smoothstep(0.6 * u_sFog[i].y, u_sFog[i].y, dist);
+        if (near > 0.0 && (!spot || dot(l, N) < 0.0)) shine += u_sLook[i].rgb * near;
+    }
+    return left;
 }
 
 // The relief drawn in a map surface's picture (surface_relief): its light and dark texels read as heights, which tilt the
@@ -1079,7 +1117,7 @@ void main() {
     int texels = isolated ? matW - 4 : matW;
     // A see-through multiplayer ghost leaves out the share u_rt.w of its pixels in an ordered 8x8 pattern: the
     // passes stay opaque, so its depth and order are those of the solid thing.
-    bool ghostOut = u_rt.w > 0.0 && ScreenDoorThreshold() < u_rt.w;
+    bool ghostOut = u_rt.w > 0.0 ? ScreenDoorThreshold() < u_rt.w : v_viewpos.z < -u_rt.w;
 #ifdef SH_SCENE_QUAD
     // The quad's pixels share their light below, so a cut-out pixel stays until the end unless its whole quad goes.
     bool killed = ghostOut || tex.a < 0.25 || (texels == 1 && tex.a < 0.75) || (texels == 2 && tex.a >= 0.75);
@@ -1282,14 +1320,40 @@ void main() {
         float kt = clamp((fogLin - 0.85) / 0.15, 0.0, 1.0);
         fogAmt = 0.85 + 0.15 * (kt - kt * kt + kt * kt * kt);
     }
+    // Thinner fog keeps the share `left` of its density, so of what gets through (a transmittance) that power, eased
+    // out over the last of it: nothing shows where the fog is complete, and nothing pops in there.
+    vec3 shine = vec3(0.0);
+    float nightFog = 0.0;
+    bool night = u_sInfo.y > 0.0;
+    float cull = 0.0;
     if (softFog && u_fogRampP.x > 0.5 && u_fogRampP.w > 0.0 && v_viewpos.z > 0.0)
-        fogAmt = max(fogAmt, smoothstep(u_fogRampP.w * 0.85, u_fogRampP.w, v_viewpos.z));
+        cull = smoothstep(u_fogRampP.w * 0.85, u_fogRampP.w, v_viewpos.z);
+    if (night) fogAmt = max(fogAmt, cull);
+    if (u_sInfo.x > 0.5 && !isolated && v_viewpos.z > 0.0) {
+        float reach;
+        float left = StreetLamps(v_viewpos, SurfaceNormal(v_viewpos), shine, reach);
+        if (night) {
+            // At night the flashlight takes the black fog away and gives it back. What a lamp lights is seen the same
+            // either way: through a darkness of its own that begins far off and ends softly.
+            nightFog = smoothstep(0.25 * u_sInfo.y, u_sInfo.y, v_viewpos.z);
+            float dark = 1.0 - reach;
+            dark *= dark;
+            fogAmt = mix(nightFog, fogAmt, dark * dark * dark);
+        } else if (left < 1.0) {
+            float through = max(1.0 - fogAmt, 0.0);
+            fogAmt = 1.0 - pow(through, left) * smoothstep(0.0, 0.1, through);
+        }
+    }
+    if (!night) fogAmt = max(fogAmt, cull);
     if (isolated)
         fogAmt = 0.0;
+    // A bulb is seen farther through the fog than what it lights.
+    if (!toBlack && !night) rgb += shine;
     if (toBlack)
         rgb *= (1.0 - fogAmt);
     else
-        rgb = mix(rgb, u_fog.rgb, fogAmt);
+        rgb = night ? mix(rgb, u_fogRampP.x > 0.5 ? u_fog.rgb : vec3(0.0), fogAmt) + shine * (1.0 - nightFog * nightFog)
+                    : mix(rgb, u_fog.rgb + shine * (1.0 - fogAmt * fogAmt), fogAmt);
 
     if (u_dither.z > 0.5) {
         float ign = fract(52.9829189 * fract(dot(fragCoordGL(), vec2(0.06711056, 0.00583715))));

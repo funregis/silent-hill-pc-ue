@@ -55,7 +55,7 @@ SH_UBO(0) uniform FsFrame {
     vec4 u_prog;     // x: program (0 VRAM CLUT, 1 RGBA override), y: feedback mode 0/1/2, z: feedback STP, w: shadows (1 + shadow_filter)
     vec4 u_rgbaTex;  // xy: texelSize (1 / native size), zw: texOffset (native texels)
     vec4 u_rgbaHalf; // xy: half a hi-res texel in native texels, zw: feedback origin (pixels)
-    vec4 u_rgbaFb;   // xy: 1 / feedback capture size, z: sharp sampling, 1 for 2D prims, 2 for all (glyphs), w: foliage_edge mode
+    vec4 u_rgbaFb;   // xy: 1 / feedback capture size, z: sharp sampling, 1 for 2D prims, 2 for all (glyphs), 3 a soft override, w: foliage_edge mode
     mat4 u_shadowMatrix;
     vec4 u_shadowP;  // x: bias, y: normal offset, z: strength, w: fade distance
     vec4 u_shadowQ;  // xy: shadow map texel, zw: light frustum near / far
@@ -236,6 +236,39 @@ vec4 SharpOverrideSample(vec2 uvn) {
     return acc / cov;
 }
 
+// A soft RGBA override (the text font): its alpha is coverage, averaged with the colour it weighs over the pixel's
+// footprint, inside the polygon's UV box. Letters are drawn larger than most screens show them, so a pixel can cover
+// several texels; one bilinear tap stands for a texel and a half of it.
+vec4 SoftOverrideSample(vec2 uvn) {
+    vec2 hs = vec2(textureSize(s_rgba, 0));
+    vec2 scale = hs * u_rgbaTex.xy;
+    vec2 P = uvn * scale;
+    vec2 lo = vec2(0.0);
+    vec2 hi = hs - 1.0;
+    if (v_uvlim.z > 0.0 || v_uvlim.w > 0.0) {
+        lo = max(lo, floor((v_uvlim.xy + u_rgbaTex.zw) * scale));
+        hi = min(hi, max(lo, floor((v_uvlim.zw + 1.0 + u_rgbaTex.zw) * scale) - 1.0));
+    }
+    vec2 box = fwidth(P);
+    int n = int(clamp(ceil(max(box.x, box.y) / 1.5), 1.0, 4.0));
+    vec4 acc = vec4(0.0);
+    for (int y = 0; y < n; y++) {
+        for (int x = 0; x < n; x++) {
+            vec2 tx = P + ((vec2(float(x), float(y)) + 0.5) / float(n) - 0.5) * box - 0.5;
+            vec2 b = floor(tx);
+            vec2 f = tx - b;
+            for (int i = 0; i < 4; i++) {
+                vec2 o = vec2(float(i & 1), float(i >> 1));
+                float w = mix(1.0 - f.x, f.x, o.x) * mix(1.0 - f.y, f.y, o.y);
+                vec4 t = texelFetch(s_rgba, ivec2(clamp(b + o, lo, hi)), 0);
+                acc += vec4(t.rgb * t.a, t.a) * w;
+            }
+        }
+    }
+    acc /= float(n * n);
+    return vec4(acc.rgb / max(acc.a, 1e-4), acc.a);
+}
+
 // A surface mark's texel (render/decals/bullet_hole.h), filtered in its own texels whatever the texture filter is:
 // rg the normal's tilt along u and v, b the share of the surface's light the spot keeps, a the coverage.
 vec4 DecalSample(vec2 uvn) {
@@ -290,6 +323,7 @@ void Shade() {
     int bilinearFilter = int(u_modes.z + 0.5);
     bool rgba = u_prog.x > 0.5;
     bool decal = rgba && v_geom3d > 1.5;
+    bool soft = rgba && !decal && u_rgbaFb.z > 2.5;
     // A surface mark is painted on what is already in the target: it writes black with the alpha of what it
     // takes away, so the blend leaves surface * keep. The surface's own light (vertex light, flashlight, shadow,
     // darkness, fog) is all in the target already, and a mark can only darken it.
@@ -337,6 +371,11 @@ void Shade() {
             decalKeep = min(mark.b * 2.0, 1.0);
             decalCover = mark.a * v_color.a;
             fragColor = vec4(vec3(mark.b), mark.a);
+        } else if (soft) {
+            fragColor = SoftOverrideSample(uvn);
+            if (fragColor.a < 0.004) discard;
+            // The additive modes take no alpha: what the letter does not cover adds nothing.
+            if (u_fogToBlack > 0) fragColor.rgb *= fragColor.a;
         } else if ((u_rgbaFb.z > 1.5 || (u_rgbaFb.z > 0.5 && v_geom3d < 0.5)) && bilinearFilter < 2) {
             fragColor = SharpOverrideSample(uvn);
         } else if (bilinearFilter == 0 || (bilinearFilter == 1 && v_geom3d < 0.5)) {
@@ -346,7 +385,7 @@ void Shade() {
             fragColor = texture(s_rgba, tc);
         }
         // A mark's coverage is soft: no cut-out, and the lit tail brings the vertex alpha in.
-        if (!decal) {
+        if (!decal && !soft) {
             if (fragColor.a < 0.5) discard;
             fragColor.a *= v_color.a;
         }

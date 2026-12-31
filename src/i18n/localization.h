@@ -16,6 +16,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace sh::i18n {
@@ -78,6 +79,9 @@ int glyph_count(const char* text);
 // ---- text for the TrueType overlays (UTF-8) ----
 // The text of an interface key, in reading order; the key itself when no layer has it.
 const char* ui_text(const char* key);
+// The name of the item `item` ("HealthDrink"), without the "(s)" the inventory writes for a count; empty when no layer
+// names it.
+std::string item_name(std::string_view item);
 // The text of the interface key whose English is `english` (screens that name their text by it); the
 // English itself when no key has it.
 const char* ui_text_of(const char* english);

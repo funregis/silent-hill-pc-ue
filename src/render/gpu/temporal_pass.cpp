@@ -296,6 +296,10 @@ void TemporalPass::build_motion(const Snapshot& now, const Snapshot& before) {
     }
 }
 
+void TemporalPass::prepare_pipelines(rhi::TextureFormat color) {
+    if (wanted()) impl_->prepare(color);
+}
+
 void TemporalPass::apply() {
     Targets& targets = owner_.targets();
     rhi::Viewport full{}, small{};

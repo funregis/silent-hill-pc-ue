@@ -112,6 +112,13 @@ bool ReplacementStore::pin(const PictureKey& key, bool pinned) {
     return true;
 }
 
+bool ReplacementStore::set_soft(const PictureKey& key, bool soft) {
+    Picture* p = picture(key);
+    if (p == nullptr) return false;
+    p->soft = soft;
+    return true;
+}
+
 void ReplacementStore::cells_written(int x, int y, int w, int h) {
     for (std::size_t i = 0; i < pictures_.size();) {
         const Picture& p = pictures_[i];
@@ -181,7 +188,7 @@ std::optional<Replacement> ReplacementStore::find(std::uint16_t page_word, std::
     const Picture& p = pictures_[static_cast<std::size_t>(r.picture)];
     const int scale = texels_per_cell(p.key.bits);
     return Replacement{p.texture->id,    p.key.w * scale,  p.key.h,          (page.x - p.key.x) * scale,
-                       page.y - p.key.y, p.texture->width, p.texture->height};
+                       page.y - p.key.y, p.texture->width, p.texture->height, p.soft};
 }
 
 }  // namespace sh::textures

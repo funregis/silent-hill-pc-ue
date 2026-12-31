@@ -109,6 +109,8 @@ struct Polygon {
     // A mark lying on a surface (render/decals): its override texture holds a normal, a darkening and a coverage
     // instead of a colour, and the shader lights it as part of that surface.
     bool surface_decal = false;
+    // Lies on the ground: a frame shown from another camera than the update's draws it where it lies (seen_from()).
+    bool on_ground = false;
     LightKind light = LightKind::None;  // corners 0..count-1 carry normals (a triangle needs three)
     friend bool operator==(const Polygon&, const Polygon&) = default;
 };
@@ -155,6 +157,19 @@ inline Depth projection_depth(const std::array<std::uint16_t, 4>& newest, int co
     d.source = DepthSource::Projection;
     return d;
 }
+
+// From the view of the camera the game's last update drew with to the view of the camera the frame shows: a point p is
+// turn * p + shift there, and the projection distance is `zoom` times the update's.
+struct ViewChange {
+    std::array<double, 9> turn{1, 0, 0, 0, 1, 0, 0, 0, 1};
+    std::array<double, 3> shift{0, 0, 0};
+    double zoom = 1.0;
+};
+
+// `polygon` as the other camera sees it: the corners' view-space positions are moved and projected again, and each
+// keeps how far its depth stood from its place. False when a corner has no view-space position or is not in front of
+// the camera then: `polygon` is left as it was.
+bool seen_from(Polygon& polygon, const ViewChange& change);
 
 // Records `polygon` and places it in the frame at `key`. The polygon carries everything itself (depth, alpha, flags):
 // nothing armed elsewhere is taken. `depth_max` feeds the frame's depth maximum (what the renderer normalises

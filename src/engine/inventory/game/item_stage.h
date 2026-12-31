@@ -82,6 +82,8 @@ public:
     // force are kept for close_projection) and the weapon in hand is noted.
     void open_projection();
     void close_projection();
+    // Starts reading the detailed model of `item` on a worker (nothing for an item without one).
+    void read_ahead(int item);
 
     // The packed weapon attack when the item screens opened (the exit compares the new weapon with it).
     std::int32_t weapon_on_open = 0;

@@ -45,6 +45,8 @@ public:
     // not declared yet are kept as text and applied when declared. An empty path: memory only.
     bool load(const std::filesystem::path& file, std::string& err);
     const std::filesystem::path& path() const { return path_; }
+    // Changes from now on last for this run only.
+    void keep_file_unchanged() { keep_file_ = true; }
 
     // Declares (or re-declares) a setting. The value saved in the file wins over the default
     // when it fits the declaration.
@@ -73,6 +75,7 @@ private:
     bool normalize(const SettingDecl& d, const sh::menu::Value& in, sh::menu::Value& out, std::string& err) const;
 
     std::filesystem::path path_;
+    bool keep_file_ = false;
     std::vector<std::string> lines_;                          // the file as read, for comments and order
     std::map<std::string, std::string, std::less<>> stored_;  // key -> text to write
     std::map<std::string, Entry, std::less<>> entries_;

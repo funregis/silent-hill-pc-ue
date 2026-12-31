@@ -45,3 +45,35 @@ SH_TEST(bind_migration_quick_turn_becomes_both_shoulders) {
     }
     SH_CHECK(found);
 }
+
+// The weapon and the healing got buttons: a file that never bound them takes those, a chosen button stays.
+SH_TEST(bind_migration_cycle_and_heal_leave_unbound) {
+    int seen = 0;
+    for (const sh::config::BindMigration& m : sh::config::kBindMigrations) {
+        if (m.key != "pad_cycle_weapons" && m.key != "pad_quick_heal") continue;
+        ++seen;
+        SH_CHECK(sh::config::bind_migrates(m, 13, "NONE"));
+        SH_CHECK(!sh::config::bind_migrates(m, 13, "guide"));
+        SH_CHECK(!sh::config::bind_migrates(m, 14, "NONE"));  // unbound by the player since
+    }
+    SH_CHECK(seen == 4);
+}
+
+// The wheel took the left stick's click from the dodge, a double press of LB or RB now; the right one
+// changes the camera.
+SH_TEST(bind_migration_stick_clicks) {
+    int seen = 0;
+    for (const sh::config::BindMigration& m : sh::config::kBindMigrations) {
+        if (m.version != 15) continue;
+        ++seen;
+        SH_CHECK(sh::config::bind_migrates(m, 14, m.was));
+        SH_CHECK(!sh::config::bind_migrates(m, 14, "guide"));
+    }
+    SH_CHECK(seen == 4);
+    const auto both = [](std::string_view key, std::string_view value) {
+        return scheme_bind(key)->classic == value && scheme_bind(key)->altcam == value;
+    };
+    SH_CHECK(both("pad_weapon_wheel", "leftstick"));
+    SH_CHECK(both("pad_change_cam", "rightstick"));
+    SH_CHECK(both("pad_dodge", "NONE"));
+}

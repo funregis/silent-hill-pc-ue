@@ -109,8 +109,17 @@ jobs:
           export WINEPREFIX=/tmp/wineprefix
           python3 -I tools/ci/check_package.py check dist/*.zip windows --run
 
+      # GitHub zips every artifact, so the archive itself would arrive as a zip in a zip: a build outside a
+      # release hands over the folder. The release publishes the archive and needs it whole.
+      - name: Unpack for the download
+        if: ${{ !inputs.version }}
+        run: |
+          mkdir unpacked
+          unzip -q dist/*.zip -d unpacked
+
       - uses: actions/upload-artifact@v4
         with:
           name: SilentHillPC-windows-x86_64
-          path: dist/*.zip
+          path: ${{ inputs.version && 'dist/*.zip' || 'unpacked' }}
+          include-hidden-files: true
           if-no-files-found: error

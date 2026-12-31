@@ -20,7 +20,7 @@ constexpr ValueOption kValueOptions[] = {
     {"--setup-script", &CommandLine::setup_script}, {"--import-script", &CommandLine::import_script},
     {"--command-inbox", &CommandLine::command_inbox},
     {"--map", &CommandLine::map},                   {"--mod", &CommandLine::mod},
-    {"--story", &CommandLine::story},
+    {"--story", &CommandLine::story},               {"--split-partner", &CommandLine::split_partner},
 };
 
 // The automation server's port when --mapeditor-mcp names none.
@@ -109,6 +109,8 @@ const char* usage_text() {
            "  --renderer <name>        gl, vulkan or sdlgpu for this run, whatever config.cfg says\n"
            "  --skip-title             go past the title straight to the map named by the config key map\n"
            "  --setup                  open the quick setup (language, renderer, graphics, display) first\n"
+           "  --split-partner <start>  the second player's half of a split screen; the game starts this one\n"
+           "                           itself (Multiplayer > Split Screen)\n"
            "\n"
            "Map editor (docs/modding/map-editor.md)\n"
            "  --mapeditor              open the map editor instead of the game: a map held still, a free camera\n"

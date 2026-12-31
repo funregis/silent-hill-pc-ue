@@ -24,9 +24,10 @@ std::uint16_t chunk_fx_clock_step(std::uint16_t clock, std::int32_t dt_q12, bool
 inline constexpr std::uint16_t kChunkFxClockKill = 5233;
 
 // Screen test of the spray: depth past its z-bias, within ordering-table reach
-// and inside the engine's screen box (|sx| <= 200, |sy| <= 160).
+// and inside the engine's screen box (|sx| <= half_width, |sy| <= 160; a wider frame has a wider box,
+// engine/effects/effect_view.h).
 bool chunk_fx_a_visible(std::int32_t sx, std::int32_t sy, std::int32_t sz, std::int32_t z_bias,
-                        int ot_size);
+                        int ot_size, std::int32_t half_width = 200);
 
 // Half size of the spray quad:
 //   ((size_byte * 3) + (clock * 2) / 327 + (angle < 3 ? size_byte : 0)) * h / sz.

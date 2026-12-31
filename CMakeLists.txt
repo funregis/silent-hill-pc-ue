@@ -94,6 +94,26 @@ if(ANDROID)
 endif()
 
 # =============================================================================
+# PlayStation 5 homebrew (docs/BUILDING.md section 6): tools/ps5/build.sh configures with the toolchain file of
+# ps5-payload-dev's SDK, which sets PS5. The console gives graphics through Vulkan only (Mesa's RADV beside the program)
+# and sound through SDL3; there is no OpenGL, no OpenAL, no FFmpeg and no multiplayer.
+# =============================================================================
+if(PS5)
+    set(CMAKE_DISABLE_FIND_PACKAGE_SDL3 ON)
+    set(SH_SDL3_SOURCE_DIR "${PROJECT_SOURCE_DIR}/third_party/deps/src/SDL3-ps5" CACHE PATH "SDL3 with the PS5 drivers")
+    set(SDL_PS5_PORT_DIR "${PROJECT_SOURCE_DIR}/tools/ps5-deps/sdl")
+    set(SDL_UNIX_CONSOLE_BUILD ON CACHE BOOL "" FORCE)
+    foreach(_off IN ITEMS X11 WAYLAND KMSDRM OPENGL OPENGLES HIDAPI OSS ALSA PULSEAUDIO PIPEWIRE JACK SNDIO DBUS IBUS
+                          CAMERA VIRTUAL_JOYSTICK LIBUDEV)
+        set(SDL_${_off} OFF CACHE BOOL "" FORCE)
+    endforeach()
+    set(SH_FMV_FFMPEG OFF CACHE BOOL "" FORCE)
+    set(SH_COOP_NET OFF CACHE STRING "" FORCE)
+    set(SH_PS5_PLATFORM_DIR "${PROJECT_SOURCE_DIR}/third_party/deps/src/ps5-platform/platform" CACHE PATH
+        "The platform layer of PS5_PayloadSDK (heap and thread stacks in direct memory)")
+endif()
+
+# =============================================================================
 # AddressSanitizer (optional, for debugging memory corruption)
 # =============================================================================
 if(SH_ASAN)
@@ -117,17 +137,18 @@ endif()
 # (SDL3Config.cmake) when there is one, otherwise a source tree in third_party/SDL3 built inside the
 # project; Windows gets it from tools/win-deps (SH_WIN_DEPS_PREFIX). Code includes <SDL3/...>.
 # =============================================================================
+set(SH_SDL3_SOURCE_DIR "${PROJECT_SOURCE_DIR}/third_party/SDL3" CACHE PATH "SDL3 sources, when there is no SDL3 package")
 find_package(SDL3 3.2 CONFIG QUIET)
 if(SDL3_FOUND)
     set(SH_SDL3_TARGET SDL3::SDL3)
     message(STATUS "SDL3: ${SDL3_VERSION} (${SDL3_DIR})")
-elseif(EXISTS "${PROJECT_SOURCE_DIR}/third_party/SDL3/CMakeLists.txt")
+elseif(EXISTS "${SH_SDL3_SOURCE_DIR}/CMakeLists.txt")
     set(SDL_SHARED OFF CACHE BOOL "" FORCE)
     set(SDL_STATIC ON CACHE BOOL "" FORCE)
     set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
-    add_subdirectory("${PROJECT_SOURCE_DIR}/third_party/SDL3" "${CMAKE_BINARY_DIR}/third_party/SDL3" EXCLUDE_FROM_ALL)
+    add_subdirectory("${SH_SDL3_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/third_party/SDL3" EXCLUDE_FROM_ALL)
     set(SH_SDL3_TARGET SDL3::SDL3-static)
-    message(STATUS "SDL3: from third_party/SDL3")
+    message(STATUS "SDL3: from ${SH_SDL3_SOURCE_DIR}")
 else()
     message(FATAL_ERROR "SDL3 >= 3.2 not found: install the SDL3 development files, clone a release-3.2.x tag "
                         "into third_party/SDL3, or (Windows) run tools/win-deps/build.sh")
@@ -180,7 +201,7 @@ if(APPLE)
 endif()
 
 # OpenAL Soft.
-if(NOT ANDROID)
+if(NOT ANDROID AND NOT PS5)
     find_package(OpenAL REQUIRED)
 endif()
 
@@ -581,7 +602,7 @@ if(SH_HAVE_LUA)
     target_compile_definitions(SilentHillPC PRIVATE SH_LUA=1)
 endif()
 
-if(ANDROID)
+if(ANDROID OR PS5)
 elseif(TARGET OpenAL::OpenAL)
     target_link_libraries(SilentHillPC PRIVATE OpenAL::OpenAL)
 elseif(TARGET OpenAL)
@@ -770,6 +791,8 @@ if(WIN32)
 elseif(ANDROID)
     # The system log (stdout and stderr go there) and the native activity's asset and window calls.
     target_link_libraries(SilentHillPC PRIVATE android log)
+elseif(PS5)
+    include(cmake/ps5.cmake)
 elseif(UNIX)
     find_package(OpenGL REQUIRED)
     target_link_libraries(SilentHillPC PRIVATE OpenGL::GL)
@@ -915,8 +938,8 @@ add_subdirectory(src/render/gpu)
 target_link_libraries(SilentHillPC PRIVATE sh_gpu sh_loop)
 
 enable_testing()
-# The unit tests run on the build machine; an Android build has nothing to run them on.
-if(EXISTS "${PROJECT_SOURCE_DIR}/tests/CMakeLists.txt" AND NOT ANDROID)
+# The unit tests run on the build machine; an Android or PS5 build has nothing to run them on.
+if(EXISTS "${PROJECT_SOURCE_DIR}/tests/CMakeLists.txt" AND NOT ANDROID AND NOT PS5)
     add_subdirectory(tests)
 endif()
 

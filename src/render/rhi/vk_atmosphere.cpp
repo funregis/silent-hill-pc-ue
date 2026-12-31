@@ -88,11 +88,12 @@ struct Block {
     float lightPos[kAtmosphereLights][4];
     float lightColor[kAtmosphereLights][4];
     float lightDir[kAtmosphereLights][4];
+    float lightGlow[kAtmosphereLights];
     float sunDir[4];
     float sunColor[4];
     float sunMatrix[16];
 };
-static_assert(sizeof(Block) == 4 * (4 * 6 + 128 + 4 * 4 + 16 + 4 * 3 + 4 + 12 * kAtmosphereLights + 4 * 2 + 16));
+static_assert(sizeof(Block) == 4 * (4 * 6 + 128 + 4 * 4 + 16 + 4 * 3 + 4 + 13 * kAtmosphereLights + 4 * 2 + 16));
 
 struct GpuImage {
     VkImage image = VK_NULL_HANDLE;
@@ -135,6 +136,7 @@ public:
     TextureH layer() const override { return layerPending_ ? layerTex_ : TextureH{}; }
     TextureH layerDepth() const override { return layerPending_ ? layerZTex_ : TextureH{}; }
     Result<void> applyLayer() override;
+    void prepare(TextureFormat color) override { compositePipeline(vkn::sceneFormat(color)); }
 
 private:
     VkShaderModule module(const embedded::Shader& s);
@@ -561,7 +563,7 @@ Result<void> VulkanAtmosphere::apply(const AtmosphereInputs& in) {
     std::memcpy(blk.proj, in.proj.data(), sizeof blk.proj);
     const float view[4] = {vx, vy, vw, vh};
     std::memcpy(blk.view, view, sizeof view);
-    const float depthP[4] = {in.sz_max, kFirstSlice, fogEnd(in.fog), static_cast<float>(slices_)};
+    const float depthP[4] = {in.sz_max, kFirstSlice, in.lamp_view > 0.0f ? in.lamp_view : fogEnd(in.fog), static_cast<float>(slices_)};
     std::memcpy(blk.depth, depthP, sizeof depthP);
     const float grid[4] = {static_cast<float>(gx), static_cast<float>(gy), static_cast<float>(slices_ + 1),
                            in.ao ? static_cast<float>(aoStep) : 0.0f};
@@ -585,10 +587,12 @@ Result<void> VulkanAtmosphere::apply(const AtmosphereInputs& in) {
     const int lights = std::clamp(in.lights, 0, kAtmosphereLights);
     blk.lightInfo[0] = static_cast<float>(lights);
     blk.lightInfo[1] = static_cast<float>(kLayerStep);
+    blk.lightInfo[2] = in.lamp_view;
     for (int i = 0; i < lights; ++i) {
         std::memcpy(blk.lightPos[i], in.lightPos[static_cast<std::size_t>(i)].data(), sizeof blk.lightPos[i]);
         std::memcpy(blk.lightColor[i], in.lightColor[static_cast<std::size_t>(i)].data(), sizeof blk.lightColor[i]);
         std::memcpy(blk.lightDir[i], in.lightDir[static_cast<std::size_t>(i)].data(), sizeof blk.lightDir[i]);
+        blk.lightGlow[i] = in.lightGlow[static_cast<std::size_t>(i)];
     }
     if (sunLit) {
         std::memcpy(blk.sunDir, in.sunDir.data(), sizeof blk.sunDir);

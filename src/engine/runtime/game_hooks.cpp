@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace sh::hooks {
 
@@ -305,12 +306,20 @@ void game_boot() {
     }
 }
 
+namespace {
+std::string s_new_game_choice;
+}
+
+void set_new_game_choice(const std::string& label) { s_new_game_choice = label; }
+
 void game_new(int difficulty, const std::string& story) {
     s_flags_valid = false;
+    const std::string choice = std::exchange(s_new_game_choice, {});
     if (listening("game.new_game")) {
         Event ev("game.new_game");
         ev.set("difficulty", std::string(difficulty < 0 ? "easy" : difficulty > 0 ? "hard" : "normal"), true);
         ev.set("story", story, true);
+        ev.set("choice", choice, true);
         bus().emit(ev);
     }
 }
@@ -396,6 +405,11 @@ void game_room_update(int room) {
     }
 }
 
+bool staged_cutscene() {
+    // A scene prepared ahead does not count while Harry still walks freely.
+    return !s_cutscene.empty() && gs::sys_state_raw() != static_cast<int>(gs::SysState::Gameplay);
+}
+
 void game_cutscene_start(const char* game_path) {
     cutscene_end();
     std::string_view path = game_path != nullptr ? game_path : "";
@@ -472,13 +486,17 @@ void game_item_picked(int item, int count, int flag) {
     }
 }
 
-bool game_item_use(int item) {
+sh::inventory::ItemUse game_item_use(int item) {
+    using sh::inventory::ItemUse;
     if (!listening("item.use")) {
-        return true;
+        return ItemUse::Game;
     }
     Event ev("item.use", true);
-    ev.set("item", item_name(item), true);
-    return bus().emit(ev);
+    ev.set("item", item_name(item), true).set("taken", false);
+    if (!bus().emit(ev)) {
+        return ItemUse::Refused;
+    }
+    return ev.get_bool("taken") ? ItemUse::Taken : ItemUse::Game;
 }
 
 int game_item_given(int item, int count, const char* source) {

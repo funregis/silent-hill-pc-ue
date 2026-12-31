@@ -5,6 +5,7 @@
 // the world calls of sh.entity.* (ground, wall test, sounds at a record, effects, bones, clip playback, the overlay's
 // shared variables), the spawn ports, and the update entries the map headers hold for types whose behaviour is Lua.
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -22,6 +23,7 @@
 #include "engine/maps/map_runtime.h"
 #include "engine/chara/runtime/chara_spawn.h"
 #include "engine/coop/coop_link.h"
+#include "engine/coop/coop_rules.h"
 #include "engine/entities/game/entity_host.h"
 #include "engine/game_state/game_ids.h"
 #include "engine/player/player.h"
@@ -439,12 +441,14 @@ int Pc_CharaBehavior_Run(_SubCharacter* npc, _AnmHeader* anm, _GsCOORDINATE2* bo
         return 0;
     }
     // A frame that begins at control state 0 sets the NPC up: health it gives it there is its health as set up, which
-    // a multiplayer session may scale (the room's monster health).
+    // a script (sh.game.set_monster_health) and a multiplayer session (the room's monster health) may scale.
     auto* record = reinterpret_cast<ent::CharacterRecord*>(npc);
     const bool setting_up = record->model.control_state == 0;
     const std::int32_t health = record->health;
     update(npc, anm, bones);
     if (setting_up && record->health > health && record->health > 0) {
+        record->health =
+            sh::coop::scaled_health(record->health, std::clamp(sh::chara::monster_health_percent(), 10, 1000));
         if (const auto scale = sh::coop::link().monster_health; scale != nullptr) {
             record->health = scale(npc_slot(npc), record->health);
         }

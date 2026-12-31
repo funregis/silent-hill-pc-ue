@@ -42,6 +42,11 @@ sh::coop::ItemRole item_role(const std::string& item);
 sh::net::Digest base_data_hash();
 
 // The active mods: id, version and a SHA-256 over each one's files (coop_mod_files.h tree_hash of its folder).
+// The files are read again only when one changed; the first time takes seconds with large mods.
 std::vector<sh::net::ModInfo> active_mods();
+// The same without the hashes, which stay zero: reads no file.
+std::vector<sh::net::ModInfo> listed_mods();
+// Those of active_mods() whose hash is known. Never waits: the first call starts reading the others on threads.
+std::vector<sh::net::ModInfo> hashed_mods();
 
 }  // namespace sh::features::coop

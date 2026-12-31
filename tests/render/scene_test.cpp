@@ -302,8 +302,9 @@ SH_TEST(scene_prefetch_textures_decodes_once_with_mip_chain) {
     sc::set_file_reader(nullptr);
 }
 
-// The renderer's decodes: nothing waits for them; a picture is ready once its decode is done (or when none was
-// started: find_texture reads it then), and find_texture takes the decode without reading the file again.
+// The renderer's decodes: nothing waits for them; a picture is ready once its decode is done, not before one was
+// started (a map's pictures, taken for ready, all decoded on the drawing thread), one that is not there at once;
+// find_texture takes the decode without reading the file again.
 SH_TEST(scene_start_texture_decodes_never_waits) {
     sh::png::Image im;
     im.width = 2;
@@ -319,7 +320,7 @@ SH_TEST(scene_start_texture_decodes_never_waits) {
         ++reads;
         return png.value();
     });
-    SH_CHECK(sc::texture_ready("tex/c.png", 0));
+    SH_CHECK(!sc::texture_ready("tex/c.png", 0));
     const std::vector<std::pair<std::string, int>> wanted = {{"tex/c.png", 0}, {"tex/c.png", 0}, {"none/d.png", 0}};
     sc::start_texture_decodes(wanted);
     SH_CHECK(reads == 1);
@@ -329,7 +330,87 @@ SH_TEST(scene_start_texture_decodes_never_waits) {
     SH_CHECK(sc::texture_ready("none/d.png", 0));
     const auto c = sc::find_texture("tex/c.png", 0);
     SH_CHECK(c && c->width == 2 && c->height == 2);
+    SH_CHECK(sc::texture_ready("tex/c.png", 0));
     SH_CHECK(reads == 1);
+    sc::forget_assets();
+    sc::set_file_reader(nullptr);
+}
+
+// A model file read ahead (a mod's furnished room): not ready while its read is under way, ready before anything asked
+// for it and once it was taken.
+SH_TEST(scene_model_file_ready_until_its_read_is_taken) {
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "sh_scene_model_ready.glb";
+    std::ofstream(file, std::ios::binary) << "no glb";
+    SH_CHECK(sc::model_file_ready("convert/models/m.glb"));
+    const std::vector<sc::AreaPrefetch> files = {{"convert/models/m.glb", {}, file.string(), true}};
+    sc::prefetch_model_files(files);
+    for (int i = 0; i < 2000 && !sc::model_file_ready("convert/models/m.glb"); ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    SH_CHECK(sc::model_file_ready("convert/models/m.glb"));
+    SH_CHECK(!sc::find_model("convert/models/m.glb", "m/#0", false));
+    SH_CHECK(sc::model_file_ready("convert/models/m.glb"));
+    sc::forget_assets();
+    std::filesystem::remove(file);
+}
+
+// A picture that is a file is read by the worker, not through the game's reader.
+SH_TEST(scene_texture_files_are_read_by_the_worker) {
+    sh::png::Image im;
+    im.width = 2;
+    im.height = 2;
+    im.color_type = sh::png::ColorType::Rgba;
+    for (int i = 0; i < 4; ++i) im.pixels.insert(im.pixels.end(), {10, 20, 30, 255});
+    const auto png = sh::png::encode(im);
+    SH_CHECK(png);
+    if (!png) return;
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "sh_scene_worker_read.png";
+    std::ofstream(file, std::ios::binary)
+        .write(reinterpret_cast<const char*>(png.value().data()), static_cast<std::streamsize>(png.value().size()));
+    int reads = 0;
+    sc::set_file_reader([&](std::string_view) -> std::optional<std::vector<std::uint8_t>> {
+        ++reads;
+        return std::nullopt;
+    });
+    sc::set_file_path_query(
+        [&](std::string_view path) { return path == "tex/f.png" ? file.string() : std::string(); });
+    const std::vector<std::pair<std::string, int>> wanted = {{"tex/f.png", 0}};
+    sc::start_texture_decodes(wanted);
+    for (int i = 0; i < 2000 && !sc::texture_ready("tex/f.png", 0); ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    const auto f = sc::find_texture("tex/f.png", 0);
+    SH_CHECK(f && f->width == 2 && f->height == 2);
+    SH_CHECK(reads == 0);
+    sc::forget_assets();
+    sc::set_file_path_query(nullptr);
+    sc::set_file_reader(nullptr);
+    std::filesystem::remove(file);
+}
+
+// set_texture_side scales larger pictures down as they are decoded; those already loaded follow with the next map.
+SH_TEST(scene_texture_side_bounds_the_pictures) {
+    sh::png::Image im;
+    im.width = 8;
+    im.height = 4;
+    im.color_type = sh::png::ColorType::Rgba;
+    im.pixels.assign(8 * 4 * 4, 255);
+    const auto png = sh::png::encode(im);
+    SH_CHECK(png);
+    if (!png) return;
+    sc::set_file_reader([&](std::string_view) -> std::optional<std::vector<std::uint8_t>> { return png.value(); });
+    const auto width_of = [](const char* path) {
+        const auto t = sc::find_texture(path, 0);
+        return t ? t->width : 0;
+    };
+    SH_CHECK(width_of("tex/whole.png") == 8);
+    sc::set_texture_side(4);
+    SH_CHECK(width_of("tex/whole.png") == 8);
+    const auto small = sc::find_texture("tex/new.png", 0);
+    SH_CHECK(small && small->width == 4 && small->height == 2 && small->rgba.size() == 4 * 2 * 4);
+    sc::begin_map();
+    SH_CHECK(width_of("tex/whole.png") == 4);
+    sc::set_texture_side(0);
+    sc::begin_map();
+    SH_CHECK(width_of("tex/new.png") == 8);
     sc::forget_assets();
     sc::set_file_reader(nullptr);
 }
@@ -370,6 +451,39 @@ SH_TEST(scene_texture_cache_keeps_recent_textures_within_its_size) {
     SH_CHECK(!sc::texture_resident("tex/a.png", 0) && sc::texture_resident("tex/b.png", 0));
 
     sc::set_texture_cache(0, 30);
+    sc::forget_assets();
+    sc::set_file_reader(nullptr);
+}
+
+// Once the device has a large texture, memory keeps a small picture of it, which another device's upload reads whole
+// again; a small texture stays as it is.
+SH_TEST(scene_texture_on_the_device_leaves_a_small_picture) {
+    sh::png::Image im;
+    im.width = 1024;
+    im.height = 512;
+    im.color_type = sh::png::ColorType::Rgba;
+    im.pixels.assign(1024 * 512 * 4, 200);
+    const auto large = sh::png::encode(im);
+    im.width = im.height = 64;
+    im.pixels.assign(64 * 64 * 4, 100);
+    const auto small = sh::png::encode(im);
+    SH_CHECK(large && small);
+    if (!large || !small) return;
+    sc::set_file_reader([&](std::string_view path) -> std::optional<std::vector<std::uint8_t>> {
+        return path == "tex/large.png" ? large.value() : small.value();
+    });
+    SH_CHECK(sc::find_texture("tex/large.png", 0) && sc::find_texture("tex/small.png", 0));
+    sc::texture_uploaded("tex/large.png", 0);
+    sc::texture_uploaded("tex/small.png", 0);
+    const auto kept = sc::find_texture("tex/large.png", 0);
+    SH_CHECK(kept && kept->reduced && kept->width == 256 && kept->height == 128);
+    SH_CHECK(kept && kept->rgba.size() == 256 * 128 * 4 && kept->rgba[0] == 200);
+    const auto as_is = sc::find_texture("tex/small.png", 0);
+    SH_CHECK(as_is && !as_is->reduced && as_is->width == 64);
+
+    sc::reread_texture("tex/large.png", 0);
+    const auto whole = sc::find_texture("tex/large.png", 0);
+    SH_CHECK(whole && !whole->reduced && whole->width == 1024);
     sc::forget_assets();
     sc::set_file_reader(nullptr);
 }
@@ -486,3 +600,28 @@ SH_TEST(scene_area_cells_real_import) {
 }
 
 }  // namespace
+
+// A room modelled from its corner: seen from inside, looking away from the corner, the origin is behind the eye and
+// the far wall is what counts.
+SH_TEST(scene_mesh_extent_and_farthest_depth) {
+    sc::CellMesh room;
+    room.vertices.resize(2);
+    room.vertices[1].x = 1000.f;
+    room.vertices[1].y = -600.f;
+    room.vertices[1].z = 800.f;
+    room.materials.resize(2);
+    room.materials[1].semi_transparent = true;
+    room.ranges = {{0, 0, 3, 0}};
+    sc::MeshExtent e = sc::mesh_extent(room);
+    SH_CHECK(e.known && e.solid && !e.blended);
+    SH_CHECK(near(e.low[1], -600.f) && near(e.high[0], 1000.f) && near(e.high[2], 800.f));
+    room.ranges.push_back({1, 3, 3, 0});
+    e = sc::mesh_extent(room);
+    SH_CHECK(e.solid && e.blended);
+    const double identity[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+    const double turned[9] = {-1, 0, 0, 0, 1, 0, 0, 0, -1};
+    const double at[3] = {100, 0, 0};
+    const double along_x[3] = {1, 0, 0};
+    SH_CHECK(near(static_cast<float>(sc::farthest_depth(e, along_x, -500.0, identity, at)), 600.f));
+    SH_CHECK(near(static_cast<float>(sc::farthest_depth(e, along_x, -500.0, turned, at)), -400.f));
+}

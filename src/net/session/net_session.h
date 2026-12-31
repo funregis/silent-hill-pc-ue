@@ -81,7 +81,9 @@ public:
 };
 
 // The direct way: the host listens on a port, a joiner connects to it (signal_socket.h).
-std::unique_ptr<RouteSource> direct_route_source(std::uint16_t port, std::uint16_t* bound_port);
+// `bind_address` keeps it to one of this machine's addresses ("127.0.0.1": nobody else reaches it); empty is all.
+std::unique_ptr<RouteSource> direct_route_source(std::uint16_t port, std::uint16_t* bound_port,
+                                                 const std::string& bind_address = {});
 std::shared_ptr<SignalRoute> direct_route(const std::string& address, std::uint16_t port);
 
 struct LocalInfo {

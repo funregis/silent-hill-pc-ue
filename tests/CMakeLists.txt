@@ -37,6 +37,9 @@ foreach(sh_lib IN ITEMS sh_common sh_disc sh_miniz sh_iso9660 sh_archive sh_vfs 
     endif()
 endforeach()
 
+# tests/audio/pad_audio_test.cpp decodes what the engine encodes for a controller.
+target_link_libraries(sh_tests PRIVATE ${SH_OPUS_TARGET})
+
 # The game's numbering of named things (src/engine/ids/game_numbers.h): the
 # libraries number what they load through it, as in the game (tests/flags/flags_test.cpp calls it, so its
 # installer is linked and runs before main()).
@@ -155,6 +158,12 @@ if(SH_TEST_PICTURE IN_LIST SH_TEST_SOURCES)
                                     "${PROJECT_SOURCE_DIR}/src/formats/texture/picture.cpp")
     set_property(SOURCE "${PROJECT_SOURCE_DIR}/src/formats/texture/bc7_dds.cpp" APPEND PROPERTY
                  INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/third_party")
+endif()
+
+# Its blocks are read back by the same decoder.
+set(SH_TEST_BC7_ENCODE "${CMAKE_CURRENT_SOURCE_DIR}/render/bc7_encode_test.cpp")
+if(SH_TEST_BC7_ENCODE IN_LIST SH_TEST_SOURCES)
+    set_property(SOURCE "${SH_TEST_BC7_ENCODE}" APPEND PROPERTY INCLUDE_DIRECTORIES "${PROJECT_SOURCE_DIR}/third_party")
 endif()
 
 # The check of a mod's model file and the registry of oversized ones are compiled into the game (src/formats/game,

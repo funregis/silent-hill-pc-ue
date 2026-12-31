@@ -17,7 +17,9 @@
 #include <string>
 #include <vector>
 
+#include "engine/config/pc_config.h"
 #include "engine/effects/map_lighting.h"
+#include "engine/entities/game/modern_play_host.h"
 #include "engine/entities/npc_rules.h"
 #include "engine/game_state/game_state_inventory.h"
 #include "engine/game_state/save_record.h"
@@ -263,7 +265,10 @@ namespace sh::inventory::game {
 const ItemRules& item_rules()
 {
     static std::optional<ItemRules> s_rules;
-    if (!s_rules)
+    static int s_raised = 0;
+    // GAMEPLAY CHANGE (large_stacks): the option may be switched while the game runs.
+    const int raised = sh::config::settings().largeStacks != 0 ? sh::play::data().stack_limit : 0;
+    if (!s_rules || s_raised != raised)
     {
         const items::ItemLibrary* library = item_catalog().library();
         if (library == nullptr)
@@ -277,6 +282,8 @@ const ItemRules& item_rules()
             return s_none;
         }
         s_rules = make_rules(*library);
+        s_rules->raise_stack_limits(static_cast<std::uint16_t>(raised));
+        s_raised = raised;
     }
     return *s_rules;
 }

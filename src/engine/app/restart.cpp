@@ -21,6 +21,10 @@
 #include <csignal>
 #endif
 
+#ifdef __PROSPERO__
+extern "C" int sceSystemServiceLoadExec(const char* path, const char* const* argv);
+#endif
+
 #ifdef __ANDROID__
 #include <SDL3/SDL_system.h>
 #include <jni.h>
@@ -191,6 +195,11 @@ void relaunch_at_exit() {
     // thread) still use them: "pthread_mutex_lock called on a destroyed mutex" and an abort. The process ends here.
     std::fflush(nullptr);
     _exit(0);
+#elif defined(__PROSPERO__)
+    // The console closes the application the program runs in; a plain exit leaves its last picture on the screen. It
+    // does so a moment later, and a program that ends first is reported as a crash.
+    std::fflush(nullptr);
+    if (sceSystemServiceLoadExec("exit", nullptr) >= 0) sleep(10);
 #else
     if (!g_restart) {
         return;
@@ -241,6 +250,9 @@ Result<void> restart() {
     if (!ask_activity_to_restart()) {
         return Result<void>::fail("the activity cannot start the game again");
     }
+#endif
+#ifdef __PROSPERO__
+    return Result<void>::fail("the game cannot start itself again on this system: close it and start it again");
 #endif
     SH_LOG("[RESTART] restarting the game with the same command line");
     ShLog_Flush();

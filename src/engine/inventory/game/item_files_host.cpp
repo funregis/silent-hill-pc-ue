@@ -118,6 +118,7 @@ void GameFs_UniqueItemModelLoad(int item)
 {
     // The stage draws the model from the import; the read keeps the queue's timing.
     inv::item_stage().close_up_model = inv::item_catalog().close_up_model(item);
+    inv::item_stage().read_ahead(item);
     const std::int32_t file = file_number(inv::item_stage().close_up_model);
     sh::loader::queue_read(file, sh::scripting::file_buffer(kCloseUpBuffer));
 }

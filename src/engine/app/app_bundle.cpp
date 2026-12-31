@@ -14,6 +14,9 @@
 #include <string_view>
 #include <system_error>
 
+#ifdef __PROSPERO__
+#include <unistd.h>
+#endif
 #ifdef __ANDROID__
 #include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_system.h>
@@ -114,6 +117,13 @@ bool use_bundle_root() {
     if (dir.back() != '/') dir += '/';
     PcPaths_SetRoot(dir.c_str(), dir.c_str());
     if (chdir(dir.c_str()) != 0) std::fprintf(stderr, "android: cannot enter %s\n", dir.c_str());
+    return true;
+#endif
+#ifdef __PROSPERO__
+    // Everything lives beside the program (/data/homebrew/...), the graphics driver too: the console's run-time linker
+    // looks for libraries in the working directory.
+    const char* dir = PcPaths_ExeDir();
+    if (chdir(dir) != 0) std::fprintf(stderr, "ps5: cannot enter %s\n", dir);
     return true;
 #endif
 #ifdef __APPLE__

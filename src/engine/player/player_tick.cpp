@@ -215,7 +215,7 @@ void Player::integrate() {
 
     const std::int32_t step = pm::mul_wide(speed, dt);
     set(V::IntendedStep, step < 0 ? -step : step);
-    pm::Offset wish = pm::step_offset(step, heading);
+    pm::Offset wish = hop_back_ ? pm::Offset{} : pm::step_offset(step, heading);
     const std::int32_t fall = pm::mul_wide(static_cast<std::int32_t>(get(V::FallSpeed)), dt);
 
     const bool push_floor = r_.character_push_take() || r_.map_rules().floor_push;

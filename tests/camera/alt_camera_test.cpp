@@ -28,6 +28,14 @@ cam::AltCameraTuning shipped() {
     return parsed.value();
 }
 
+// The arm without wall_keep: the eye comes in as far as a wall asks, from 2.5 m.
+cam::AltCameraTuning pressed() {
+    cam::AltCameraTuning t = shipped();
+    t.orbit_distance = 2.5f;
+    t.wall_keep = 0.0f;
+    return t;
+}
+
 class Walls : public cam::AltCameraHost {
 public:
     std::int32_t hit = -1;  // distance of a hit on every ray, -1 = open space
@@ -81,7 +89,7 @@ cam::AltCameraInput rigid() {
 }  // namespace
 
 SH_TEST(camera_alt_third_person_orbit) {
-    cam::AltCamera c(shipped());
+    cam::AltCamera c(pressed());
     Walls walls;
     cam::AltCameraInput in = rigid();
     const cam::AltCameraOutput out = c.update(in, walls);
@@ -95,7 +103,7 @@ SH_TEST(camera_alt_third_person_orbit) {
 }
 
 SH_TEST(camera_alt_wall_pull_in_and_ease_out) {
-    cam::AltCamera c(shipped());
+    cam::AltCamera c(pressed());
     Planes level;
     level.planes.push_back({2, -4096});  // a wall one unit behind Harry
     cam::AltCameraInput in = rigid();
@@ -109,19 +117,53 @@ SH_TEST(camera_alt_wall_pull_in_and_ease_out) {
     // The wall goes: the eye eases back out, not in one frame.
     level.planes.clear();
     out = c.update(in, level);
+    SH_CHECK(out.eye.z == pulled);  // it waits a moment first
+    for (int i = 0; i < 45; i++) out = c.update(in, level);
     SH_CHECK(out.eye.z < pulled && out.eye.z > -10240 + 1000);
-    for (int i = 0; i < 120; i++) out = c.update(in, level);
+    for (int i = 0; i < 240; i++) out = c.update(in, level);
     SH_CHECK(out.eye.z <= -10240 + 4 && out.eye.z >= -10240);
     // It comes back: in again at once.
     level.planes.push_back({2, -4096});
     out = c.update(in, level);
     SH_CHECK(out.eye.z > -4096);
     // With wall collision off the eye stays, the aim ray starts in front of the wall.
-    cam::AltCamera c2(shipped());
+    cam::AltCamera c2(pressed());
     in.options.wall_collision = false;
     out = c2.update(in, level);
     SH_CHECK(out.eye.z == -10240);
     SH_CHECK(out.aim_origin.z > -4096);
+}
+
+// Walls that come and go behind Harry faster than hold_time (posts, door frames) leave the eye in: it does not pump.
+SH_TEST(camera_alt_passing_walls_do_not_pump_the_eye) {
+    cam::AltCamera c(shipped());
+    Planes level;
+    cam::AltCameraInput in = rigid();
+    in.delta_time = kFrame60;
+    level.planes.push_back({2, -4096});
+    cam::AltCameraOutput out = c.update(in, level);
+    const std::int32_t pulled = out.eye.z;
+    for (int i = 0; i < 180; i++) {
+        level.planes.clear();
+        if (i % 30 < 5) level.planes.push_back({2, -4096});
+        out = c.update(in, level);
+        SH_CHECK(out.eye.z == pulled);
+    }
+}
+
+// The world's rays report ground distance: looking down on Harry, a wall two metres behind him leaves the eye out.
+SH_TEST(camera_alt_ray_distance_is_along_the_ray) {
+    SH_CHECK(cam::along_ray(4096, 4096, 0, 0) == 4096);
+    SH_CHECK(cam::along_ray(3000, 6000, 0, 8000) == 3000);
+    SH_CHECK(cam::along_ray(2048, 0, 4096 * 4, 4096 * 3) == 3413);  // 5/3 of the ground distance
+    SH_CHECK(cam::along_ray(100, 0, 4096, 0) == 100);
+}
+
+// Right up to Harry all of him is seen through, more the nearer; a step back shows him whole.
+SH_TEST(camera_alt_pressed_eye_sees_through_harry) {
+    SH_CHECK(cam::body_see_through(2.5) == 0.0f && cam::body_see_through(0.85) == 0.0f);
+    SH_CHECK(cam::body_see_through(0.7) > 0.0f && cam::body_see_through(0.5) > cam::body_see_through(0.7));
+    SH_CHECK(cam::body_see_through(0.1) == cam::body_see_through(0.45) && cam::body_see_through(0.1) < 1.0f);
 }
 
 SH_TEST(camera_alt_shoulder_narrows_at_a_side_wall) {
@@ -240,7 +282,7 @@ SH_TEST(camera_alt_frame_rate_independent) {
 }
 
 SH_TEST(camera_alt_follow_lag_limit_and_teleport) {
-    cam::AltCamera c(shipped());
+    cam::AltCamera c(pressed());
     Walls walls;
     cam::AltCameraInput in;
     in.options.recenter = false;
@@ -383,7 +425,7 @@ SH_TEST(camera_alt_third_person_returns_behind_harry_after_a_scene) {
 
 // A corridor 1 m wide: the eye never leaves it, comes in on the same frame and does not pump.
 SH_TEST(camera_alt_corridor_keeps_the_eye_inside) {
-    const cam::AltCameraTuning t = shipped();
+    const cam::AltCameraTuning t = pressed();
     cam::AltCamera c(t);
     Planes level;
     level.planes = {{0, -2048}, {0, 2048}};

@@ -556,6 +556,15 @@ void PadVibration::play(int step, std::uint8_t level) {
     run_step(-1, step, ticks);
 }
 
+bool PadVibration::driving(std::int32_t id) const {
+    for (int e = initialized_ ? effects_[kHead].next : kHead; e != kHead && e >= 0; e = effects_[e].next) {
+        if (effects_[e].id == id && effects_[e].output != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // ---- data -------------------------------------------------------------------------------------------------------
 
 namespace {

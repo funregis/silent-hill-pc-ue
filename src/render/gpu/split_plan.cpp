@@ -106,6 +106,7 @@ SplitDraw plan_split(const Split& split, std::span<const Vertex> vertices, const
         fs.rgbaTex = {t.texelSize[0], t.texelSize[1], t.offset[0], t.offset[1]};
         fs.rgbaHalf[0] = t.halfHires[0];
         fs.rgbaHalf[1] = t.halfHires[1];
+        if (o.soft) fs.rgbaFb[2] = 3.f;
     }
     return d;
 }

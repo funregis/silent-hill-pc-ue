@@ -85,6 +85,12 @@ float fog_opaque_distance(const scene::View& view) {
     return std::min(far, kRtNoFogDistance);
 }
 
+// How far the frame's lights are looked for: as far as the fog lets anything show, and at night as far as the street
+// lamps are seen.
+float light_distance(const scene::Frame& frame, const scene::View& view) {
+    return frame.lamp_view > 0.0f ? frame.lamp_view : fog_opaque_distance(view);
+}
+
 std::array<float, 3> to_view(const scene::Camera& c, const std::array<float, 3>& p, bool point) {
     std::array<float, 3> out{};
     for (std::size_t r = 0; r < 3; ++r) {
@@ -127,8 +133,9 @@ bool reach_outside(const LightFrustum& f, const std::array<float, 3>& c, float r
 }
 
 // Which of the frame's lights a pass takes: all of them; only the lamps of extra_lights, the light that takes the
-// flashlight's shadow map and the lights characters carry (the map's other lights are off); or only the carried
-// ones (every light setting is off: a light a script gave a character still shines).
+// flashlight's shadow map, the lights characters carry and the street lamps (the map's other lights are off); or only
+// the last two (every light setting is off: a light a script gave a character still shines, and so do the street
+// lamps, which have a setting of their own).
 enum class LightSet { All, Extra, Carried };
 
 // The frame's map lights and sun in view space (rt_lights): only lights that can reach a point the fog leaves
@@ -140,8 +147,9 @@ void describe_lights(const scene::Frame& frame, float fog_far, rhi::RayTracer::V
     rv->mapLights.clear();
     for (std::size_t i = 0; i < frame.lights.size(); ++i) {
         const scene::FrameLight& l = frame.lights[i];
-        if (set == LightSet::Extra && !l.extra && !l.carried && static_cast<std::int32_t>(i) != shadowed) continue;
-        if (set == LightSet::Carried && !l.carried) continue;
+        const bool always = l.carried || l.street_lamp;
+        if (set == LightSet::Extra && !l.extra && !always && static_cast<std::int32_t>(i) != shadowed) continue;
+        if (set == LightSet::Carried && !always) continue;
         rhi::RayTracer::View::Light out;
         const std::array<float, 3> p = to_view(frame.camera, l.position, true);
         const float dist = std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
@@ -154,6 +162,7 @@ void describe_lights(const scene::Frame& frame, float fog_far, rhi::RayTracer::V
         out.nearClip = l.near_clip;
         out.shadows = l.casts_shadows;
         out.gi = l.gi;
+        out.glow = l.glow;
         rv->mapLights.push_back(out);
     }
     auto dist2 = [](const rhi::RayTracer::View::Light& l) {
@@ -276,6 +285,37 @@ void bin_flakes(scene::LightBlock& b, float fog_far) {
                  static_cast<float>(floor_l)};
 }
 
+// The street lamps for the fog they thin and the glow of their own bulbs (scene.frag StreetLamps): the nearest in view,
+// also where the rays trace their light.
+void describe_street_lamps(const scene::Frame& frame, float fog_far, const LightFrustum& frustum,
+                           scene::LightBlock* block) {
+    struct Near {
+        float dist;
+        const scene::FrameLight* light;
+        std::array<float, 3> at;
+    };
+    std::vector<Near> lamps;
+    for (const scene::FrameLight& l : frame.lights) {
+        if (!l.street_lamp || l.range <= 0.0f) continue;
+        const std::array<float, 3> p = to_view(frame.camera, l.position, true);
+        const float dist = std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+        if (dist - l.range > fog_far || reach_outside(frustum, p, l.range)) continue;
+        lamps.push_back({dist, &l, p});
+    }
+    const std::size_t n = std::min(lamps.size(), scene::kSceneLamps);
+    std::partial_sort(lamps.begin(), lamps.begin() + static_cast<std::ptrdiff_t>(n), lamps.end(),
+                      [](const Near& a, const Near& b) { return a.dist < b.dist; });
+    for (std::size_t i = 0; i < n; ++i) {
+        const scene::FrameLight& l = *lamps[i].light;
+        const std::array<float, 3> d = to_view(frame.camera, l.direction, false);
+        block->street_pos[i] = {lamps[i].at[0], lamps[i].at[1], lamps[i].at[2], l.range};
+        block->street_dir[i] = {d[0], d[1], d[2], l.cos_outer};
+        block->street_look[i] = {l.color[0], l.color[1], l.color[2], l.cos_inner};
+        block->street_fog[i] = {std::clamp(l.clears_fog, 0.0f, 1.0f), l.glow, 0.0f, 0.0f};
+    }
+    block->street_info = {static_cast<float>(n), frame.lamp_view, 0.0f, 0.0f};
+}
+
 // The map's lights, the sun with its shadow map and the falling flakes for the scene shader without ray tracing
 // (map_lights, sun_shadows, particle_shadows; RENDER.md 7.14). The ray-traced light replaces the lights and the sun
 // where it is on; the flakes shade both paths.
@@ -289,8 +329,9 @@ void describe_scene_lights(const scene::Frame& frame, float fog_far, bool traced
     b = {};
     const bool all = atmosphere && s.map_lights != 0;
     const bool extra = render::graphics().extra_lights != 0;
-    const bool carried =
-        std::any_of(frame.lights.begin(), frame.lights.end(), [](const scene::FrameLight& l) { return l.carried; });
+    const bool carried = std::any_of(frame.lights.begin(), frame.lights.end(),
+                                     [](const scene::FrameLight& l) { return l.carried || l.street_lamp; });
+    describe_street_lamps(frame, fog_far, frustum, &b);
     if ((all || extra || carried) && !traced) {
         rhi::RayTracer::View lights;
         LightSet set = LightSet::Carried;
@@ -382,24 +423,37 @@ namespace {
 float relief_strength(int setting) { return setting <= 0 ? 0.0f : (setting == 1 ? 0.7f : 1.3f); }
 }  // namespace
 
-void SplitRenderer::trace_frame(rhi::CommandList& cmd, const scene::View& view) {
-    scene::Frame& frame = scene::current_frame();
-    rt_serial_ = frame.serial;
-    rt_serial_valid_ = true;
-    rt_frame_ = {};
+bool SplitRenderer::ray_tracer() {
     if (!rt_ && !rt_failed_) {
         auto r = rhi::RayTracer::create(owner_.device());
         if (!r) {
             rt_failed_ = true;
             SH_WARN("[RT] %s", r.error().c_str());
-            return;
+            return false;
         }
         rt_ = std::move(r.value());
         rt_scene_ = std::make_unique<rhi::RayScene>();
         rt_history_ = std::make_unique<scene::RayHistory>();
         SH_LOG("[RT] ray tracing on: acceleration structures of the scene per frame");
     }
-    if (!rt_ || !scene_) return;
+    return rt_ != nullptr;
+}
+
+void SplitRenderer::prepare_ray_tracing() {
+    if (render::graphics().ray_tracing) ray_tracer();
+}
+
+void SplitRenderer::prepare_pipelines() {
+    scene::set_log(scene_log);
+    if (scene::SceneRenderer* sr = scene_renderer()) sr->prepare_pipelines();
+}
+
+void SplitRenderer::trace_frame(rhi::CommandList& cmd, const scene::View& view) {
+    scene::Frame& frame = scene::current_frame();
+    rt_serial_ = frame.serial;
+    rt_serial_valid_ = true;
+    rt_frame_ = {};
+    if (!ray_tracer() || !scene_) return;
     close_pass(cmd);
     scene_->ray_scene(frame, rt_scene_.get(), rt_history_.get());
     if (auto r = rt_->build(*rt_scene_); !r) {
@@ -458,17 +512,26 @@ void SplitRenderer::trace_frame(rhi::CommandList& cmd, const scene::View& view) 
         if (view.fog.params[0] < 0.5f) rv.fog[0] = rv.fog[1] = rv.fog[2] = 0.0f;
         rv.fogParams = view.fog.params;
         rv.fogRamp = view.fog.ramp;
+        // The night's fog is black and gone while the flashlight is on: the lamps' light must not change with it, so
+        // the rays go without it and the shading alone hides what is far (scene.frag).
+        const bool lamp_night = frame.lamp_view > 0.0f;
+        if (lamp_night) {
+            rv.fog[0] = rv.fog[1] = rv.fog[2] = 0.0f;
+            rv.fogParams[0] = 0.0f;
+        }
         // The shadow map's near plane keeps the hand holding the torch out of its own beam; the rays stop there too.
         // The map looks from the lens itself, while the Classic origin lies `back` behind it inside the holder's
         // chest: the rays stop that much farther from the origin, else they met the body and shadowed a disc of
         // ground in front of the holder.
+        rv.cut = scene::view_cut();
         rv.nearClip = back + (fs.prog[3] > 0.5f ? std::max(fs.shadowQ[2], 8.0f) : 24.0f);
         // What a cell the rays find is lit with besides the beam: the map's flat tint, or about half of it for the
         // point and directional lights the vertex shader evaluates per vertex.
         const scene::Lighting& light = frame.light;
         const float lit = light.mode == 0 ? 1.0f / 128.0f : 0.5f / 128.0f;
-        rv.ambient = {light.tint[0] * lit, light.tint[1] * lit, light.tint[2] * lit, fog_opaque_distance(view)};
-        if (rv.lights) describe_lights(frame, rv.ambient[3], &rv);
+        rv.ambient = {light.tint[0] * lit, light.tint[1] * lit, light.tint[2] * lit,
+                      lamp_night ? kRtNoFogDistance : fog_opaque_distance(view)};
+        if (rv.lights) describe_lights(frame, light_distance(frame, view), &rv);
         // The world's up (PS1 y points down) in view space: the camera's rotation of (0, -1, 0).
         rv.up = {static_cast<float>(-frame.camera.rot[1]), static_cast<float>(-frame.camera.rot[4]),
                  static_cast<float>(-frame.camera.rot[7]), 0.0f};
@@ -728,7 +791,7 @@ void SplitRenderer::draw_scene(rhi::CommandList& cmd, const Split& split) {
     {
         const render::GraphicsSettings& g = render::graphics();
         const bool traced = g.ray_tracing != 0 && g.rt_lights != 0 && view.rt_gi;
-        describe_scene_lights(frame, fog_opaque_distance(view), traced, owner_.atmosphere().available(),
+        describe_scene_lights(frame, light_distance(frame, view), traced, owner_.atmosphere().available(),
                               owner_.sun_shadow(), traced ? -1 : owner_.shadow().shadowed_light(), &view);
     }
     auto r = sr->draw(*pass_->pass, frame, view, split.scene_item);
@@ -766,19 +829,28 @@ void SplitRenderer::note_world(const scene::Frame& frame, const scene::View& vie
     in.sz_max = view.sz_max;
     in.fs = view.fs;
     in.fog = view.fog;
+    in.lamp_view = frame.lamp_view;
     if (view.fs.prog[3] > 0.5f) in.shadow_map = view.shadow_map;
     const render::GraphicsSettings& g = render::graphics();
     const render::AtmosphereSettings& a = render::atmosphere();
     const bool all_lights = (g.ray_tracing != 0 && g.rt_lights != 0) || a.map_lights != 0;
-    if (all_lights || g.extra_lights != 0) {
+    const bool lamps = std::any_of(frame.lights.begin(), frame.lights.end(),
+                                   [](const scene::FrameLight& l) { return l.street_lamp; });
+    if (all_lights || g.extra_lights != 0 || lamps) {
         rhi::RayTracer::View lights;
-        describe_lights(frame, fog_opaque_distance(view), &lights, all_lights ? LightSet::All : LightSet::Extra, -1,
-                        light_frustum(frame, view));
+        LightSet set = LightSet::Carried;
+        if (all_lights) {
+            set = LightSet::All;
+        } else if (g.extra_lights != 0) {
+            set = LightSet::Extra;
+        }
+        describe_lights(frame, light_distance(frame, view), &lights, set, -1, light_frustum(frame, view));
         for (const rhi::RayTracer::View::Light& l : lights.mapLights) {
             if (in.lights >= rhi::kAtmosphereLights) break;
             in.lightPos[static_cast<std::size_t>(in.lights)] = l.position;
             in.lightColor[static_cast<std::size_t>(in.lights)] = l.color;
             in.lightDir[static_cast<std::size_t>(in.lights)] = l.direction;
+            in.lightGlow[static_cast<std::size_t>(in.lights)] = l.glow;
             ++in.lights;
         }
     }

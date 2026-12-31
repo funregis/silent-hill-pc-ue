@@ -34,6 +34,18 @@ struct AltVec3 {
     friend bool operator==(const AltVec3&, const AltVec3&) = default;
 };
 
+// Third person: how much of Harry is left out (0..1) with the eye `metres` from his head. Pressed up to him by a wall
+// the eye sees past him, all of him: he is never drawn without his head.
+constexpr float body_see_through(double metres) {
+    constexpr double kFrom = 0.85, kFull = 0.45, kMost = 0.7;
+    if (metres >= kFrom) return 0.0f;
+    return static_cast<float>(metres <= kFull ? kMost : kMost * (kFrom - metres) / (kFrom - kFull));
+}
+
+// A traced ray reports how far along the ground it got; this is how far along the ray itself (`dx, dy, dz` its whole
+// offset). On a steep ray the two differ by a lot, and the eye came in much nearer than the wall.
+std::int32_t along_ray(std::int32_t ground_distance, std::int32_t dx, std::int32_t dy, std::int32_t dz);
+
 // The tuning, as the data file states it (units and degrees); converted once like the game's
 // constants (single precision, truncated).
 struct AltCameraTuning {
@@ -66,6 +78,7 @@ struct AltCameraTuning {
     float swing_snap = 0.0f;           // the dolly snaps home within this distance
     float wall_margin = 0.0f;          // third person eye stays this far from a wall
     float wall_min = 0.0f;             // ... and never closer to the head than this
+    float wall_keep = 0.0f;            // the share of its distance the eye keeps, past the wall if need be
     // Third person spring arm (times are smooth times in seconds: about the time to close the gap).
     float follow_time = 0.0f;          // pivot follow at 100% camera smoothing (scaled by the option)
     float follow_vertical_scale = 1.0f;  // vertical follow is this much softer (stairs, slopes)
@@ -75,6 +88,8 @@ struct AltCameraTuning {
     float zoom_time = 0.0f;            // orbit radius and shoulder offset
     float probe_radius = 0.0f;         // half size of the ray cone at the eye
     float ease_out_time = 0.0f;        // back out after a wall let go
+    float hold_time = 0.0f;            // ... once nothing has pressed the eye in for this long
+    float aim_hold_time = 0.0f;        // the aim's place is kept this long after it ended
     float ease_in_time = 0.0f;         // in from what only the rays around the eye touch
     float close_lift = 0.0f;           // the eye rises this much when a wall presses it fully in
     float close_shoulder = 1.0f;       // ... and keeps this share of the shoulder offset
@@ -189,6 +204,7 @@ struct AltCameraOutput {
     AltVec3 eye, look_at;              // the view
     AltVec3 aim_origin, aim_forward;   // the free-aim ray: from the eye through the screen centre
     int aim_device = -1;               // -1 unchanged, 0 mouse, 1 pad
+    std::int32_t cut = 0;              // third person: the wall between the eye and Harry ends at this depth (0: none)
     // First person only (valid when first_person is true).
     bool first_person = false;
     AltVec3 view_forward;              // for the head-mounted flashlight
@@ -254,6 +270,10 @@ private:
     Spring distance_;                  // orbit radius
     Spring shoulder_x_, shoulder_y_;
     double arm_frac_ = 1.0;            // the wall-limited share of the arm in use
+    double arm_free_ = 0.0;            // since when nothing presses it in (seconds)
+    Spring side_share_;                // the wall-limited share of the shoulder offset
+    double side_free_ = 0.0;
+    double aim_left_ = 0.0;            // the aim's place kept after it ended
     Spring arm_out_;                   // ... on its way back out
     double pending_yaw_ = 0.0, pending_pitch_ = 0.0;  // smoothed look input not applied yet
     double carry_yaw_ = 0.0, carry_pitch_ = 0.0;      // fractions of an angle unit

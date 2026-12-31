@@ -2,12 +2,14 @@
 // skinned glb drawer (render/skinning/gltf_chara.h), with the player's held item, the fade a vanishing character
 // lights itself with, the first-person head cut and the console's draw scale.
 
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <iterator>
 #include <string>
 #include <string_view>
 
+#include "engine/camera/alt_camera.h"
 #include "engine/camera/camera_config.h"
 #include "engine/camera/camera_driver.h"
 #include "engine/camera/camera_host.h"
@@ -49,23 +51,38 @@ std::int32_t fade_channel(std::int32_t timer, std::uint8_t c) {
     return static_cast<std::int32_t>((static_cast<std::int64_t>(kOne - timer) * c) >> 12) << 5;
 }
 
-// The first-person view is at the player's eyes: the head is hidden only during interactive play, once the view
-// has arrived at the head (the room-entry camera glides there first) and while no melee swing pulls it back.
-// The head is located on every character draw: it brings the head bones' world matrices up to date.
-bool hide_player_head(int chara) {
+// How far the view is from the player's head, per axis (Q12). The head is located on every character draw: it brings
+// the head bones' world matrices up to date.
+cam::Vec3 view_from_head() {
     const cam::Vec3 view = cam::view_system().position();
     const cam::Vec3 head =
         cam::head_point(cam::frame_world(cam::camera_host().harry_head()), cam::camera_api_config().subject);
-    // Third person: a wall behind Harry presses the eye up to his head, which would fill the view.
-    const std::int32_t near = sh::input::camera_styles().first_person() ? 2252 : 1843;  // 0.55 m, 0.45 m
-    const bool at_eye =
-        std::abs(view.x - head.x) < near && std::abs(view.y - head.y) < near && std::abs(view.z - head.z) < near;
-    if (!g_thirdPersonCameraOn || chara != kPlayerChara || !at_eye) return false;
-    if (sh::input::camera_styles().first_person() && g_firstPersonSwingShowsHead) return false;
+    return {view.x - head.x, view.y - head.y, view.z - head.z};
+}
+
+// Only while an alternate camera is the view: a scene's own shot shows all of him.
+bool alternate_view() {
     const sh::game::Session& s = sh::game::session();
-    // Only while that camera is the view: a scene's own shot shows all of him.
-    return s.game.game_state == sh::game::game_state::kInGame &&
-           s.system.flow.sys_state == sh::game::sys_state::kGameplay && g_PcAltCamApplied != 0;
+    return g_thirdPersonCameraOn != 0 && g_PcAltCamApplied != 0 &&
+           s.game.game_state == sh::game::game_state::kInGame &&
+           s.system.flow.sys_state == sh::game::sys_state::kGameplay;
+}
+
+// Third person: a wall behind Harry presses the eye up to him, and he is seen through instead of filling the view.
+float pressed_see_through() {
+    if (!alternate_view() || sh::input::camera_styles().first_person()) return 0.0f;
+    const cam::Vec3 d = view_from_head();
+    return cam::body_see_through(std::hypot(double(d.x), double(d.y), double(d.z)) / 4096.0);
+}
+
+// The first-person view is at the player's eyes: the head is hidden only during interactive play, once the view
+// has arrived at the head (the room-entry camera glides there first) and while no melee swing pulls it back.
+bool hide_player_head(int chara) {
+    const cam::Vec3 d = view_from_head();
+    constexpr std::int32_t kNear = 2252;  // 0.55 m
+    const bool at_eye = std::abs(d.x) < kNear && std::abs(d.y) < kNear && std::abs(d.z) < kNear;
+    return chara == kPlayerChara && at_eye && sh::input::camera_styles().first_person() &&
+           !g_firstPersonSwingShowsHead && alternate_view();
 }
 
 // The flashlight the character posed by `bones` holds (frame::State::beam_holder): one a script gave it, else the
@@ -125,6 +142,7 @@ extern "C" void WorldGfx_CharaModelDraw(std::int32_t chara, void* bones, std::in
     if (const auto ghost = sh::coop::link().player_see_through; chara == kPlayerChara && ghost != nullptr) {
         see_through = ghost();
     }
+    if (chara == kPlayerChara) see_through = std::max(see_through, pressed_see_through());
     sh::frame::state().see_through = see_through;
     if (chara == kPlayerChara) {
         // The held item is its own model: it casts a flashlight shadow when the player's body does.

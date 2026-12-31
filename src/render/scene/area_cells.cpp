@@ -649,7 +649,35 @@ Result<std::vector<LibraryModel>> read_glb_models(std::span<const std::uint8_t> 
             out.push_back(std::move(m));
         }
     }
+    for (LibraryModel& m : out) m.mesh.extent = mesh_extent(m.mesh);
     return R::ok(std::move(out));
+}
+
+MeshExtent mesh_extent(const CellMesh& mesh) {
+    MeshExtent e;
+    e.known = true;
+    bool first = true;
+    for (const CellVertex& v : mesh.vertices) {
+        const std::array<float, 3> p = {v.x, v.y, v.z};
+        for (std::size_t k = 0; k < 3; ++k) {
+            e.low[k] = first ? p[k] : std::min(e.low[k], p[k]);
+            e.high[k] = first ? p[k] : std::max(e.high[k], p[k]);
+        }
+        first = false;
+    }
+    for (const CellRange& r : mesh.ranges)
+        (mesh.materials[static_cast<std::size_t>(r.material)].semi_transparent ? e.blended : e.solid) = true;
+    return e;
+}
+
+double farthest_depth(const MeshExtent& extent, const double row[3], double depth, const double rot[9],
+                      const double trans[3]) {
+    for (std::size_t c = 0; c < 3; ++c) {
+        depth += row[c] * trans[c];
+        const double along = row[0] * rot[c] + row[1] * rot[3 + c] + row[2] * rot[6 + c];
+        depth += std::max(along * extent.low[c], along * extent.high[c]);
+    }
+    return depth;
 }
 
 std::optional<std::vector<std::uint8_t>> glb_embedded_image(std::span<const std::uint8_t> glb, int index) {
@@ -775,7 +803,11 @@ Result<SceneTexture> decode_scene_texture(std::span<const std::uint8_t> png, std
             }
         }
     }
-    auto indexed = png::decode(png);
+    // Asked first: decode() unpacks the whole picture whatever its kind, and a mod's large RGBA one was unpacked twice.
+    constexpr std::size_t kColourTypeAt = 25;  // of the IHDR, which comes first
+    constexpr std::uint8_t kPalette = 3;
+    const bool has_palette = png.size() > kColourTypeAt && png[kColourTypeAt] == kPalette;
+    auto indexed = has_palette ? png::decode(png) : Result<png::Image>::fail("");
     if (indexed && indexed.value().color_type == png::ColorType::Indexed) {
         const png::Image& im = indexed.value();
         out.width = static_cast<int>(im.width);
@@ -806,8 +838,11 @@ Result<SceneTexture> decode_scene_texture(std::span<const std::uint8_t> png, std
     }
     // Transparent texels take the colour of a solid neighbour, so linear filtering does not pull black into the
     // edges of cut-outs (the PS1 path weights its filter taps by coverage for the same reason).
-    std::vector<std::uint8_t> src = out.rgba;
     const int w = out.width, h = out.height;
+    bool cut_out = false;
+    for (std::size_t i = 3; i < out.rgba.size() && !cut_out; i += 4) cut_out = out.rgba[i] == 0;
+    if (!cut_out) return R::ok(std::move(out));
+    const std::vector<std::uint8_t> src = out.rgba;
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             std::uint8_t* o = &out.rgba[(static_cast<std::size_t>(y) * w + x) * 4];

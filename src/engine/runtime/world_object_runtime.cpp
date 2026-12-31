@@ -499,6 +499,15 @@ Result<void> WorldObjectRuntime::set_model(std::string_view name, std::string_vi
     return Result<void>::ok();
 }
 
+Result<bool> WorldObjectRuntime::ready(std::string_view name) {
+    const WorldObjectDef* def = nullptr;
+    std::string why;
+    if (find(name, &def, &why) < 0) {
+        return Result<bool>::fail(why);
+    }
+    return Result<bool>::ok(sh::world_scene::item_model_ready(def->item_model));
+}
+
 Result<WorldObjectRuntime::Pose> WorldObjectRuntime::pose(std::string_view name) {
     std::string why;
     const WorldObjectDef* def = nullptr;

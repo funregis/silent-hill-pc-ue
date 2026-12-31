@@ -1,0 +1,17 @@
+{
+  "format": "sh-model/1",
+  "description": "Harry in other clothes (a red jacket, beige trousers), so two Harrys of a multiplayer game are told apart: the import's CHARA/HERO.glb with the jacket and the trousers of its picture painted in other colours as it is read. The rectangles are fractions of the picture, so an HD picture of a mod is painted the same way.",
+  "source": {
+    "path": "CHARA/HERO.ILM",
+    "kind": "ilm"
+  },
+  "derive": {
+    "from": "CHARA/HERO.glb",
+    "recolor": [
+      {"rect": [0.22, 0.0, 0.595, 0.25], "color": [215, 52, 44], "gain": 1.4},
+      {"rect": [0.22, 0.25, 0.345, 0.665], "color": [215, 52, 44], "gain": 1.4},
+      {"rect": [0.0, 0.25, 0.22, 0.665], "color": [205, 185, 145], "gain": 1.7},
+      {"rect": [0.905, 0.16, 1.0, 0.46], "color": [205, 185, 145], "gain": 1.7}
+    ]
+  }
+}

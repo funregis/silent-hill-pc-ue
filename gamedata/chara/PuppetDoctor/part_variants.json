@@ -1,12 +1,13 @@
 {
   "format": "sh-part-variants",
-  "description": "Puppet doctor faces: one of three head + neck pairs. A non-zero slot value first hides the slot's \"hide\" parts, then the variant's \"hide\", then shows its \"show\" parts (model indices of the skeleton).",
+  "description": "Puppet doctor faces: one of three head + neck pairs. Part 15 is an empty right hand in the same place as part 16, the hand that holds the blade: drawn together the two flickered through each other. A non-zero slot value first hides the slot's \"hide\" parts, then the variant's \"hide\", then shows its \"show\" parts (model indices of the skeleton).",
   "slots": [
     {
       "name": "variant",
       "shift": 0,
       "bits": 4,
-      "hide": [2, 3, 4, 5, 6, 7],
+      "default": 1,
+      "hide": [2, 3, 4, 5, 6, 7, 15],
       "variants": {
         "1": {
           "show": [2, 5]

@@ -36,6 +36,7 @@ Category category_of(Action action) {
         case Action::StepRight:
         case Action::Run:
         case Action::QuickTurn:
+        case Action::Dodge:
             return Category::Movement;
         case Action::Interact:
         case Action::Attack:
@@ -44,6 +45,7 @@ Category category_of(Action action) {
         case Action::Flashlight:
         case Action::QuickHeal:
         case Action::CycleWeapons:
+        case Action::WeaponWheel:
             return Category::Combat;
         case Action::View:
         case Action::RearLook:

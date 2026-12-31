@@ -40,14 +40,29 @@ public:
     bool no_target_cheat() const override { return false; }
     bool monster_copy(int slot) const override { return slot == copy_slot; }
     int copy_slot = -1;
+    bool player_evades() const override { return evades; }
+    bool evades = false;
+    int gun_reach_times() const override { return gun_times; }
+    int gun_times = 1;
+    MeleeAssist melee_assist() const override { return assist; }
+    MeleeAssist assist;
+    std::vector<Vec3> rays;
+    bool ray_past_posts = false;
+    bool sure_aim() const override { return sure; }
+    bool sure = false;
+    int extra_push_percent(const sh::items::WeaponAttack&) const override { return extra_push; }
+    int extra_push = 0;
     bool alternate_camera() const override { return false; }
     bool bullet_fat_hitbox() const override { return false; }
     bool melee_once_per_swing() const override { return false; }
-    int target_npc() const override { return -1; }
-    bool foggy() const override { return false; }
+    int target_npc() const override { return target; }
+    int target = -1;
+    bool foggy() const override { return fog; }
+    bool fog = false;
     std::int32_t aim_time() const override { return 0; }
     int hyper_blaster_color() const override { return 0; }
-    std::int32_t random_q12() override { return 0; }
+    std::int32_t random_q12() override { return random; }
+    std::int32_t random = 0;
     sh::items::WeaponAttack attack_row(int) const override { return row; }
     int attack_count() const override { return 70; }
     Combatant combatant(int slot) const override {
@@ -67,7 +82,11 @@ public:
     int attack_received(int slot) const override { return received[static_cast<std::size_t>(slot)]; }
     void set_attack_received(int slot, int a) override { received[static_cast<std::size_t>(slot)] = a; }
     void set_attacker(int, int) override {}
-    ShotTrace trace_shot(const Vec3&, const Vec3&, int, bool) override { return {}; }
+    ShotTrace trace_shot(const Vec3&, const Vec3& offset, int, bool, bool past_posts) override {
+        rays.push_back(offset);
+        ray_past_posts = past_posts;
+        return {};
+    }
     bool line_blocked(const Vec3&, const Vec3&) override { return false; }
     void rumble(int pattern) override { log.push_back("rumble " + std::to_string(pattern)); }
     void motor_rumble(bool) override { log.push_back("motor"); }
@@ -209,6 +228,120 @@ SH_TEST(combat_player_swing_hits_npc_in_front) {
     v.ticked[0] = false;
     settle_attack(v, kPlayerSlot);
     SH_CHECK(v.attacks[0].phase == attack_phase::kIdle && v.attacks[0].hit_mask == 0);
+}
+
+// hit_feel: a blow of the player's shoves by its percentage more; its damage stays.
+SH_TEST(combat_player_blow_pushes_harder) {
+    std::int32_t length[2] = {}, damage[2] = {};
+    for (const int k : {0, 1}) {
+        FakeView v;
+        v.chars[0] = body(0, 0, 1);
+        v.chars[1] = body(0, 2048, 4);
+        v.row.hit_type = sh::items::WeaponAttack::kHitHeavySweep;
+        v.row.reach_q12 = 4096;
+        v.row.power = 10;
+        v.row.knockback_q12 = 1000;
+        v.row.keyframe_length = 5;
+        v.clocks[0] = SwingClock{3, 2 * 4096};
+        v.extra_push = k * 50;
+        request_attack(v, 1, 1, kPlayerSlot, Vec3{0, -4096, 0}, 1, 0, 1024);
+        length[k] = std::abs(v.push[1].x) + std::abs(v.push[1].y) + std::abs(v.push[1].z);
+        damage[k] = v.damage[1];
+    }
+    SH_CHECK(length[0] > 0 && std::abs(length[1] - length[0] * 3 / 2) <= 4);
+    SH_CHECK(damage[0] == damage[1]);
+}
+
+// melee_assist: the pipe's box stands at its tip, so its swing passes over a monster pressed against the player; with the
+// option the swing takes it at its end, but neither one behind him nor one out of reach.
+SH_TEST(combat_melee_assist_takes_what_the_tip_passed_over) {
+    const auto damage = [](std::int32_t z, bool on) {
+        FakeView v;
+        v.chars[0] = body(0, 0, 1);
+        v.chars[1] = body(0, z, 4);
+        v.chars[1].traits.enemy = true;
+        v.row.hit_type = sh::items::WeaponAttack::kHitHeavySweep;
+        v.row.reach_start_q12 = 3 * 2048;  // the box 1.5 m ahead, past the monster
+        v.row.reach_q12 = 3 * 2048;
+        v.row.power = 70;
+        v.row.keyframe_length = 5;
+        v.assist = {on, 1433, 600};
+        v.clocks[0] = SwingClock{3, 2 * 4096};
+        request_attack(v, 1, 1, kPlayerSlot, Vec3{0, -4096, 0}, 1, 0, 1024);
+        const std::int32_t during = v.damage[1];
+        v.clocks[0].time = 5 * 4096;
+        request_attack(v, 1, 1, kPlayerSlot, Vec3{0, -4096, 0}, 1, 0, 1024);
+        SH_CHECK(during == 0);
+        return v.damage[1];
+    };
+    SH_CHECK(damage(2048, false) == 0);
+    SH_CHECK(damage(2048, true) > 0);
+    SH_CHECK(damage(-2048, true) == 0);
+    SH_CHECK(damage(3 * 4096, true) == 0);
+}
+
+// gun_reach: the shot's ray is that much longer and scatters no wider at its end than the gun's own did.
+SH_TEST(combat_gun_reach_lengthens_the_ray) {
+    for (const int times : {1, 3}) {
+        FakeView v;
+        v.chars[0] = body(0, 0, 1);
+        v.row.hit_type = sh::items::WeaponAttack::kHitRay;
+        v.row.gun_shot = true;
+        v.row.reach_q12 = 12 * 4096;
+        v.row.shape[3] = 1;  // one ray per shot
+        v.row.keyframe_length = 5;
+        v.gun_times = times;
+        v.clocks[0] = SwingClock{3, 2 * 4096};
+        request_attack(v, 1, 32, kPlayerSlot, Vec3{0, -4096, 0}, 1, 0, 1024);
+        SH_CHECK(!v.rays.empty() && std::abs(v.rays.back().z - times * 12 * 4096) < 64);
+    }
+}
+
+// sure_aim: in the fog a shot at the locked enemy goes where it aims, past thin posts; without a lock, or with the
+// option off, it scatters as the original's.
+SH_TEST(combat_sure_aim_keeps_the_locked_shot_true) {
+    const auto shoot = [](bool sure, int target) {
+        FakeView v;
+        v.chars[0] = body(0, 0, 1);
+        v.chars[1] = body(0, 8 * 4096, 2);
+        v.chars[1].traits.enemy = true;
+        v.row.hit_type = sh::items::WeaponAttack::kHitRay;
+        v.row.gun_shot = true;
+        v.row.reach_q12 = 12 * 4096;
+        v.row.shape[4] = 68;  // the handgun's spread
+        v.row.shape[3] = 1;   // one ray per shot
+        v.row.keyframe_length = 5;
+        v.fog = true;
+        v.random = 4095;
+        v.sure = sure;
+        v.target = target;
+        v.clocks[0] = SwingClock{3, 2 * 4096};
+        request_attack(v, 1, 32, kPlayerSlot, Vec3{0, -4096, 0}, 1, 0, 1024);
+        SH_CHECK(v.rays.size() == 1);
+        SH_CHECK(v.ray_past_posts == (sure && target >= 0));
+        return v.rays.empty() ? 0 : std::max(std::abs(v.rays.back().x), std::abs(v.rays.back().y));
+    };
+    SH_CHECK(shoot(true, 0) < 4096 / 5);
+    SH_CHECK(shoot(false, 0) > 4096);
+    SH_CHECK(shoot(true, -1) > 4096);
+}
+
+// dodge: nothing reaches a player who evades, and the same swing still can once he does not.
+SH_TEST(combat_evading_player_is_not_struck) {
+    FakeView v;
+    v.chars[0] = body(0, 0, 1);
+    v.chars[1] = body(0, 2048, 4);
+    v.row.hit_type = sh::items::WeaponAttack::kHitHeavySweep;
+    v.row.reach_q12 = 4096;
+    v.row.power = 10;
+    v.row.keyframe_length = 5;
+    v.clocks[1] = SwingClock{3, 2 * 4096};
+    v.evades = true;
+    SH_CHECK(request_attack(v, 1, 1, 1, Vec3{0, -4096, 2048}, kPlayerSlot, 2048, 1024) == -1);
+    SH_CHECK(v.damage[0] == 0 && v.received[0] == -1 && v.attacks[1].hit_mask == 0);
+    v.evades = false;
+    SH_CHECK(request_attack(v, 1, 1, 1, Vec3{0, -4096, 2048}, kPlayerSlot, 2048, 1024) == 0);
+    SH_CHECK(v.damage[0] != 0);
 }
 
 // In a multiplayer game a monster another game runs strikes nobody here: its blow lands on its owner's player there.

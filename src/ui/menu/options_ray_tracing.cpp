@@ -34,9 +34,13 @@ constexpr RayRow kRows[] = {
 };
 
 sh::rhi::RayTracingSupport support() {
+#ifdef __PROSPERO__
+    return sh::rhi::RayTracingSupport::NoHardware;  // off there: RenderPreset_PlatformLimits
+#else
     sh::gpu::Renderer* r = sh::gpu::renderer();
     if (!r) return sh::rhi::RayTracingSupport::NotNativeVulkan;
     return sh::rhi::rayTracingSupport(r->device());
+#endif
 }
 
 bool row_enabled(const RayRow& row) {

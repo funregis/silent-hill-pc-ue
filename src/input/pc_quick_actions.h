@@ -14,6 +14,8 @@ extern "C" {
 
 /* One frame of the action binds; called from the main loop before the combat machine. */
 void ShActions_UpdateExtra(void);
+/* The alternate cameras' binds use the d-pad, so it does not move Harry. */
+bool ShActions_TakeDpad(void);
 /* Rear Look: held in the TPS camera during gameplay. */
 void ShRearLook_Update(void);
 

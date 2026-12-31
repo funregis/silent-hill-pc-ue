@@ -312,6 +312,8 @@
     "menu.inventory": "Envanter",
     "menu.cycle_weapons": "Silah değiştir",
     "menu.quick_heal": "Hızlı iyileşme",
+    "menu.dodge": "Kaçınma",
+    "menu.weapon_wheel": "Silah çarkı",
     "menu.quick_turn": "Hızlı dönüş",
     "menu.rear_look": "Arkaya bak",
     "menu.change_camera": "Kamera değiştir",

@@ -21,7 +21,7 @@
 
 namespace sh::gameflow {
 
-enum class TitleEntryKind : std::uint8_t { Load, Continue, NewGame, Options, Exit, Menu };
+enum class TitleEntryKind : std::uint8_t { Load, Continue, NewGame, Options, Exit, Menu, Web };
 
 struct TitleEntry {
     TitleEntryKind kind = TitleEntryKind::Options;
@@ -31,6 +31,7 @@ struct TitleEntry {
     std::string next;           // game state the hand-off goes to ("" = the entry never hands off)
     std::string next_alt;       // continue: the state when an autosave exists; new game: when the movie is skipped
     std::string menu;           // kind menu: the id of the Lua menu it opens over the title (gamedata/menus)
+    std::string url;            // kind web: the https page it opens in the player's browser
     std::string shown_if;       // a setting (config.cfg key) that must be on for the entry to be listed; "" always
 };
 
@@ -149,6 +150,8 @@ public:
     // A Lua menu over the title (an entry of kind menu); false when there is no such menu.
     virtual bool open_menu(const std::string& /*id*/) { return false; }
     virtual bool menu_open() const { return false; }
+    // Opens a page in the browser (an entry of kind web).
+    virtual void open_web_page(const std::string& /*url*/) {}
     // Whether the setting `key` (TitleEntry::shown_if) is on; an unknown key counts as on.
     virtual bool setting_on(const std::string& /*key*/) const { return true; }
     // A multiplayer lobby is open: the title neither idles into the intro movie nor starts a demo.

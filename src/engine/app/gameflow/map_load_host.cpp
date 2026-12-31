@@ -24,6 +24,7 @@
 #include "engine/screens/screens_view.h"
 #include "engine/timing/vblank.h"
 #include "render/gpu/render_state.h"
+#include "render/world/world_scene.h"
 #include "engine/mods/data_reload.h"
 #include "input/object_pick.h"
 
@@ -93,7 +94,9 @@ public:
     void world_clear() override { sh::app::view::world_clear(); }
     void player_chunk_init() override { sh::app::view::player_chunk_init(); }
     void radio_stop() override { sh::screens::stop_radio_sound(); }
-    bool chunks_ready() override { return sh::app::view::chunks_ready(); }
+    // The pictures around the player too, so the map does not come up with cells missing: the load waits for both no
+    // longer than for chunks that never arrive (map_load.json "chunk_wait_frames").
+    bool chunks_ready() override { return sh::app::view::chunks_ready() && sh::world_scene::pictures_near_ready(); }
     int music_init() override { return sh::app::view::music_init(); }
     void audio_state_force_clear() override { sh::app::view::audio_state_force_clear(); }
     int ambient_init() override { return sh::app::view::ambient_init(); }

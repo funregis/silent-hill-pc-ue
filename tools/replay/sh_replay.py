@@ -55,6 +55,8 @@ PINNED_CONFIG = [
     ('control_style', 'classic'), ('movement_original', '1'),
     ('spu_renderer', 'authentic'), ('language', 'auto'),
     ('skip_intros', '0'), ('map', 'map0_s00'),
+    # The references record the original monsters.
+    ('smart_enemies', '0'),
     # The quick setup waits for a player; a replay is answered by its route alone.
     ('quick_setup', '0'),
     # No mods: the run directory gets no mods/ (prepare_run_dir links only maps/, assets/, licenses/), and an

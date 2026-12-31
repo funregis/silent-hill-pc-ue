@@ -42,6 +42,8 @@ public:
     virtual int equipped_item() = 0;
     virtual int item_number(std::string_view name) = 0;  // -1 for an unknown item
     virtual bool is_gun(int item) = 0;
+    // Rounds in the gun `item` of `slot`: the one in hand counts them apart from its slot.
+    virtual int loaded_rounds(int /*item*/, int slot) { return slot_amount(slot); }
     virtual int ammo_item(int item) = 0;  // the gun's ammunition item, -1 for none
     virtual bool fills_saturation(int item) = 0;
 
@@ -69,6 +71,8 @@ public:
 
     virtual void log(const std::string& line) = 0;
     virtual void toast(const std::string& line) = 0;
+    // The toast after a heal in the language of the game; `english` is the built-in line.
+    virtual std::string heal_line(std::string_view /*item*/, int /*left*/, const std::string& english) { return english; }
     // gamedata/config/quick_actions.json.
     virtual const QuickActionsData& quick_data() = 0;
 };
@@ -99,6 +103,8 @@ public:
     bool equip_owned(int item, QuickActionsHost& host);
     void cycle_weapons(QuickActionsHost& host);
     void quick_heal(QuickActionsHost& host);
+    // Spends one of the healing item `item` when Harry can use it now.
+    void heal_with(int item, QuickActionsHost& host);
 
     // The latched manual reload request (the combat machine consumes it); a raw set leaves the countdown.
     bool reload_requested() const { return reload_.active(); }

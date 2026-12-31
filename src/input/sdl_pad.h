@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "engine/game_state/raw_pad.h"
+#include "engine/input/health_light.h"
 #include "input/pad.h"
 #include "input/phone_rumble.h"
 
@@ -28,8 +29,13 @@ public:
 
     // Starts SDL gamepads and adopts the ones already plugged in. False when SDL refuses.
     bool init();
+    // The way out of the game: what plays on a pad stops and the pad is as it was.
+    void release();
     void onDeviceAdded(SDL_JoystickID instance);
     void onDeviceRemoved(SDL_JoystickID instance);
+    // A split screen: only the pads of this player (0 or 1) are opened, also while another window has the focus; -1
+    // takes every pad again. `owner` says whose the pad `index` of `count` is, in an order both games share.
+    void share(int player, int (*owner)(int index, int count));
 
     // The game hands over the block of a port; it is reset to neutral.
     void attach(int port, PadPortBlock* block);
@@ -68,6 +74,7 @@ private:
     {
         SDL_Gamepad* gamepad = nullptr;
         SDL_JoystickID instance = 0;  // 0 while closed (SDL ids start at 1)
+        LightColour light = kIdleLight;  // what the light bar was last given
         std::uint16_t latch[2] = {0xFFFF, 0xFFFF};  // post-hysteresis words of both bind sets
     };
 
@@ -75,6 +82,8 @@ private:
     void open(SDL_JoystickID instance, int slot);
     void close(int slot);
     void adopt(SDL_JoystickID instance);
+    bool mine(SDL_JoystickID instance) const;
+    void reshare();
     void logUnmapped() const;
     void steamHint() const;
     // Button word and sticks of one pad; returns true when the pad is in use.
@@ -82,12 +91,20 @@ private:
     bool mergePads(PadPortBlock& block);
     // Android: port 0's rumble on the phone's own vibrator while the pad in use (`target`) has no motors.
     void phoneRumble(int target);
+    // Port 0's sounds and rumble on the pad in use when it is a DualSense (audio/pad/dualsense_output.h).
+    void dualSense(int target);
+    // Harry's health on the light bar of the pad in use; the others and the menus keep the idle colour.
+    void healthLight(int target);
+    void setLight(Slot& slot, LightColour colour);
 
     std::array<Slot, kPorts> slots_{};
     std::array<PadPortBlock*, kPorts> blocks_{};
     std::array<std::uint8_t*, kPorts> rumbleTable_{};
     std::array<int, kPorts> rumbleLength_{};
     int activeSlot_ = 0;
+    int waveformSlot_ = -1;  // the pad whose actuators play waveforms, which the plain rumble would silence
+    int player_ = -1;  // share(): -1 every pad is this game's
+    int (*owner_)(int, int) = nullptr;
     bool updatesEnabled_ = false;
     const std::uint8_t* keys_ = nullptr;
     std::uint16_t (*actionSource_)() = nullptr;

@@ -335,6 +335,17 @@ const char* ui_text(const char* key) {
     return text != nullptr ? text : key;
 }
 
+std::string item_name(std::string_view item) {
+    const std::string key = "item." + std::string(item) + ".name";
+    std::string name = ui_text(key.c_str());
+    if (name == key) return {};
+    constexpr std::string_view kPlural = "(s)";
+    for (std::size_t at = name.find(kPlural); at != std::string::npos; at = name.find(kPlural)) {
+        name.erase(at, kPlural.size());
+    }
+    return name;
+}
+
 const char* ui_text_of(const char* english) {
     if (english == nullptr) {
         return "";

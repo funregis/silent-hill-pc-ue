@@ -622,6 +622,10 @@ bool trace(RayTraceRecord& out, const Vec3& from, const Vec3& offset, TraceKind 
             return trace_against(out, from, offset, true, 0, collidable_characters(excluded, true));
         case TraceKind::Probe:
             return trace_against(out, from, offset, true, kThinPillar, {});
+        case TraceKind::Eye:
+            return trace_against(out, from, offset, false, kThinPillar, {});
+        case TraceKind::PastPosts:
+            return trace_against(out, from, offset, false, kThinPillar, collidable_characters(excluded, false));
     }
     return false;
 }

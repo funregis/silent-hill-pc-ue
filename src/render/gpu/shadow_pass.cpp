@@ -84,6 +84,8 @@ bool ShadowPass::ensure_target() {
     return depth_ && sampler_;
 }
 
+void ShadowPass::prepare_pipelines() { ensure_pipeline(); }
+
 bool ShadowPass::ensure_pipeline() {
     if (pipeline_) return true;
     if (pipeline_failed_) return false;

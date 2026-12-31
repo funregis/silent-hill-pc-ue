@@ -173,6 +173,15 @@ void update_map(MenuState& state, MenuHost& host, const MenuInput& in)
         host.show_map_unavailable(false);
 }
 
+// Whether the game's own use goes on; the screen leaves when a mod used the item.
+bool use_allowed(MenuHost& host, int slot)
+{
+    const ItemUse use = host.item_use(slot);
+    if (use == ItemUse::Taken)
+        host.leave(MenuExit::Game);
+    return use == ItemUse::Game;
+}
+
 void examine_or_too_dark(MenuState& state, MenuHost& host, int slot)
 {
     if (host.can_see()) {
@@ -202,7 +211,7 @@ void run_command(MenuState& state, MenuHost& host, int slot)
         case Command::UseLook:
             if (state.command != 0)
                 examine_or_too_dark(state, host, slot);
-            else if (host.item_use_allowed(slot))
+            else if (use_allowed(host, slot))
                 host.use_item(slot);
             break;
 
@@ -211,14 +220,14 @@ void run_command(MenuState& state, MenuHost& host, int slot)
             break;
 
         case Command::UseHealth:
-            if (!host.item_use_allowed(slot))
+            if (!use_allowed(host, slot))
                 break;
             select(state, Selection::Health);
             start_step(state, ScreenStep::UseHealth);
             break;
 
         case Command::Use:
-            if (host.item_use_allowed(slot))
+            if (use_allowed(host, slot))
                 host.use_item(slot);
             break;
 

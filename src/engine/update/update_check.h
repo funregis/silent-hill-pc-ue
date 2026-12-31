@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The update check (config.cfg check_updates, on by default): once per start, a background thread asks
+// The update check (config.cfg check_updates, off by default): once per start, a background thread asks
 // GitHub for the project's latest release and compares its tag with the engine version. A newer release is offered
 // to the player on the title screen; anything else (no network, an error, an odd answer, the same or an older
 // version) is one log line and nothing on screen.

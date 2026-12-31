@@ -4,6 +4,7 @@
 #include "engine/effects/map_lighting.h"
 
 #include <array>
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -54,8 +55,13 @@ namespace sg = sh::game;
 constexpr std::uint32_t kFlashlightOffToggle = 1u << 1;  // the save's item toggle: the flashlight was switched off
 constexpr std::uint8_t kFlashToPreset = 1u << 0;
 constexpr std::uint8_t kFlashBoost = 1u << 1;
+constexpr std::uint8_t kPlaceDark = 1u << 1;  // the darkness in which the flashlight may be used
 constexpr std::uint8_t kFogFollowsFlashlight = 3;
 constexpr std::int32_t kOne = 4096;
+// The fog never becomes fully opaque nearer than this (Q12, 4096 = 1 metre). The ramp of a preset that
+// places the fog close (a few metres) swallows the hero in the classic camera, which sits 1.5-2.3 m back;
+// the floor keeps the near fog thin enough to see through.
+constexpr std::int32_t kFogMinDistance = 16 * kOne;
 
 const MapLightingConfig& config() {
     static std::optional<MapLightingConfig> cfg;
@@ -96,6 +102,8 @@ void set_flashlight_toggle(bool on) {
 }  // namespace
 
 void MapLighting::assign_for_map() {
+    flashlight_power() = kOne;
+    world_mood() = {};
     const sh::app::MapTypeRecord* info = sh::app::map_type_record(sh::maps::map_runtime().map_type());
     const std::uint8_t flags = info != nullptr ? info->flags : 0;
     bool active_chunk = false;
@@ -170,7 +178,7 @@ void MapLighting::update() {
         if (weight >= kOne) mix_.progress_type = static_cast<std::int32_t>(WatchedValue::None);
     }
 
-    sw::blend_state(params, mix_.current, mix_.transition[0], mix_.transition[1], mix_.flashlight_intensity);
+    sw::blend_state(params, mix_.current, mix_.transition[0], mix_.transition[1], flashlight_output(mix_));
 
     sg::EnvironmentState& cur = mix_.current;
     if (mix_.flash_effect != 0) {
@@ -185,8 +193,8 @@ void MapLighting::update() {
     }
 
     const sw::AtmosphereState& atm = sw::atmosphere().state();
-    mix_.visibility_distance =
-        sw::fog_distance(params, sw::env_info_of(cur.preset), atm.fog_enabled != 0, atm.light_mode == 1);
+    mix_.visibility_distance = mood_fog_distance(
+        sw::fog_distance(params, sw::env_info_of(cur.preset), atm.fog_enabled != 0, atm.light_mode == 1));
     apply_to_atmosphere(cur);
 
     const sw::LensFlare flare =
@@ -211,9 +219,12 @@ void MapLighting::apply_to_atmosphere(const sg::EnvironmentState& state) {
     const sw::ColorScale world{g_worldLightTintOn != 0, g_worldLightTintR, g_worldLightTintG, g_worldLightTintB};
     sw::WorldAtmosphere& atm = sw::atmosphere();
     atm.set_lighting(p.light_mode, p.world_light_intensity, p.light_level_max,
-                     {p.world_tint[0], p.world_tint[1], p.world_tint[2]}, brightness, light, world);
+                     mood_tint({p.world_tint[0], p.world_tint[1], p.world_tint[2]}), brightness, light, world);
     atm.set_fog(p.fog_mode != 0, p.fog_color.r, p.fog_color.g, p.fog_color.b);
-    atm.set_fog_distance(p.fog_distance, p.fog_distance + kOne);
+    std::int32_t fog_distance = mood_fog_distance(p.fog_distance);
+    if (p.flags & kPlaceDark) fog_distance = static_cast<std::int32_t>(static_cast<float>(fog_distance) * night_fog_reach());
+    fog_distance = std::max(fog_distance, kFogMinDistance);
+    atm.set_fog_distance(fog_distance, fog_distance + kOne);
     atm.state().tint_light_overlap = p.tint_light_overlap;
     if (p.tint_light_overlap != 0) {
         sw::screen_glow_overlay().set_tint(p.point_light_tint.r, p.point_light_tint.g, p.point_light_tint.b,

@@ -15,6 +15,7 @@
 #include "engine/game_state/session.h"
 #include "engine/gameflow/game/game_link.h"
 #include "engine/runtime/cell_stream_runtime.h"
+#include "render/world/world_scene.h"
 #include "engine/script/named_api.h"
 #include "engine/script/named_api_calls.h"
 #include "engine/scripting/script_buffers.h"
@@ -84,7 +85,8 @@ public:
     int file_seek(int file) override { return sh::loader::queue_seek(file); }
     bool file_loaded(int queue_index) override { return sh::loader::queue_loaded(queue_index) != 0; }
     int file_queue_length() override { return sh::loader::queue_length(); }
-    bool chunks_ready() override { return Ipd_ChunkInitCheck() != 0; }
+    // The pictures around the player too: a script that waits behind a dark screen shows a finished room.
+    bool chunks_ready() override { return Ipd_ChunkInitCheck() != 0 && sh::world_scene::pictures_near_ready(); }
     void load_flame_texture() override { GameFs_FlameGfxLoad(); }
     void world_chunk_set(int file, int cell_x, int cell_z) override {
         sh::world::stream::place_file_at(static_cast<std::int16_t>(file), cell_x, cell_z);

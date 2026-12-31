@@ -286,7 +286,7 @@ public:
         effect([&] { Inventory_ItemUse(index); });
     }
 
-    bool item_use_allowed(int index) override { return sh::hooks::game_item_use(save_record().items[index].item); }
+    inv::ItemUse item_use(int index) override { return sh::hooks::game_item_use(save_record().items[index].item); }
     int give_max(int index) override {
         const auto get = sh::coop::link().give_max;
         const sh::game::SaveItem& it = save_record().items[index];

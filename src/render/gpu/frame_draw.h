@@ -4,6 +4,7 @@
 // resolution, depth channel and widescreen rules; Scene, Mesh and Capture entries become their splits.
 #pragma once
 
+#include "render/draw3d/draw3d.h"
 #include "render/frame/frame.h"
 #include "render/gpu/split_builder.h"
 
@@ -42,6 +43,9 @@ struct FrameDrawContext {
     bool pp_lit = false;          // the per-pixel lighting side channel is active
     bool dream_feedback = true;   // false drops the scene-scratch composite
     WideRules wide;
+    // The frame shows another camera than the update's: what lies on the ground is moved to where it lies (null: the
+    // same camera).
+    const sh::draw3d::ViewChange* view_change = nullptr;
 
     // Depth mode of a 2D command's split from the depth records keyed by its packet (null: none).
     DepthMode (*split_depth)(const void* key) = nullptr;

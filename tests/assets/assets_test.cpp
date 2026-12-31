@@ -603,7 +603,33 @@ SH_TEST(SkinDeriveManifest) {
         d, error));
     SH_CHECK(!sh::assets::read_skin_derive(
         write("edit_nomesh.model.json", R"({"derive": {"from": "a.glb", "edits": [{"set_uv": {}}]}})"), d, error));
+    SH_CHECK(sh::assets::read_skin_derive(
+        write("recolor.model.json", R"({"derive": {"from": "a.glb", "recolor": [
+            {"rect": [0.5, 0, 1, 0.5], "color": [200, 40, 20], "gain": 1.5}]}})"),
+        d, error));
+    SH_CHECK(d.recolor.size() == 1 && d.recolor[0].rect[0] == 0.5f && d.recolor[0].color[0] == 200.0f &&
+             d.recolor[0].gain == 1.5f);
+    SH_CHECK(!sh::assets::read_skin_derive(
+        write("recolor_bad.model.json", R"({"derive": {"from": "a.glb", "recolor": [{"rect": [0, 0, 1]}]}})"), d,
+        error));
     fs::remove_all(dir, ec);
+}
+
+// Another colour on a part of a picture: the pixels in the rectangle take it by their own brightness and keep their
+// alpha, the rest of the picture stays.
+SH_TEST(SkinRecolorPaintsOnlyItsRectangle) {
+    std::vector<std::uint8_t> rgba;
+    for (int i = 0; i < 4; ++i) {
+        rgba.insert(rgba.end(), {100, 100, 100, 128});
+    }
+    sh::assets::recolor_rgba(rgba, 2, 2, {{{0.5f, 0.0f, 1.0f, 0.5f}, {255, 51, 0}, 2.0f}});
+    const std::vector<std::uint8_t> painted(rgba.begin() + 4, rgba.begin() + 8);
+    SH_CHECK((painted == std::vector<std::uint8_t>{200, 40, 0, 128}));
+    SH_CHECK(rgba[0] == 100 && rgba[1] == 100 && rgba[8] == 100 && rgba[13] == 100);
+    // A picture that did not decode is left alone.
+    std::vector<std::uint8_t> none;
+    sh::assets::recolor_rgba(none, 2, 2, {{}});
+    SH_CHECK(none.empty());
 }
 
 // A manifest that extends another: the base's keys with its own laid over them ("parts" merged by mesh, "edits"

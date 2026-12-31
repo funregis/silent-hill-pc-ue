@@ -7,6 +7,8 @@
 #define SH_ENGINE_CHARA_RUNTIME_CHARA_SPAWN_H
 
 #ifdef __cplusplus
+#include <cstdint>
+
 extern "C" {
 #endif
 
@@ -53,11 +55,20 @@ int Pc_Chara_Spawnable(int charaId);
  * carries no savegame identity. Pc_Spawn_Character asks for PcSpawnAi_Auto. */
 int Pc_Spawn_CharacterAi(int charaId, int state, int x, int z, int yaw, int ai);
 int Pc_Spawn_Character(int charaId, int state, int x, int z, int yaw);
+/* A character of a partner's game with its own behaviour, under that game's number (EntityWorld::bring). */
+int Pc_Spawn_CharacterBring(int charaId, int x, int z, int yaw, unsigned int id);
 
 #ifdef __cplusplus
 }
 
 namespace sh::chara {
+
+// The health every monster and boss is set up with, in percent of its own (sh.game.set_monster_health); a script
+// that wants another sets it as the map loads.
+inline std::int32_t& monster_health_percent() {
+    static std::int32_t percent = 100;
+    return percent;
+}
 
 // What a spawn needs from the owner of the character assets and NPC slots.
 struct SpawnPorts {

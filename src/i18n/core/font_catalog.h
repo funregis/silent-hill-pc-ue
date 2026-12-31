@@ -39,8 +39,9 @@ public:
         int score = 0;  // font_style_score
     };
 
-    // Every .ttf, .otf, .ttc and .otc under `dir`, subdirectories included, in path order. Returns the faces added.
-    std::size_t add_directory(const std::filesystem::path& dir, FontTier tier);
+    // Every .ttf, .otf, .ttc and .otc under `dir`, in path order, its subdirectories included unless told not to.
+    // Returns the faces added.
+    std::size_t add_directory(const std::filesystem::path& dir, FontTier tier, bool subdirectories = true);
     std::size_t add_file(const std::filesystem::path& file, FontTier tier);
     void add_face(FontFace face, FontTier tier);
 

@@ -59,6 +59,15 @@ struct CellRange {
     int layer = 0;
 };
 
+// What the placing of a mesh in the frame asks of it.
+struct MeshExtent {
+    std::array<float, 3> low{};  // the box around its vertices, model space
+    std::array<float, 3> high{};
+    bool solid = false;    // has a material that is not semi-transparent
+    bool blended = false;  // has a semi-transparent one
+    bool known = false;
+};
+
 struct CellMesh {
     std::string stem;
     int cell_x = 0;          // the cell the file was authored for
@@ -74,7 +83,14 @@ struct CellMesh {
     std::vector<CellRange> seams;
     // Read from a mod's file: drawn as the mod made it, never through model upscaling (an HD mesh has its own shape).
     bool from_mod = false;
+    MeshExtent extent;  // of a library model as it was read (read_glb_models), else not known
 };
+
+MeshExtent mesh_extent(const CellMesh& mesh);
+// The view depth of the farthest corner of the box: `row` is the depth row of the camera's rotation and `depth` its
+// translation, `rot` (row-major) and `trans` place the model in the world.
+double farthest_depth(const MeshExtent& extent, const double row[3], double depth, const double rot[9],
+                      const double trans[3]);
 
 // An 8-bit RGBA texture for the scene: alpha 0 = transparent texel, 128 = STP set, 255 = solid.
 struct SceneTexture {
@@ -85,6 +101,14 @@ struct SceneTexture {
     bool mipmapped = false;
     // Its mip_levels() when they were made ahead of the upload (prefetch_textures); empty: made at the upload.
     std::vector<SceneTexture> levels;
+    // The picture and its levels as BC7 blocks, the largest first, for a device that takes them (set_texture_blocks);
+    // `levels` is empty then, and so may `rgba` be (keep_blocks_only).
+    std::vector<std::vector<std::uint8_t>> blocks;
+    // With `blocks`: the one level that is kept once the device has them (at most one entry).
+    std::vector<SceneTexture> reduced_picture;
+    // The device holds the whole picture and this is a small one of it (texture_uploaded): enough for what reads
+    // texels at places of the picture, not for another upload (reread_texture).
+    bool reduced = false;
 };
 
 // The levels below `t` for a mip chain: each half the one before (sides rounded down, at least 1), colour averaged

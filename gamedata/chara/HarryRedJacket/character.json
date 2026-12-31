@@ -1,0 +1,5 @@
+{
+  "description": "Harry in a red jacket and beige trousers, only as a multiplayer player: the second player of a split screen, and a choice in the lobby.",
+  "category": "Other",
+  "as_player": {"model": "models/coop/HARRY2.glb"}
+}

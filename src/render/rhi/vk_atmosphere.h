@@ -19,6 +19,9 @@
 
 namespace sh::rhi {
 
+// A street has a lamp every 8 to 13 m on both sides.
+inline constexpr int kAtmosphereLights = 16;
+
 struct AtmosphereInputs {
     TextureH color;  // the scene target the world was drawn into
     TextureH depth;  // its depth, created sampled
@@ -39,9 +42,14 @@ struct AtmosphereInputs {
     // The map's lights the fog scatters too (rt_lights, lights.json), in view space, unshadowed: xyz and range,
     // rgb colour. The nearest kAtmosphereLights.
     int lights = 0;
-    std::array<std::array<float, 4>, 8> lightPos{};
-    std::array<std::array<float, 4>, 8> lightColor{};  // w: a spot's inner cone cosine
-    std::array<std::array<float, 4>, 8> lightDir{};    // xyz: a spot's axis (zero: a point light), w: outer cosine
+    std::array<std::array<float, 4>, kAtmosphereLights> lightPos{};
+    std::array<std::array<float, 4>, kAtmosphereLights> lightColor{};  // w: a spot's inner cone cosine
+    std::array<std::array<float, 4>, kAtmosphereLights> lightDir{};  // xyz: a spot's axis (zero: a point light), w: outer
+                                                                    // cosine
+    std::array<float, kAtmosphereLights> lightGlow{};  // a street lamp: the reach of its bulb's halo, 0 none
+    // At night among street lamps: how far they are seen (view units). The fog then scatters by an even haze that ends
+    // there instead of the fog ramp, which the flashlight switches on and off. 0: the ramp.
+    float lamp_view = 0;
     // God rays (god_rays, RENDER.md 7.14): the sun scatters where its shadow map sees it. sunDir xyz the way the
     // light travels in view space, w the map's depth range; the matrix takes view space to the map's clip space.
     bool sun = false;
@@ -53,7 +61,6 @@ struct AtmosphereInputs {
     // written at each occlusion estimate's pixel into the layer instead (kLayerStep pixels apart each way).
     bool layer = false;
 };
-inline constexpr int kAtmosphereLights = 8;
 inline constexpr int kLayerStep = 4;
 
 class Atmosphere {
@@ -70,6 +77,8 @@ public:
     virtual TextureH layer() const { return {}; }
     // Its view z per estimate (R32F, negative where nothing wrote depth), beside layer().
     virtual TextureH layerDepth() const { return {}; }
+    // Makes ahead the pipelines apply() makes for a target of this format.
+    virtual void prepare(TextureFormat /*color*/) {}
     virtual Result<void> applyLayer() { return Result<void>::fail("atmosphere: no layer"); }
 };
 

@@ -219,8 +219,8 @@ double read_number(const Value& v, const std::string& key, double lo, double hi)
 }
 
 std::vector<MapStroke> read_strokes(const Value& v) {
-    if (!v.is_array() || v.array().size() > 256) {
-        fail(v, "\"strokes\" must be an array of at most 256 strokes");
+    if (!v.is_array() || v.array().size() > 1024) {
+        fail(v, "\"strokes\" must be an array of at most 1024 strokes");
     }
     std::vector<MapStroke> out;
     for (const Value& s : v.array()) {

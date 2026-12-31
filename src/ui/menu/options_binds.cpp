@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <optional>
 #include <string>
+#include <utility>
 #include <string_view>
 #include <vector>
 
@@ -65,21 +66,28 @@ static_assert(static_cast<int>(pr::kPresetCount) == static_cast<int>(RENDER_PRES
 // The config keys of the plain settings (gamedata/menus/options.lua lists the rows).
 constexpr const char* kSettingKeys[] = {
     // Display
-    "resolution_aspect", "resolution", "fullscreen", "vsync", "fps_cap",
+    "resolution_aspect", "resolution", "fullscreen", "split_screen", "vsync", "fps_cap",
     // Graphics
     "texture_filter", "msaa", "use_pgxp", "post_process", "fog_strength", "bullet_decals",
-    "extra_lights",
+    "extra_lights", "street_lamps",
     // Audio
     "music_volume", "effects_volume", "fmv_volume", "audio_output", "cutscene_line_gap_ms",
     // Controls
     "control_2d", "mouse_sensitivity", "controller_sensitivity", "invert_mouse_y", "invert_controller_y",
     "aim_assist", "disable_dpad_movement",
     // Gameplay
-    "auto_reload", "aim_resume_after_inventory", "fps_fov", "tps_fov", "tps_ots_aim",
+    "auto_reload", "aim_resume_after_inventory", "fps_fov", "tps_fov", "tps_ots_aim", "harry_size",
     // Interface
     "low_health_glow", "crosshair", "crosshair_style", "crosshair_size", "text_size", "modding_tools",
     "check_updates", "show_multiplayer",
 };
+
+// The PlayStation 5 build.
+#ifdef __PROSPERO__
+constexpr bool kConsole = true;
+#else
+constexpr bool kConsole = false;
+#endif
 
 // Quick weapon switching is not in the settings model: it is a plain flag the combat code reads.
 constexpr const char* kQuickWeaponKey = "quick_weapon_switch";
@@ -163,6 +171,7 @@ int* int_field(sh::config::Settings& c, std::string_view key) {
     if (key == "rt_gi") return &c.rtGi;
     if (key == "rt_lights") return &c.rtLights;
     if (key == "extra_lights") return &c.extraLights;
+    if (key == "street_lamps") return &c.streetLamps;
     if (key == "water_reflections") return &c.waterReflections;
     return nullptr;
 }
@@ -194,6 +203,20 @@ float current_value(std::string_view key)
 }
 
 // Saved as config.cfg spells it: a number, or the name of a value for keys that take names.
+// The modern play options by key (engine/player/modern_play.h).
+constexpr std::pair<const char*, int sh::config::Settings::*> kModernPlay[] = {
+    {"dodge", &sh::config::Settings::dodge},
+    {"hit_feel", &sh::config::Settings::hitFeel},
+    {"weapon_wheel", &sh::config::Settings::weaponWheel},
+    {"stealth", &sh::config::Settings::stealth},
+    {"gun_reach", &sh::config::Settings::gunReach},
+    {"sure_aim", &sh::config::Settings::sureAim},
+    {"melee_assist", &sh::config::Settings::meleeAssist},
+    {"easy_interact", &sh::config::Settings::easyInteract},
+    {"large_stacks", &sh::config::Settings::largeStacks},
+    {"detailed_items", &sh::config::Settings::detailedItems},
+};
+
 void save_int(std::string_view key, int v)
 {
     char buf[24];
@@ -204,6 +227,13 @@ void save_int(std::string_view key, int v)
         std::snprintf(buf, sizeof(buf), "%.*s", static_cast<int>(name.size()), name.data());
     }
     sh::config::save_value(std::string(key).c_str(), buf);
+}
+
+void save_float(const char* key, float v)
+{
+    char buf[24];
+    std::snprintf(buf, sizeof(buf), "%.2f", v);
+    sh::config::save_value(key, buf);
 }
 
 // Sets one grouped key in sh::config::settings() and in the renderer. persist = false leaves config.cfg to
@@ -263,6 +293,7 @@ void apply_key(std::string_view key, float value, bool persist, bool live_only =
     else if (key == "rt_gi") sh::render::graphics().rt_gi = i;
     else if (key == "rt_lights") sh::render::graphics().rt_lights = i;
     else if (key == "extra_lights") sh::render::graphics().extra_lights = i;
+    else if (key == "street_lamps") sh::render::graphics().street_lamps = i;
     else if (key == "water_reflections") sh::render::graphics().water_reflections = i ? 1 : 0;
     // native_resolution sizes the render target when the window opens: next start.
     if (persist) save_int(key, i);
@@ -770,8 +801,9 @@ void register_interface(sh::menu::Registry& reg)
     widescreen.texts = value_labels({"pillarbox", "hor_plus", "stretch"});
     reg.native_setting("setting.widescreen_mode", std::move(widescreen));
 
-    // A phone's caps are the rates its display can be asked for (display_rate.h); Off would only heat it up.
-    if (Sh_IsMobile() != 0) {
+    // A phone's caps are the rates its display can be asked for (display_rate.h); Off would only heat it up. The
+    // PlayStation 5 build's screen runs at 60 Hz.
+    if (Sh_IsMobile() != 0 || kConsole) {
         sh::menu::NativeSetting cap;
         cap.step = [](int dir) {
             const std::vector<int> caps = sh::platform::phone_frame_caps();
@@ -900,6 +932,27 @@ void register_interface(sh::menu::Registry& reg)
     pack.text = []() { return on_off(sh::config::settings().smartEnemies != 0); };
     pack.texts = on_off_labels();
     reg.native_setting("setting.smart_enemies", std::move(pack));
+    // The game's letters from an outline font (i18n/game_font.h); the next string drawn follows the row.
+    sh::menu::NativeSetting sharp_text;
+    sharp_text.step = [](int) {
+        sh::config::settings().sharpText = sh::config::settings().sharpText != 0 ? 0 : 1;
+        save_int("sharp_text", sh::config::settings().sharpText);
+    };
+    sharp_text.text = []() { return on_off(sh::config::settings().sharpText != 0); };
+    sharp_text.texts = on_off_labels();
+    reg.native_setting("setting.sharp_text", std::move(sharp_text));
+    // GAMEPLAY CHANGES, on by default (engine/player/modern_play.h). Read where they act, so the rows act at once.
+    for (const auto& [key, field] : kModernPlay) {
+        sh::menu::NativeSetting row;
+        row.step = [key, field](int) {
+            int& value = sh::config::settings().*field;
+            value = value != 0 ? 0 : 1;
+            save_int(key, value);
+        };
+        row.text = [field]() { return on_off(sh::config::settings().*field != 0); };
+        row.texts = on_off_labels();
+        reg.native_setting(std::string("setting.") + key, std::move(row));
+    }
 
     // GAMEPLAY CHANGE, off by default: the pause button opens the pause menu and the clock stops. Read at every
     // pause (pause_menu.cpp), so the next pause follows the row.
@@ -1032,6 +1085,9 @@ void register_camera(sh::menu::Registry& reg)
         // The renderer the row has chosen, so its rows come and go before the restart that brings it.
         if (key == "renderer") return sh::menu::Value{std::string(sh::gpu::backend_name(chosen_backend()))};
         if (key == "ray_tracing") return sh::menu::Value{static_cast<double>(sh::config::settings().rayTracing)};
+        // The effect rows show while ray tracing is on, and where all of them are locked, dimmed with it.
+        if (key == "ray_tracing_rows")
+            return sh::menu::Value{kConsole || sh::config::settings().rayTracing != 0 ? 1.0 : 0.0};
         // A phone or tablet: no window, resolution or aspect of its own to choose.
         if (key == "mobile") return sh::menu::Value{static_cast<double>(Sh_IsMobile())};
         // The touch controls' page shows where they can be used.
@@ -1046,6 +1102,17 @@ void register_camera(sh::menu::Registry& reg)
         if (sh::ui::pc_settings::known(std::string(key), v)) return sh::menu::Value{v};
         return std::nullopt;
     });
+}
+
+// The graphics rows the PlayStation 5 build has one answer for: its driver shows an SDR picture of 3840x2160 in step
+// with a 60 Hz screen, over Vulkan only (game_main.cpp), without ray tracing or a second window.
+void lock_console_rows(sh::menu::Registry& reg)
+{
+    for (const char* key : {"fullscreen", "split_screen", "vsync", "present_mode", "renderer", "hdr_output",
+                            "ray_tracing", "rt_shadows", "rt_reflections", "rt_gi", "rt_lights"}) {
+        if (!reg.lock_setting(std::string("setting.") + key, "ui.options.console_locked"))
+            SH_LOG_WARN(RENDER, "options: no row %s to lock", key);
+    }
 }
 
 }  // namespace
@@ -1081,6 +1148,7 @@ extern "C" void Pc_OptionsBinds_Register(void)
     sh::ui::register_atmosphere_rows(reg);
     sh::ui::register_temporal_rows(reg);
     sh::ui::register_touch_rows(reg);
+    if (kConsole) lock_console_rows(reg);
 
     reg.native_action("options.reset_defaults", []() {
         ShOptions_ResetToDefaults();
@@ -1100,6 +1168,18 @@ extern "C" void Pc_OptionsBinds_Register(void)
         save_int("drawn_map", sh::config::settings().drawnMap);
         sh::config::settings().smartEnemies = sh::config::defaults()->smartEnemies;
         save_int("smart_enemies", sh::config::settings().smartEnemies);
+        sh::config::settings().sharpText = sh::config::defaults()->sharpText;
+        save_int("sharp_text", sh::config::settings().sharpText);
+        sh::config::settings().padSpeaker = sh::config::defaults()->padSpeaker;
+        save_float("pad_speaker", sh::config::settings().padSpeaker);
+        sh::config::settings().padHaptics = sh::config::defaults()->padHaptics;
+        save_float("pad_haptics", sh::config::settings().padHaptics);
+        sh::config::settings().padLight = sh::config::defaults()->padLight;
+        save_int("pad_light", sh::config::settings().padLight);
+        for (const auto& [key, field] : kModernPlay) {
+            sh::config::settings().*field = sh::config::defaults()->*field;
+            save_int(key, sh::config::settings().*field);
+        }
         sh::config::settings().pauseMenu = sh::config::defaults()->pauseMenu;
         save_int("pause_menu", sh::config::settings().pauseMenu);
         sh::config::settings().pauseMenuOnBack = sh::config::defaults()->pauseMenuOnBack;

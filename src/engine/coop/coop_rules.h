@@ -125,6 +125,7 @@ struct Rules {
     std::vector<Playable> characters;
     std::string host_character = "Harry";
     std::string joiner_character = "Cybil";
+    std::string split_screen_character;  // player 2 of a split screen, empty: the joiner's
     std::vector<KitItem> starting_kit;
     // Where a shared new game of the base story starts: the map, the map point the players stand at, the flags of
     // the story before it (what the alley and the cafe left done). Every player stands on that one point.
@@ -153,6 +154,9 @@ struct Rules {
     // steps the host picks it among (1 to 100).
     int revive_health_percent = 50;
     std::vector<int> revive_health_steps{10, 25, 50, 75, 100};
+    // Beside a fallen partner: how near, and how long the action button is held to help him up (0: save points only).
+    std::int32_t revive_radius = 3 * 4096 / 2;
+    int revive_hold_ms = 3000;
     // A player who joins a game in progress: copies of the host's weapons (guns with one full magazine and no
     // spare ammunition) and of his tools; no consumables, no story items. He appears where the host stands.
     // A fallen player's consumables lie where he fell for anyone to take (death_drops); off: they are lost.

@@ -312,6 +312,8 @@
     "menu.inventory": "物品栏",
     "menu.cycle_weapons": "切换武器",
     "menu.quick_heal": "快速治疗",
+    "menu.dodge": "闪避",
+    "menu.weapon_wheel": "武器轮盘",
     "menu.quick_turn": "快速转身",
     "menu.rear_look": "向后看",
     "menu.change_camera": "切换镜头",

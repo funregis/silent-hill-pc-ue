@@ -21,6 +21,7 @@
 #include "engine/config/pc_config.h"
 #include "engine/coop/comms_link.h"
 #include "engine/coop/coop_link.h"
+#include "engine/entities/game/modern_play_host.h"
 #include "engine/game_state/game_state.h"
 #include "engine/game_state/session.h"
 #include "engine/app/gameflow/demo_host.h"
@@ -425,6 +426,11 @@ void clock_commit() {
 
     if (held) {
         step = FrameStep{};
+    } else if (!demo) {
+        // The real time stays in delta_raw.
+        const int percent = sh::play::step_clock(step.delta, 1 + s_updates_owed);
+        step.delta = sh::play::slowed(step.delta, percent);
+        step.gravity = sh::play::slowed(step.gravity, percent);
     }
     commit_step(step);
     FrameTiming& t = frame_timing();

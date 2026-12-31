@@ -17,6 +17,8 @@ struct DriverParams {
     const char* window_name = "Silent Hill";
     int width = 640, height = 480;
     int fullscreen = 0;  // 0 windowed, 1 exclusive, 2 borderless
+    std::uint64_t window_flags = 0;  // SDL_WINDOW_* on top of the ones the backend and the mode need
+    bool raise = true;               // take the keyboard focus on creation
     int msaa = 0;
     BackendKind backend = BackendKind::Gl;
     bool vulkan_validation = false;

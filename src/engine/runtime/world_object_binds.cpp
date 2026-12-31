@@ -23,6 +23,7 @@ NamedList s_next_list = nullptr;
 constexpr const char* kNames[] = {
     "world_object.position_set", "world_object.rotation_set", "world_object.visible_set",
     "world_object.model_set",    "world_object.position_get", "world_object.rotation_get",
+    "world_object.ready",
 };
 
 // Argument kinds of ShScriptArg: 0 nil, 1 integer, 2 string, 3 boolean.
@@ -83,6 +84,14 @@ int call(std::string_view fn, const Args& a, long long* out, char* err, int cap)
             out[i] = fn == "position_get" ? pose.value().position[i] : pose.value().rotation[i];
         }
         return 3;
+    }
+    if (fn == "ready") {
+        const Result<bool> ready = objects.ready(name);
+        if (!ready) {
+            return fail(err, cap, ready.error().c_str());
+        }
+        out[0] = ready.value() ? 1 : 0;
+        return 1;
     }
     return fail(err, cap, "unknown world_object call");
 }

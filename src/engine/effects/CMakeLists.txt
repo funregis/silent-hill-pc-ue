@@ -16,6 +16,7 @@ add_library(sh_effects STATIC
     map_effect_frame.cpp
     map_lighting_config.cpp
     map_lights.cpp
+    street_lamps.cpp
     water.cpp
     drain_splash.cpp
     effect_view.cpp

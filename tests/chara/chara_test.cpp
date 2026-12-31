@@ -64,7 +64,7 @@ SH_TEST(gamedata_chara_load) {
         SH_CHECK(warning.empty());
     }
     SH_CHECK(library.value().check_consistency().empty());
-    SH_CHECK(library.value().size() == 45);
+    SH_CHECK(library.value().size() == 46);
 
     // Spot values of the character files the engine table is built from.
     const CharaDef* harry = library.value().find(1);

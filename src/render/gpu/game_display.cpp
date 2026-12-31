@@ -52,6 +52,7 @@ FrameHooks g_hooks;
 Buffers g_buffers;
 bool g_masked = false;      // drawing disabled
 bool g_presenting_again = false;
+std::optional<sh::draw3d::ViewChange> g_view_change;
 bool g_item_pass = false;   // between item_depth_begin and item_depth_end
 DispEnv g_last_disp{};      // the environment last put; the shown one lags it by a swap
 bool g_last_disp_set = false;
@@ -180,6 +181,7 @@ FrameDrawContext draw_context() {
     c.pp_lit = s.pp_lit;
     c.dream_feedback = s.dream_feedback;
     c.wide = s.wide;
+    c.view_change = g_view_change ? &*g_view_change : nullptr;
     c.scene_redirect = &GR_SetSceneFbRedirect;
     c.feedback_sample = &feedback_sample;
     return c;
@@ -248,6 +250,8 @@ void swap_buffers() {
 int active_buffer() { return g_buffers.active; }
 
 void set_presenting_again(bool again) { g_presenting_again = again; }
+
+void set_view_change(const std::optional<sh::draw3d::ViewChange>& change) { g_view_change = change; }
 
 void sort_clear(std::uint8_t r, std::uint8_t g, std::uint8_t b) {
     DrawEnv& d = g_buffers.draw[static_cast<std::size_t>(g_buffers.active)];

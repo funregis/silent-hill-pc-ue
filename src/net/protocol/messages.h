@@ -21,7 +21,7 @@
 namespace sh::net {
 
 // Raised on any change of the wire format; peers with another number refuse each other.
-inline constexpr std::uint16_t kProtocolVersion = 19;
+inline constexpr std::uint16_t kProtocolVersion = 20;
 inline constexpr std::array<std::uint8_t, 4> kMagic = {'S', 'H', 'M', 'P'};
 
 // Hard limits of the format. The game's own limit of players (gamedata/config/coop.json max_players) is below
@@ -418,7 +418,8 @@ struct EventEnd {
 };
 
 struct EnemyState {
-    std::uint8_t slot = 0;  // NPC slot, the network id of the character on its map
+    std::uint8_t slot = 0;  // its NPC slot in the sender's game, for the log: each game fills its slots on its own
+    std::uint32_t id = 0;   // the monster on its map, the same in every game (coop_rules.h monster_id)
     std::string chara;
     std::int32_t x = 0, y = 0, z = 0;
     std::int16_t yaw = 0;
@@ -429,7 +430,8 @@ struct EnemyState {
     std::uint8_t step = 0;
     std::uint8_t anim_status = 0;
     std::int32_t anim_time = 0;
-    std::uint8_t target = 0;  // the player it goes for
+    std::uint8_t collision = 0;  // its collision state (0 to 15; 0: blows and shots pass through it)
+    std::uint8_t target = 0;     // the player it goes for
     // The owner's monster saw or heard its player a moment ago: a game it passes to has it hunt that game's player.
     bool alert = false;
     bool operator==(const EnemyState&) const = default;
@@ -444,7 +446,8 @@ struct EnemyStates {
 // one that counts) with the impact sound, the blood and the monster's own reaction. The host relays it to everyone
 // but the player who hit (`player`).
 struct EnemyHit {
-    std::uint8_t slot = 0;  // on the map `map`
+    std::uint8_t slot = 0;  // in the sender's game
+    std::uint32_t id = 0;   // on the map `map` (EnemyState::id)
     std::string chara;
     std::int32_t amount = 0;
     std::int32_t attack = 0;

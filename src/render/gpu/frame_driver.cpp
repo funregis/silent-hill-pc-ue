@@ -224,6 +224,8 @@ bool start(const DriverParams& params) {
     init.width = params.width;
     init.height = params.height;
     init.fullscreen = params.fullscreen;
+    init.window_flags = params.window_flags;
+    init.raise = params.raise;
     init.msaa = params.msaa;
     init.backend = params.backend;
     init.vulkan_validation = params.vulkan_validation;

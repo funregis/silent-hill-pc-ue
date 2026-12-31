@@ -38,6 +38,7 @@
 #include "engine/screens/screens_view.h"
 #include "engine/world/aim_assist.h"
 #include "engine/world/game/character_world.h"
+#include "i18n/localization.h"
 #include "input/pc_quick_actions.h"
 #include "render/draw2d/draw2d.h"
 #include "engine/loop/frame_view.h"
@@ -160,6 +161,10 @@ public:
         const sh::items::ItemDef* def = item > 0 ? inv::game::item_def(item) : nullptr;
         return def != nullptr && def->group == "guns";
     }
+    int loaded_rounds(int item, int slot) override
+    {
+        return item == equipped_item() ? combat().ammo_loaded : slot_amount(slot);
+    }
     // The gun's "ammo" item; -1 for an item no weapon file gives ammo.
     int ammo_item(int item) override
     {
@@ -237,6 +242,18 @@ public:
 
     void log(const std::string& line) override { SH_NOTE("%s", line.c_str()); }
     void toast(const std::string& line) override { sh::debug::console_notice(line.c_str()); }
+    std::string heal_line(std::string_view item, int left, const std::string& english) override
+    {
+        std::string line = sh::i18n::ui_text("ui.quick_heal.used");
+        const std::string name = sh::i18n::item_name(item);
+        if (line == "ui.quick_heal.used" || name.empty()) return english;
+        const auto fill = [&line](std::string_view mark, const std::string& value) {
+            if (const std::size_t at = line.find(mark); at != std::string::npos) line.replace(at, mark.size(), value);
+        };
+        fill("{item}", name);
+        fill("{left}", std::to_string(left));
+        return line;
+    }
 };
 
 // Packet identities of the cues' commands in the fade layer (nothing is built there).

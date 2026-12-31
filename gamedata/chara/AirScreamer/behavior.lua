@@ -602,6 +602,11 @@ function player_head_sight(c)
     PLAYER_HEAD.z = P.pos_z
 
     local cond = point_visible(c, PLAYER_HEAD)
+    -- Asked with its own range while it sees him and with none after, the pack's memory (smart_enemies) alone
+    -- answers past its eyes.
+    if E.player_visible(c.slot, 0, cond and 65536 or 0, 0) ~= 0 then
+        cond = true
+    end
     if cond then
         c.air_screamer_aim_x = PLAYER_HEAD.x
         c.air_screamer_aim_y = PLAYER_HEAD.y

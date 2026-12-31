@@ -201,6 +201,15 @@ inline constexpr Word kUpscaling[] = {{"off", 0},          {"0", 0}, {"tessellat
 
 using C = sh::config::Settings;
 
+// On by default on a desktop. A phone has neither the GPU nor the memory to spare for them.
+#ifdef __ANDROID__
+inline constexpr int kReliefDefault = 0;
+inline constexpr int kTextureCacheMbDefault = 0;
+#else
+inline constexpr int kReliefDefault = 2;
+inline constexpr int kTextureCacheMbDefault = 2048;
+#endif
+
 }  // namespace keys
 
 // clang-format off
@@ -210,7 +219,7 @@ inline constexpr Setting kSettings[] = {
     keys::at_least("height", &keys::C::windowHeight, 768, 240, "window height in pixels, from 240"),
     keys::whole_or("fullscreen", &keys::C::fullscreen, 0, 0, 2, 0, "0 windowed, 1 exclusive, 2 borderless"),
     keys::flag("confine_cursor", &keys::C::confineCursor, 1, "keep the pointer in a fullscreen window"),
-    keys::whole("process_priority", &keys::C::processPriority, 0, 0, 2, "0 as started, 1 above normal, 2 high"),
+    keys::whole("process_priority", &keys::C::processPriority, 1, 0, 2, "0 as started, 1 above normal, 2 high"),
     keys::any_whole("vsync", &keys::C::vsync, 0, "0 off, 1 on, -1 adaptive"),
     keys::at_least("refresh_rate", &keys::C::refreshRate, 0, 0, "fullscreen refresh rate in Hz, 0 = the display's"),
     keys::any_whole("fps_cap", &keys::C::fpsCap, 60, "gameplay frame cap, 0 = none"),
@@ -251,11 +260,15 @@ inline constexpr Setting kSettings[] = {
     keys::flag("rt_reflections", &keys::C::rtReflections, 0, "ray_tracing: reflections on water, wet and polished surfaces"),
     keys::flag("rt_gi", &keys::C::rtGi, 0, "ray_tracing: one bounce of the flashlight"),
     keys::flag("rt_lights", &keys::C::rtLights, 0, "ray_tracing: map lights, sun and specular highlights"),
-    keys::whole("surface_relief", &keys::C::surfaceRelief, 0, 0, 2, "relief of the map's pictures under the lights"),
-    keys::whole("ground_relief", &keys::C::groundRelief, 0, 0, 2, "renderer = vulkan: floors tessellated by their pictures"),
-    keys::whole("texture_cache_mb", &keys::C::textureCacheMb, 0, 0, 65536, "map textures kept in memory, 0 = 2 maps"),
+    keys::whole("surface_relief", &keys::C::surfaceRelief, keys::kReliefDefault, 0, 2, "relief of the map's pictures under the lights"),
+    keys::whole("ground_relief", &keys::C::groundRelief, keys::kReliefDefault, 0, 2, "renderer = vulkan: floors tessellated by their pictures"),
+    keys::whole("texture_cache_mb", &keys::C::textureCacheMb, keys::kTextureCacheMbDefault, 0, 65536, "map textures kept in memory, 0 = 2 maps"),
     keys::whole("texture_cache_maps", &keys::C::textureCacheMaps, 30, 2, 1000, "how many maps a cached texture lasts"),
+    keys::flag("texture_compression", &keys::C::textureCompression, 1, "large replacement textures packed in video memory"),
+    keys::flag("texture_warmup", &keys::C::textureWarmup, keys::kTextureCacheMbDefault > 0, "the map's textures read ahead, into the cache"),
     keys::flag("extra_lights", &keys::C::extraLights, 0, "lamps placed by hand where the rooms show fixtures"),
+    keys::flag("street_lamps", &keys::C::streetLamps, 1, "the town's street lamps shine and thin the fog under them"),
+    keys::real("street_lamps_intensity", &keys::C::streetLampsIntensity, 1.00, 0.0, 3.0, "brightness of the street lamps"),
     keys::whole("post_process", &keys::C::postProcess, 0, 0, INT_MAX, "post-process filter, 0 = off"),
     keys::flag("fxaa", &keys::C::fxaa, 0, "FXAA edge smoothing"),
     keys::flag("widescreen_edge_fix", &keys::C::wideEdgeFix, 1, "widen the oversize-triangle limit with the aspect"),
@@ -363,7 +376,9 @@ inline constexpr Setting kSettings[] = {
     keys::whole("console_scale", &keys::C::consoleScale, 0, 0, 8, "console glyph scale, 0 = from the window"),
     keys::flag("script_raw_api", &keys::C::scriptRawApi, 0, "scripts also get the raw bridge"),
     keys::flag("modding_tools", &keys::C::moddingTools, 0, "F2 opens the modding tools"),
-    keys::flag("check_updates", &keys::C::checkUpdates, 1, "ask GitHub for a newer release at start"),
+    keys::flag("check_updates", &keys::C::checkUpdates, 0, "ask GitHub for a newer release at start"),
+    keys::whole("split_screen", &keys::C::splitScreen, 0, 0, 1, "split screen: 0 side by side, 1 one above the other"),
+    keys::whole("split_texture_size", &keys::C::splitTextureSize, 2048, 0, 16384, "split screen: longest side of a texture, 0 = any"),
     keys::flag("show_multiplayer", &keys::C::showMultiplayer, 1, "the title shows MULTIPLAYER"),
     keys::text("coop_player_name", &text_field<&keys::C::coopPlayerName>, "", "multiplayer name, empty = Player"),
     keys::text("coop_master_url", &text_field<&keys::C::coopMasterUrl>, "",
@@ -391,7 +406,7 @@ inline constexpr Setting kSettings[] = {
     keys::flag("invert_mouse_y", &keys::C::invertMouseY, 0, "invert mouse look"),
     keys::flag("invert_controller_y", &keys::C::invertControllerY, 0, "invert stick look"),
     keys::real("tps_rest_zoom_amount", &keys::C::tpsRestZoom, 0.0, -200.0, 200.0, "thirdperson resting dolly, percent"),
-    keys::real("tps_aim_zoom_amount", &keys::C::tpsAimZoom, 100.0, -200.0, 200.0, "thirdperson aim dolly, percent"),
+    keys::real("tps_aim_zoom_amount", &keys::C::tpsAimZoom, 15.0, -200.0, 200.0, "thirdperson aim dolly, percent"),
     keys::custom("tps_aim_zoom", Hook::AimZoomSwitch, "on/off form of tps_aim_zoom_amount"),
     keys::real("fps_fov", &keys::C::fpsFov, 71.1, 40.0, 140.0, "first-person field of view"),
     keys::real("tps_fov", &keys::C::tpsFov, 71.1, 40.0, 140.0, "thirdperson field of view"),
@@ -416,6 +431,7 @@ inline constexpr Setting kSettings[] = {
     keys::flag("crosshair_fps_aim_only", &keys::C::crosshairFpsAimOnly, 1, "crosshair only while aiming"),
     keys::flag("crosshair_hide_melee", &keys::C::crosshairHideMelee, 1, "no crosshair without a gun"),
     keys::real("text_size", &keys::C::textSize, 100.0, 100.0, 150.0, "subtitle and message size, percent"),
+    keys::flag("sharp_text", &keys::C::sharpText, 1, "the letters of the game text from an outline font"),
     keys::flag("aim_assist", &keys::C::aimAssist, 1, "aim assist of the free-aim cameras"),
     keys::flag("mouse_cursor", &keys::C::mouseCursor, 1, "the mouse drives puzzles and the main menu"),
     keys::custom("quick_weapon_switch", Hook::QuickWeapons, "the quick weapon actions"),
@@ -433,6 +449,12 @@ inline constexpr Setting kSettings[] = {
                 "the touch d-pad's directions: 8 (four arrows and four diagonals) or 4 (four arrows)"),
     keys::real("touch_opacity", &keys::C::touchOpacity, 0.6, 0.2, 1.0, "opacity of the on-screen controls"),
     keys::real("touch_scale", &keys::C::touchScale, 1.0, 0.6, 1.6, "size of the on-screen controls"),
+    keys::real("pad_speaker", &keys::C::padSpeaker, 0.8, 0.0, 1.0,
+               "level of the DualSense's own speaker (radio, breath, cries, telephone), 0 = off"),
+    keys::real("pad_haptics", &keys::C::padHaptics, 1.0, 0.0, 1.0,
+               "strength of the DualSense's haptic feedback, 0 = the plain rumble"),
+    keys::flag("pad_light", &keys::C::padLight, 1,
+               "a controller's light bar shows Harry's health, from green to red"),
     keys::real("phone_vibration", &keys::C::phoneVibration, 1.0, 0.0, 1.0,
                "strength of the rumble on a phone's own vibrator, 0 = off"),
     keys::real("touch_look_sensitivity", &keys::C::touchLookSensitivity, 150.0, 30.0, 360.0,
@@ -462,9 +484,20 @@ inline constexpr Setting kSettings[] = {
     keys::flag("persistent_remains", &keys::C::persistentRemains, 0, "GAMEPLAY CHANGE: dead enemies stay"),
     keys::flag("drawn_map", &keys::C::drawnMap, 0, "GAMEPLAY CHANGE: Harry draws a map where he has none"),
     keys::flag("force_hold_aim", &keys::C::forceHoldAim, 0, "GAMEPLAY CHANGE: Weapon Control pinned to hold"),
-    keys::flag("bullet_fat_hitbox", &keys::C::bulletFatHitbox, 0, "GAMEPLAY CHANGE: bullets hit the whole body"),
+    keys::flag("bullet_fat_hitbox", &keys::C::bulletFatHitbox, 1, "GAMEPLAY CHANGE: bullets hit the whole body"),
     keys::flag("force_enemy_spawn", &keys::C::forceEnemySpawn, 0, "GAMEPLAY CHANGE: enemies regardless of the story"),
-    keys::flag("smart_enemies", &keys::C::smartEnemies, 0, "GAMEPLAY CHANGE: enemies hunt as a pack, up to 5"),
+    keys::flag("smart_enemies", &keys::C::smartEnemies, 1, "GAMEPLAY CHANGE: enemies hunt as a pack, up to 5"),
+    keys::flag("dodge", &keys::C::dodge, 1, "GAMEPLAY CHANGE: LB or RB pressed twice makes Harry hop to that side"),
+    keys::flag("hit_feel", &keys::C::hitFeel, 1, "GAMEPLAY CHANGE: blows hold the clock, shake and push back"),
+    keys::flag("weapon_wheel", &keys::C::weaponWheel, 1, "GAMEPLAY CHANGE: the wheel key slows time and offers the arms"),
+    keys::flag("stealth", &keys::C::stealth, 1, "GAMEPLAY CHANGE: walking dark and silent hides Harry"),
+    keys::flag("gun_reach", &keys::C::gunReach, 1, "GAMEPLAY CHANGE: the guns reach three times as far"),
+    keys::flag("sure_aim", &keys::C::sureAim, 1, "GAMEPLAY CHANGE: a shot at the locked enemy goes to it"),
+    keys::flag("melee_assist", &keys::C::meleeAssist, 1, "GAMEPLAY CHANGE: a swing takes a monster close by"),
+    keys::flag("easy_interact", &keys::C::easyInteract, 1, "GAMEPLAY CHANGE: the action button reaches wider"),
+    keys::flag("large_stacks", &keys::C::largeStacks, 1, "GAMEPLAY CHANGE: Harry carries up to 999 of an item"),
+    keys::real("harry_size", &keys::C::harrySize, 110.0, 90.0, 120.0, "GAMEPLAY CHANGE: Harry's size, percent"),
+    keys::flag("detailed_items", &keys::C::detailedItems, 1, "the item screens show a mod's detailed models"),
     keys::flag("fix_nurse_grab_drain", &keys::C::fixNurseGrabDrain, 0, "GAMEPLAY CHANGE: a nurse's hold drains health"),
     keys::flag("melee_once_per_swing", &keys::C::meleeOncePerSwing, 0, "GAMEPLAY CHANGE: one hit per swing"),
     keys::flag("slope_fix", &keys::C::slopeFix, 0, "GAMEPLAY CHANGE: steep slopes do not slow the move"),
@@ -570,12 +603,16 @@ inline constexpr SchemeBind kSchemeBinds[] = {
     {"pad_change_cam", &ControlScheme::padChangeCam, "rightstick", "rightstick"},
     {"key_reload", &ControlScheme::keyReload, "R", "R"},
     {"pad_reload", &ControlScheme::padReload, "rightshoulder", "rightshoulder"},
-    {"key_cycle_weapons", &ControlScheme::keyCycleWeapons, "NONE", "NONE"},
-    {"pad_cycle_weapons", &ControlScheme::padCycleWeapons, "NONE", "NONE"},
-    {"key_quick_heal", &ControlScheme::keyQuickHeal, "NONE", "NONE"},
-    {"pad_quick_heal", &ControlScheme::padQuickHeal, "NONE", "NONE"},
+    {"key_cycle_weapons", &ControlScheme::keyCycleWeapons, "X", "X"},
+    {"pad_cycle_weapons", &ControlScheme::padCycleWeapons, "lefttrigger+dpright", "dpright"},
+    {"key_quick_heal", &ControlScheme::keyQuickHeal, "H", "H"},
+    {"pad_quick_heal", &ControlScheme::padQuickHeal, "lefttrigger+dpdown", "dpdown"},
+    {"key_dodge", &ControlScheme::keyDodge, "NONE", "NONE"},
+    {"pad_dodge", &ControlScheme::padDodge, "NONE", "NONE"},
+    {"key_weapon_wheel", &ControlScheme::keyWeaponWheel, "G", "G"},
+    {"pad_weapon_wheel", &ControlScheme::padWeaponWheel, "leftstick", "leftstick"},
     {"key_reload_2", &ControlScheme::keyReload2, "NONE", "NONE"},
-    {"key_quick_turn", &ControlScheme::keyQuickTurn, "NONE", "NONE"},
+    {"key_quick_turn", &ControlScheme::keyQuickTurn, "C", "C"},
     {"pad_quick_turn", &ControlScheme::padQuickTurn, "leftshoulder+rightshoulder", "leftshoulder"},
     {"key_rear_look", &ControlScheme::keyRearLook, "NONE", "NONE"},
     {"pad_rear_look", &ControlScheme::padRearLook, "NONE", "NONE"},
@@ -599,6 +636,16 @@ inline constexpr BindMigration kBindMigrations[] = {
     // The original turns Harry round on both side step buttons together, and L1 is its side step left: the quick
     // turn on L1 alone stepped and turned at once. The alternate cameras have no side step on L1 and keep theirs.
     {12, "pad_quick_turn", &ControlScheme::padQuickTurn, false, "leftshoulder", "leftshoulder+rightshoulder"},
+    // The weapon and the healing without the inventory have buttons of their own.
+    {14, "pad_cycle_weapons", &ControlScheme::padCycleWeapons, false, "NONE", "lefttrigger+dpright"},
+    {14, "pad_cycle_weapons", &ControlScheme::padCycleWeapons, true, "NONE", "dpright"},
+    {14, "pad_quick_heal", &ControlScheme::padQuickHeal, false, "NONE", "lefttrigger+dpdown"},
+    {14, "pad_quick_heal", &ControlScheme::padQuickHeal, true, "NONE", "dpdown"},
+    // The wheel is on the left stick's click in every camera; the dodge is a double press of LB or RB now.
+    {15, "pad_dodge", &ControlScheme::padDodge, false, "leftstick", "NONE"},
+    {15, "pad_dodge", &ControlScheme::padDodge, true, "x", "NONE"},
+    {15, "pad_weapon_wheel", &ControlScheme::padWeaponWheel, false, "lefttrigger+dpup", "leftstick"},
+    {15, "pad_weapon_wheel", &ControlScheme::padWeaponWheel, true, "dpup", "leftstick"},
 };
 
 // Whether a slot holding `value` in a file of version `from` takes the migration's new value.

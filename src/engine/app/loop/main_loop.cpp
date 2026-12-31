@@ -74,6 +74,7 @@
 #include "render/scene/frame_blend.h"
 #include "render/scene/scene.h"
 #include "render/scene/scene_c.h"
+#include "render/skinning/gltf_chara.h"
 #include "engine/math/precise_capture.h"
 #include "engine/devtools/perf_monitor.h"
 #include "input/alt_camera_view.h"
@@ -148,6 +149,7 @@ void Pc_DevKeys_Update(void);
 void Pc_DebugMenu_Init(void);
 void ShScript_OnUpdate(void);
 void ShActions_UpdateExtra(void);
+bool ShActions_TakeDpad(void);
 void ShRearLook_Update(void);
 void Sh_LogPeriodicFlush(void);
 void ShFogFloor_FrameEnd(void);
@@ -370,7 +372,7 @@ void hook_frame_cheats()
 void hook_dpad_movement_gate()
 {
     sh::input::bindings().dpadMovementDisabled =
-        gf::dpad_movement_disabled(sh::config::settings().disableDpadMovement != 0, state_is(gs::GameState::InGame),
+        gf::dpad_movement_disabled(sh::config::settings().disableDpadMovement != 0 || ShActions_TakeDpad(), state_is(gs::GameState::InGame),
                                    sys_is(gs::SysState::Gameplay), g_PcDebugMenuActive != 0);
 }
 
@@ -570,6 +572,7 @@ public:
         sh::loop::frame_timing().render_only = 0;
         update_step_ = sh::loop::frame_delta();
         sh::input::alt_view_update_begin();
+        sh::gltf_chara::prefetch_models();
         // The update starts from what the last update left, not from what the frames in between showed.
         sh::gpu::display::set_presenting_again(false);
         if (beam_shown_) set_flashlight_beam(beam_updated_);
@@ -629,6 +632,7 @@ public:
                 set_flashlight_beam(beam);
                 beam_shown_ = true;
             }
+            aim_ground_marks(scene);
             trace_look(false);
             return;
         }
@@ -659,6 +663,7 @@ public:
             set_flashlight_beam(beam);
             beam_shown_ = true;
         }
+        aim_ground_marks(scene);
         trace_look(false);
     }
     void render_only_present() override
@@ -675,6 +680,7 @@ public:
         ++scene.serial;
         set_flashlight_beam(beam);
         beam_shown_ = true;
+        aim_ground_marks(scene);
         trace_look(true);
     }
     void mark(gf::FrameMarkPoint point) override { sh::loop::profile_mark(static_cast<sh::loop::FrameMark>(point)); }
@@ -923,6 +929,7 @@ private:
         updated_camera_[0] = updated_camera_[1];
         updated_camera_[1] = updated_camera_[2];
         updated_camera_[2] = scene.camera;
+        updated_distance_ = scene.world ? scene.h : 0.f;
         sh::input::AltCameraView told;
         sh::scene::Camera exact;
         alt_view_[2] = sh::input::alt_view_update_presented(follows, &told) && scene.world &&
@@ -931,6 +938,22 @@ private:
             const sh::loop::CameraGap gap = sh::loop::camera_gap(scene.camera, exact);
             alt_view_[2] = gap.turn <= kTurn && gap.move <= kMove;
         }
+    }
+
+    // The marks lying on the ground were projected with the last update's camera: they are drawn where they lie in the
+    // view `scene` is shown from. Left on the screen where the update had them, they slid over the floor while the
+    // camera moved and sank into it.
+    void aim_ground_marks(const sh::scene::Frame& scene) const
+    {
+        const sh::scene::Camera& made = updated_camera_[2];
+        const bool same = scene.camera.rot == made.rot && scene.camera.trans == made.trans && scene.h == updated_distance_;
+        if (!scene.world || updated_distance_ <= 0.f || same) {
+            sh::gpu::display::set_view_change(std::nullopt);
+            return;
+        }
+        sh::draw3d::ViewChange change = sh::loop::view_change(made, scene.camera);
+        change.zoom = static_cast<double>(scene.h) / static_cast<double>(updated_distance_);
+        sh::gpu::display::set_view_change(change);
     }
 
     // An alternate camera's view takes the place of the camera the scene was drawn with: the same view without the
@@ -998,6 +1021,7 @@ private:
     // frames lead to it from the one before), and the camera of its scene.
     bool alt_view_[3] = {false, false, false};
     sh::scene::Camera updated_camera_[3];
+    float updated_distance_ = 0.f;          // the last update's projection distance; 0 = it drew no world
     double last_present_ = 0.0;             // when the last frame's moment was taken, seconds
     double frame_share_ = 0.5;              // the time between two frames as a share of an update, followed slowly
     static constexpr double kFrameShareFollow = 0.05;

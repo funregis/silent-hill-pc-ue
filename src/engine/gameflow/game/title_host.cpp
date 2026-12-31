@@ -20,6 +20,7 @@
 #include "engine/config/pc_config.h"
 #include "engine/coop/coop_api.h"
 #include "engine/coop/coop_link.h"
+#include "engine/debug/overlay/debug_overlay.h"
 #include "engine/game_state/game_state.h"
 #include "engine/game_state/session.h"
 #include "engine/gameflow/flow_data.h"
@@ -127,6 +128,12 @@ struct StoryBoot {
     bool skip_movie = false;  // straight to the map, without the opening movie
 };
 StoryBoot g_story_boot;
+
+// Tells the scripts which row of the difficulty list the new game was started from.
+void note_choice(int difficulty_index) {
+    const char* label = link::difficulty_label(difficulty_index);
+    sh::hooks::set_new_game_choice(label != nullptr ? label : "");
+}
 
 // The New Game boot of the title menu, also run by the map warp: the savegame wipe, the run hooks, the player and
 // the first map load. `story`: the story the game belongs to (a mod's), empty for the game's own.
@@ -435,6 +442,7 @@ public:
             map_id = 0;
         }
         g_story_boot = {};
+        note_choice(difficulty);
         new_game_boot(map_id, link::difficulty_base(difficulty));
     }
     int story_count() const override { return static_cast<int>(sh::mods::active_stories().size()); }
@@ -475,6 +483,7 @@ public:
         sh::mods::StoryNewGame game;
         game.story = stories[row - 1].decl.id;
         game.difficulty = link::difficulty_base(difficulty);
+        note_choice(difficulty);
         story_new_game(game, difficulty);
     }
     bool skip_opening_movie() const override { return g_story_boot.skip_movie; }
@@ -482,6 +491,12 @@ public:
     const char* update_question() const override { return g_update_offer ? g_update_offer->question.c_str() : ""; }
     const char* update_answer(int index) const override {
         return sh::i18n::ui_menu_text(index == 0 ? "ui.title.update_open" : "ui.title.update_later");
+    }
+    void open_web_page(const std::string& url) override {
+        const bool opened = Sh_OpenUrl(url.c_str()) != 0;
+        SH_LOG_INFO(GAME, "[TITLE] %s %s", opened ? "opened" : "could not open", url.c_str());
+        // Without a browser the address on the screen is what is left to give.
+        if (!opened) sh::debug::show_toast(url.c_str(), sh::debug::ToastKind::Error);
     }
     void open_update_page() override {
         if (!g_update_offer) {

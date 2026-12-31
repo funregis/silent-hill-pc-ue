@@ -134,6 +134,9 @@ public:
     // Starts the script at `step` (ignored before the first update).
     void play(int step, std::uint8_t level);
 
+    // Whether an effect of this id drives its motor in the frame just updated.
+    bool driving(std::int32_t id) const;
+
     // Inspection (tests).
     const std::array<std::uint8_t, 8>& actuators() const { return actuators_; }
     PadKind kind() const { return kind_; }

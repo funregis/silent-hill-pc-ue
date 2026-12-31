@@ -5,7 +5,7 @@
 #include <cmath>
 #include <cstdio>
 
-#if defined(__APPLE__) || defined(__ANDROID__)
+#if defined(__APPLE__) || defined(__ANDROID__) || defined(__PROSPERO__)
 #include <cerrno>
 #include <clocale>
 #include <cstdlib>
@@ -47,14 +47,22 @@ namespace {
 // A number of the grammar the parser has checked, as a double: the nearest one, whatever the C locale. A value out
 // of range leaves `out` as it was, as from_chars does.
 bool parse_real(const char* first, const char* last, double& out) {
-#if defined(__APPLE__) || defined(__ANDROID__)
+#if defined(__APPLE__) || defined(__ANDROID__) || defined(__PROSPERO__)
     // Apple's libc++ has from_chars for floating point only from macOS 26, the NDK's not at all. strtod_l in the C
     // locale rounds to nearest the same way.
+#ifndef __PROSPERO__
     static const locale_t c_locale = newlocale(LC_ALL_MASK, "C", nullptr);
+#endif
     const std::string text(first, last);
     char* end = nullptr;
     errno = 0;
+#ifdef __PROSPERO__
+    // PlayStation 5: libc++ without from_chars for floating point and a libc without strtod_l; the program never
+    // leaves the C locale there.
+    const double value = std::strtod(text.c_str(), &end);
+#else
     const double value = strtod_l(text.c_str(), &end, c_locale);
+#endif
     if (end != text.c_str() + text.size()) return false;
     if (errno != ERANGE) out = value;
     return true;

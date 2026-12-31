@@ -31,7 +31,9 @@
 #include "input/camera_style.h"
 #include "input/touch/touch_controls.h"
 #include "platform/sh_platform.h"
+#include "render/scene/scene.h"
 #include "engine/mods/data_reload.h"
+#include "ui/hud/weapon_wheel.h"
 
 namespace {
 
@@ -167,14 +169,14 @@ cam::AltCamera* camera() {
 class LevelRays final : public cam::AltCameraHost {
 public:
     bool ray_hit(const cam::AltVec3& from, const cam::AltVec3& to, std::int32_t* distance) override {
-        const Vec3 a{from.x, from.y, from.z};
-        const Vec3 b{to.x, to.y, to.z};
-        RayTrace trace;
-        if (Ray_TraceQuery(&trace, &a, &b) && trace.hit) {
-            *distance = trace.hit_distance;
-            return true;
+        namespace wg = sh::world::game;
+        wg::RayTraceRecord trace{};
+        if (!wg::trace(trace, {from.x, from.y, from.z}, {to.x - from.x, to.y - from.y, to.z - from.z},
+                       wg::TraceKind::Eye, nullptr)) {
+            return false;
         }
-        return false;
+        *distance = cam::along_ray(trace.distance, to.x - from.x, to.y - from.y, to.z - from.z);
+        return true;
     }
     bool ceiling_over(const cam::AltVec3& at, std::int32_t* y) override {
         return sh::world::game::added_ceiling_at(at.x, at.z, y);
@@ -283,6 +285,7 @@ bool only_bars_closing(const sh::game::Session& s) {
 extern "C" void ShThirdPerson_Apply(void) {
     sh::game::Session& s = session();
     g_PcAltCamApplied = 0;
+    sh::scene::set_view_cut(0.0f);
     // An attract demo is a recording of the stock game: nothing to steer.
     if (s.sys_flag(sh::game::sys_flag::kDemo)) {
         stand_down();
@@ -339,7 +342,7 @@ extern "C" void ShThirdPerson_Apply(void) {
     in.melee_attack = s.system.combat.weapon_attack != kNoAttack && s.system.combat.weapon_attack < kFirstRangedAttack;
     in.rear_look = g_rearLookOn != 0;
     in.shoulder_side = sh::input::camera_styles().shoulder_side();
-    in.frozen = g_consoleTyping || g_PcDebugMenuActive;
+    in.frozen = g_consoleTyping || g_PcDebugMenuActive || sh::ui::weapon_wheel_open();
     // Always drained, also while frozen, so the view does not jump when the console closes. With it come the counts
     // the frames presented since the last update have read and shown already.
     {
@@ -396,6 +399,7 @@ extern "C" void ShThirdPerson_Apply(void) {
     sh::app::view::view_look_at(eye, at);
     field_of_view(false);
     g_PcAltCamApplied = 1;
+    sh::scene::set_view_cut(static_cast<float>(out.cut) / 16.0f);
 
     s_view_now.valid = out.basis.valid;
     s_view_now.fresh = in.reset;
@@ -448,7 +452,7 @@ void alt_view_for_present(const AltViewMoment& moment, AltCameraView* view) {
     in.mouse_dy = s_mouse_between[1];
     in.touch_yaw = s_touch_between[0];
     in.touch_pitch = s_touch_between[1];
-    in.frozen = g_consoleTyping || g_PcDebugMenuActive;
+    in.frozen = g_consoleTyping || g_PcDebugMenuActive || sh::ui::weapon_wheel_open();
     // An update that stood still (a pause) turns nothing by the stick, so the frames after it do not either. And
     // when the next update is long in coming (a stall), the stick's turn is not carried on past two updates' worth:
     // what the stick did meanwhile is not known.

@@ -981,6 +981,10 @@
       "signature": "sh.entity.ground_kind(x, z) -> kind",
       "description": "The kind of the collision cell under a point."
     },
+    "sh.entity.gun_lock_range": {
+      "signature": "sh.entity.gun_lock_range(range) -> range",
+      "description": "How far the aim looks for a target with a gun: `range` (Q12) times what the option gun_reach gives Harry's guns, in thick fog no farther than monsters are drawn. Internal: the base game's Harry behaviour."
+    },
     "sh.entity.harry": {
       "signature": "sh.entity.harry(name) -> value",
       "description": "A value of Harry's state outside his record (lower_body, upper_body, state, aiming, weapon_attack, ammo, ...)."
@@ -1358,8 +1362,8 @@
       "description": "Traces a ray from (x, y, z) along (dx, dy, dz) against the world and every character but slot's own; hit is 1 when it hit something and is_chara 1 when that was a character. Used by the Monster Cybil behaviour."
     },
     "sh.entity.ray_trace_slot": {
-      "signature": "sh.entity.ray_trace_slot(slot, x, y, z, dx, dy, dz) -> hit, slot, x, y, z",
-      "description": "Traces a ray from a character: what it hit and where."
+      "signature": "sh.entity.ray_trace_slot(slot, x, y, z, dx, dy, dz, [bullet], [past_posts]) -> hit, slot, x, y, z",
+      "description": "Traces a ray from a character: what it hit and where. bullet = 1: against the bodies as the player's bullets meet them (bullet_fat_hitbox); past_posts = 1: thin trunks and posts do not stop it, as a shot at a locked enemy (sure_aim)."
     },
     "sh.entity.ray_world": {
       "signature": "sh.entity.ray_world(x0, y0, z0, x1, y1, z1)",
@@ -1993,6 +1997,10 @@
       "signature": "sh.game.gravity_speed() -> q12",
       "description": "The fall speed gravity adds per tick."
     },
+    "sh.game.monster_health": {
+      "signature": "sh.game.monster_health() -> percent",
+      "description": "The health every monster and boss is set up with, in percent of its own."
+    },
     "sh.game.npc_flags": {
       "signature": "sh.game.npc_flags() -> value",
       "description": "The scene's character flag word."
@@ -2024,6 +2032,10 @@
     "sh.game.set_gravity_speed": {
       "signature": "sh.game.set_gravity_speed(q12)",
       "description": "Sets the fall speed gravity adds per tick."
+    },
+    "sh.game.set_monster_health": {
+      "signature": "sh.game.set_monster_health(percent)",
+      "description": "Sets the health every monster and boss is set up with from now on, in percent of its own (10..1000, 100 = as in the game); those already there keep theirs. Not saved: a script sets it as a map loads. A shared game scales the result by the room's own monster health."
     },
     "sh.game.set_npc_flags": {
       "signature": "sh.game.set_npc_flags(value)",
@@ -2309,6 +2321,10 @@
       "signature": "sh.light.flashlight_on()",
       "description": "Turns the flashlight on."
     },
+    "sh.light.fog_reach": {
+      "signature": "sh.light.fog_reach() -> reach",
+      "description": "How far the fog lets one see, Q12 (4096 = as the map has it)."
+    },
     "sh.light.intensity": {
       "signature": "sh.light.intensity() -> intensity",
       "description": "The intensity of the flashlight's light."
@@ -2333,6 +2349,10 @@
       "signature": "sh.light.pos_z() -> value",
       "description": "The flashlight light's position along Z."
     },
+    "sh.light.power": {
+      "signature": "sh.light.power() -> power",
+      "description": "How much of its full light the flashlight gives, Q12 (4096 = all of it)."
+    },
     "sh.light.rot_x": {
       "signature": "sh.light.rot_x() -> value",
       "description": "The flashlight light's rotation about X."
@@ -2344,6 +2364,10 @@
     "sh.light.rot_z": {
       "signature": "sh.light.rot_z() -> value",
       "description": "The flashlight light's rotation about Z."
+    },
+    "sh.light.set_fog_reach": {
+      "signature": "sh.light.set_fog_reach(reach)",
+      "description": "Sets how far the fog lets one see on this map, Q12 (4096 = as the map has it, 2048 half as far; taken between 1024 and 16384). Every map starts at 4096, so a script that thickens or lifts the fog sets it each tick."
     },
     "sh.light.set_intensity": {
       "signature": "sh.light.set_intensity(intensity)",
@@ -2361,6 +2385,10 @@
       "signature": "sh.light.set_pos_z(value)",
       "description": "Sets: the flashlight light's position along Z."
     },
+    "sh.light.set_power": {
+      "signature": "sh.light.set_power(power)",
+      "description": "Sets how much of its full light the flashlight gives, Q12 (0..4096): the beam and the lit room fade with it. Every map starts at 4096, so a script that weakens the flashlight sets it each tick."
+    },
     "sh.light.set_rot_x": {
       "signature": "sh.light.set_rot_x(value)",
       "description": "Sets: the flashlight light's rotation about X."
@@ -2372,6 +2400,30 @@
     "sh.light.set_rot_z": {
       "signature": "sh.light.set_rot_z(value)",
       "description": "Sets: the flashlight light's rotation about Z."
+    },
+    "sh.light.set_world_blue": {
+      "signature": "sh.light.set_world_blue(light)",
+      "description": "Sets how much of its blue light the world has on this map, Q12 (0..8192, 4096 = as the map has it). Every map starts at 4096, so a script that darkens or tints the world sets it each tick."
+    },
+    "sh.light.set_world_green": {
+      "signature": "sh.light.set_world_green(light)",
+      "description": "Sets how much of its green light the world has on this map, Q12 (0..8192, 4096 = as the map has it). Every map starts at 4096, so a script that darkens or tints the world sets it each tick."
+    },
+    "sh.light.set_world_red": {
+      "signature": "sh.light.set_world_red(light)",
+      "description": "Sets how much of its red light the world has on this map, Q12 (0..8192, 4096 = as the map has it). Every map starts at 4096, so a script that darkens or tints the world sets it each tick."
+    },
+    "sh.light.world_blue": {
+      "signature": "sh.light.world_blue() -> light",
+      "description": "How much of its blue light the world has, Q12 (4096 = as the map has it)."
+    },
+    "sh.light.world_green": {
+      "signature": "sh.light.world_green() -> light",
+      "description": "How much of its green light the world has, Q12 (4096 = as the map has it)."
+    },
+    "sh.light.world_red": {
+      "signature": "sh.light.world_red() -> light",
+      "description": "How much of its red light the world has, Q12 (4096 = as the map has it)."
     },
     "sh.light_bones_clear": {
       "signature": "sh.light_bones_clear()",
@@ -4189,6 +4241,10 @@
       "signature": "sh.world_object.position_set(name, x, y, z)",
       "description": "Moves a world object of world_objects.json (one with \"script\": true), Q12."
     },
+    "sh.world_object.ready": {
+      "signature": "sh.world_object.ready(name) -> 1 or 0",
+      "description": "Reads the model and the pictures of a world object ahead of its showing, in the background, without showing it; 1 when all of them are in memory. A script that is about to show or swap an object calls it each tick until then, so that the object does not appear some frames late."
+    },
     "sh.world_object.rotation_get": {
       "signature": "sh.world_object.rotation_get(name) -> x, y, z",
       "description": "The rotation of any world object of the map."
@@ -4365,6 +4421,10 @@
       "signature": "sh.chara.model_override(type[, glb])",
       "description": "Draws every character of a type (a name or a number) from another glb below convert/models/ (\"mymod/LOOK.glb\": a glb, or a manifest LOOK.model.json with \"derive\") bound to the type's skeleton; nil or no glb gives the type its own again. Not saved: set it again after a load."
     },
+    "sh.chara.preload_model": {
+      "signature": "sh.chara.preload_model(type)",
+      "description": "Reads the model of a character type (a name or a number) and its pictures in the background, before a script spawns one, so that its first appearance costs no frame. The types a map loads are read ahead anyway."
+    },
     "sh.player.set_character": {
       "signature": "sh.player.set_character([name])",
       "description": "The player wears another character: the model, the inventory portrait and the clips of the key \"as_player\" in chara/<name>/character.json; nil gives back the player's own. Harry's controls and sounds stay, and his animations except the base clips that \"as_player.animations\" replaces (docs/modding/data.md). Not saved: set it again after a load."
@@ -4521,6 +4581,14 @@
       "signature": "sh.coop.host_room{name, public, password, max_players, relay, story, difficulty, save} -> ok, why",
       "description": "Hosts as the browser's Create does: the room's name (32 characters), public (listed, an optional password) or private (an invitation code), 2 to 16 players (up to coop.json's max_players), the relay (\"auto\", \"\" for none, or a relay id), the story, the difficulty, and save, a save's number to begin from."
     },
+    "sh.coop.split_start": {
+      "signature": "sh.coop.split_start{story, difficulty, save} -> ok, why",
+      "description": "Two players on this screen (docs/coop/split-screen.md): starts a second game for player 2 on the other half of the display and, once it joined, the story at the difficulty, or the save of that number."
+    },
+    "sh.coop.split_screen": {
+      "signature": "sh.coop.split_screen() -> string",
+      "description": "\"starting\" or \"on\" while two players share this screen (in both games), else empty."
+    },
     "sh.coop.join_room": {
       "signature": "sh.coop.join_room(target[, secret]) -> ok, why",
       "description": "Joins a room of the browser by its target: secret is a locked room's password, or a LAN host's invitation code."
@@ -4554,8 +4622,8 @@
       "description": "Measures the round trip to every relay of the master again (STUN, in the background)."
     },
     "sh.coop.pick_save": {
-      "signature": "sh.coop.pick_save() -> ok, why",
-      "description": "Opens the game's own load screen to pick the save a room begins from; the menu comes back to multiplayer.create."
+      "signature": "sh.coop.pick_save([menu]) -> ok, why",
+      "description": "Opens the game's own load screen to pick the save a room begins from; the screen comes back to the page `menu` of the Multiplayer screen (multiplayer.create when not given)."
     },
     "sh.coop.picked_save": {
       "signature": "sh.coop.picked_save() -> string",

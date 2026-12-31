@@ -115,6 +115,8 @@ public:
     virtual bool preload_exteriors() = 0;     // preload_chunks: every exterior cell at once
     virtual bool resident_textures() = 0;     // resident_textures: the virtual pool slots
     virtual int draw_distance_pct() = 0;
+    // How far (Q8) lamps in the dark show the exteriors; 0: no farther than the draw distance.
+    virtual std::int32_t lit_distance() = 0;
     virtual bool free_camera() = 0;
     // A tool shows the whole map: the cells of rooms are drawn with the outdoor ones, wherever the player stands.
     virtual bool all_cells() { return false; }

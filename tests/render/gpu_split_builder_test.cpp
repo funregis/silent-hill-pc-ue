@@ -237,6 +237,17 @@ SH_TEST(gpu_page_resolve_hooks) {
     const gpu::PrimState& st = f.out.state();
     SH_CHECK(st.override_texture.kind == gpu::TextureRef::Kind::Override && st.override_texture.id == 11);
     SH_CHECK(st.override_info.width == 128 && st.override_info.offset_x == 32 && st.override_info.hires_w == 512);
+    // A soft override is told apart from a cut-out one, and an opaque primitive blends by its coverage.
+    h.override_is_soft = [](int, int) { return true; };
+    SH_CHECK(gpu::resolve_page(f.out, page(0, 0, 9), 0, "TEST") && st.override_info.soft);
+    f.out.begin_prims(false, true);
+    SH_CHECK(f.out.batch().splits.back().blend == gpu::Blend::Average);
+    f.out.begin_prims(false, false);
+    SH_CHECK(f.out.batch().splits.back().blend == gpu::Blend::None);
+    h.override_is_soft = nullptr;
+    SH_CHECK(gpu::resolve_page(f.out, page(0, 0, 9), 0, "TEST") && !st.override_info.soft);
+    f.out.begin_prims(false, true);
+    SH_CHECK(f.out.batch().splits.back().blend == gpu::Blend::None);
     // A miss clears it again.
     SH_CHECK(gpu::resolve_page(f.out, page(0, 0, 8), 0, "TEST"));
     SH_CHECK(st.override_texture.kind == gpu::TextureRef::Kind::White && st.override_info.width == 0);

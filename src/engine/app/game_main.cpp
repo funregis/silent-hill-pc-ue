@@ -35,6 +35,7 @@
 #include "engine/app/quick_setup/hardware_probe.h"
 #include "engine/app/quick_setup/quick_setup.h"
 #include "engine/app/game_data_dir.h"
+#include "engine/app/partner_process.h"
 #include "engine/app/loader/game_files.h"
 #include "engine/app/map_info_tables.h"
 #include "engine/app/mod_import_picker.h"
@@ -56,11 +57,13 @@
 #include "engine/ids/game_numbers.h"
 #include "engine/loader/map_list.h"
 #include "engine/log/sh_log.h"
+#include "engine/script/mod_settings.h"
 #include "engine/manifest/map_manifest.h"
 #include "engine/memory/work_buffers.h"
 #include "engine/mods/data_merge.h"
 #include "engine/mods/mods_admin.h"
 #include "engine/mods/registry.h"
+#include "features/coop/coop_split.h"
 #include "formats/common/json.h"
 #include "engine/platform/disc.h"
 #include "engine/platform/host_api.h"
@@ -159,6 +162,19 @@ void phone_screen_before_config() {
 // an unsynced present only heats it up. Its window is the whole screen whatever config.cfg says (device_host.cpp).
 // Its frame caps are 30, 60 and 120 (Options offers those the display can show).
 void phone_settings_after_config() {
+#ifdef __PROSPERO__
+    // PlayStation 5: one 60 Hz screen that the driver presents in step with, Vulkan only. The picture's size stays the
+    // configured resolution, scaled to the 3840x2160 output (host_window.cpp).
+    sh::config::settings().vsync = 1;
+    sh::config::settings().presentMode = 1;
+    sh::config::settings().refreshRate = 0;
+    sh::config::settings().fullscreen = 2;
+    if (sh::config::settings().fpsCap != 30) sh::config::settings().fpsCap = 60;
+    sh::config::settings().checkUpdates = 0;
+    const std::optional<sh::gpu::BackendKind> named = sh::gpu::backend_from_name(sh::config::settings().renderer);
+    if (!named || *named != sh::gpu::BackendKind::Vulkan) set_text(sh::config::settings().renderer, "vulkan");
+    RenderPreset_PlatformLimits(&sh::config::settings());
+#endif
 #ifdef __ANDROID__
     sh::config::settings().vsync = 1;
     sh::config::settings().presentMode = 1;
@@ -260,9 +276,9 @@ void choose_start_map(bool skip_to_game) {
 // window of its own, so the config it writes is simply read again: the start goes on as a fresh one would. Returns
 // the exit code when the player closed the window.
 std::optional<int> quick_setup(const sh::app::CommandLine& args, const std::string& config) {
-#ifdef __ANDROID__
-    // Its questions are a desktop's (renderer, window size, OpenGL probe); a phone starts with Vulkan, fullscreen
-    // and the defaults of config.cfg.
+#if defined(__ANDROID__) || defined(__PROSPERO__)
+    // Its questions are a desktop's (renderer, window size, OpenGL probe); a phone or a console starts with Vulkan,
+    // fullscreen and the defaults of config.cfg.
     (void)args;
     (void)config;
     return std::nullopt;
@@ -412,6 +428,7 @@ void start_scripts(const char* gamedata) {
         mod_config = "mods_config.cfg";
     }
     ShScript_SetModConfigPath(mod_config.c_str());
+    if (sh::config::file_kept_unchanged()) sh::script::mod_settings().keep_file_unchanged();
     ShScript_InstallGameApi();
     ShScript_Boot(gamedata, mods_dir());
     sh::hooks::game_boot();
@@ -519,6 +536,14 @@ void prepare_work_buffers() {
 // The boot screens' logo pictures are drawn unfiltered whatever the menus' filter; text keeps that filter.
 int unfiltered_prim(int /*tpage*/, int clut) { return BootScreen_IsLogoPrim(clut); }
 
+int system_ram_mb() {
+#ifdef __PROSPERO__
+    return 12 * 1024;  // the pool a program gets, for the CPU and the GPU together
+#else
+    return SDL_GetSystemRAM();
+#endif
+}
+
 // What has to be decided before the window exists: multisampling and the choice of device go into its creation.
 void apply_settings_before_window() {
     auto& graphics = sh::render::graphics();
@@ -552,6 +577,11 @@ void apply_settings_before_window() {
     graphics.extra_lights = sh::config::settings().extraLights;
     sh::scene::set_texture_cache(static_cast<std::size_t>(std::max(0, sh::config::settings().textureCacheMb)) << 20,
                                  static_cast<std::uint32_t>(std::max(2, sh::config::settings().textureCacheMaps)));
+    sh::scene::set_texture_blocks(sh::config::settings().textureCompression != 0);
+    // The rest of a map's textures ahead of their use: within that cache and a quarter of the machine's memory, since
+    // the decoded pictures stay in it too.
+    if (sh::config::settings().textureWarmup != 0)
+        sh::scene::set_texture_warmup(static_cast<std::size_t>(std::max(0, system_ram_mb())) / 4 << 20);
     SH_LOG_INFO(RENDER, "renderer: %s", sh::config::settings().renderer);
     // The props left in the world pass test against the scene's own depth.
     sh::render::precise().world_far_bias = 0;
@@ -577,7 +607,7 @@ void apply_settings_before_window() {
 }
 
 // A window the user resized is the resolution from then on: Options shows it and config.cfg keeps it.
-void on_window_resized(int width, int height, bool settled) {
+[[maybe_unused]] void on_window_resized(int width, int height, bool settled) {
     // A size Options set arrives here too, already in the config: nothing to save then.
     static bool unsaved = false;
     if (sh::config::settings().windowWidth != width || sh::config::settings().windowHeight != height) {
@@ -629,7 +659,10 @@ bool open_window() {
 #endif
         return false;
     }
+#ifndef __PROSPERO__
+    // The console's window is always the 3840x2160 screen: its size is not the player's resolution.
     sh::platform::set_window_resized_hook(on_window_resized);
+#endif
     const auto& host = sh::gpu::renderer()->host();
     if (const auto asked = sh::gpu::backend_from_name(sh::config::settings().renderer);
         asked && *asked != host.backend()) {
@@ -661,7 +694,7 @@ void apply_input_settings() {
     // config.cfg, for a player who sets control_style by hand.
     sh::input::camera_styles().init();
     // On Windows the terminal the game may have opened took the focus before the window existed.
-    if (g_window != nullptr) {
+    if (g_window != nullptr && !sh::platform::window_never_focused()) {
         SDL_RaiseWindow(g_window);
     }
     // The d-pad's part in movement is decided every frame by the state of play, so it still drives the menus.
@@ -710,6 +743,8 @@ void apply_texture_filter() {
 // The rest of the picture's look, all of it changeable later from Options and the console.
 void apply_graphics_settings() {
     auto& graphics = sh::render::graphics();
+    graphics.street_lamps = sh::config::settings().streetLamps;
+    graphics.street_lamps_intensity = sh::config::settings().streetLampsIntensity;
     auto& picture = sh::render::picture();
     auto& precise = sh::render::precise();
     auto& flashlight = sh::render::flashlight();
@@ -928,6 +963,11 @@ int main(int argc, char* argv[]) {
     phone_screen_before_config();
     sh::config::load(config.c_str());
     phone_settings_after_config();
+    if (args.split_partner && !sh::features::coop::split_start_second(*args.split_partner)) {
+        std::fprintf(stderr, "--split-partner %s: not what a split screen's first game passes\n",
+                     args.split_partner->c_str());
+        return 2;
+    }
     if (const std::optional<int> exit_code = quick_setup(args, config)) {
         return *exit_code;
     }
@@ -965,6 +1005,7 @@ int main(int argc, char* argv[]) {
         return *exit_code;
     }
     sh::app::set_game_data_dir(gamedata_dir);
+    if (args.data_dir) sh::app::set_partner_data_dir(gamedata_dir);
     const char* const gamedata = ShGameData_Path();
     ShVfs_InitGame(gamedata, PcPaths_ExeDir(), config.c_str());
     if (args.list_mods) {

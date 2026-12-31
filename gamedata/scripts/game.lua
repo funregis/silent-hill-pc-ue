@@ -85,6 +85,10 @@ local STORY_SCENES = {
     map7_s03 = {Cutscene_EndingGood = true},              -- the good ending
 }
 
+-- Two players on one screen (docs/coop/split-screen.md) stay together: every scene and every
+-- way to another map waits until both stand within this many metres, then takes both along.
+local SPLIT_SCREEN_TOGETHER = 10
+
 -- The name an event goes by in the tables: its handler, else the flag it sets (the base
 -- game's without its namespace).
 local function story_key(ev)
@@ -94,6 +98,18 @@ end
 
 sh.hooks.on("coop.event", function(ev)
     local key = story_key(ev)
+    if sh.coop.split_screen() == "on" then
+        local scenes = STORY_SCENES[ev.map]
+        local plays_for_both = ev.play == "gather" or (scenes ~= nil and scenes[key] == true)
+        if ev.kind == "door" then
+            ev:set("play", "door")
+            plays_for_both = true
+        end
+        if plays_for_both and not sh.coop.gather(SPLIT_SCREEN_TOGETHER) then
+            ev:cancel()
+            return
+        end
+    end
     if key == "" then return end
     local scenes = STORY_SCENES[ev.map]
     if scenes and scenes[key] then

@@ -513,16 +513,24 @@ public:
         place_quad(polygon, bucket, true, sh::effects::drawer::SceneDepth::Muzzle);
     }
 
-    void emit_ground_quad(const sh::draw3d::Polygon& polygon, const fx::Vec3s corners[4],
-                          std::int32_t bucket) override {
+    void emit_ground_quad(const sh::draw3d::Polygon& polygon, const fx::Vec3s corners[4], std::int32_t bucket,
+                          std::int32_t set_back) override {
         unsigned char* packet = *this->cursor_;
         sh::draw3d::Polygon p = polygon;
+        p.on_ground = true;
         std::int32_t corner_z[4] = {};
         for (int k = 0; k < 4; k++) {
             const sh::math::PreciseVertex c =
                 this->view_projection().project({corners[k].x, corners[k].y, corners[k].z});
             sh::effects::drawer::corner_records(c, p.v[k]);
-            corner_z[k] = c.v.sz;
+            corner_z[k] = c.v.sz + set_back;
+            if (p.v[k].precise) p.v[k].precise->w += static_cast<float>(set_back);
+            // The unrounded place: a rounded one would shake on the frames shown from another camera.
+            if (p.v[k].view && c.w > 0.f && c.h > 0.f) {
+                p.v[k].view->x = (c.sx - c.ofx) * c.w / c.h;
+                p.v[k].view->y = (c.sy - c.ofy) * c.w / c.h;
+                p.v[k].view->z = c.w;
+            }
         }
         this->pending_ = false;
         const sh::frame::OrderKey key{sh::frame::Layer::World, static_cast<std::uint32_t>(bucket)};

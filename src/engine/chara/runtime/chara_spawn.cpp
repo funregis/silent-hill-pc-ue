@@ -60,6 +60,38 @@ bool same_text(std::string_view a, std::string_view b) {
     return true;
 }
 
+// The spawn of Pc_Spawn_CharacterAi; `id` 0: a new character, else one of a partner's game.
+int spawn(int charaId, int state, int x, int z, int yaw, int ai, unsigned int id) {
+    if (Pc_Chara_Spawnable(charaId) == 0) {
+        return -1;
+    }
+    if (!model_ready(charaId) &&
+        (s_ports.pool_ensure == nullptr || !s_ports.pool_ensure(charaId) || !model_ready(charaId))) {
+        return -1;
+    }
+    if (state < 0) {
+        state = Pc_Chara_SpawnState(charaId);
+    }
+    const sh::entities::Vec3 at{x, 0, z};
+    const sh::entities::Angles facing{0, static_cast<std::int16_t>(yaw & 0xFFF), 0};
+    const int slot = id == 0 ? gs::characters().create(charaId, at, facing, state)
+                             : gs::characters().bring(charaId, at, facing, state, id);
+    if (slot >= 1) {
+        const int run = Pc_Chara_AiResolve(charaId, ai);
+        if (s_ports.set_spawn_run != nullptr) {
+            s_ports.set_spawn_run(slot, run);
+        }
+        if (run != PcSpawnRun_None && s_ports.harry_reactions_ensure != nullptr) {
+            const std::string_view kind = Pc_Chara_AiKind(charaId);
+            s_ports.harry_reactions_ensure(charaId, kind == "enemy" || kind == "boss");
+        }
+        if (run != PcSpawnRun_None && s_ports.sound_banks_ensure != nullptr) {
+            s_ports.sound_banks_ensure(charaId);
+        }
+    }
+    return slot;
+}
+
 }  // namespace
 
 void install_spawn_ports(const SpawnPorts& ports) {
@@ -159,32 +191,11 @@ const char* Pc_Chara_SpawnNote(int charaId) {
 }
 
 int Pc_Spawn_CharacterAi(int charaId, int state, int x, int z, int yaw, int ai) {
-    if (Pc_Chara_Spawnable(charaId) == 0) {
-        return -1;
-    }
-    if (!model_ready(charaId) &&
-        (s_ports.pool_ensure == nullptr || !s_ports.pool_ensure(charaId) || !model_ready(charaId))) {
-        return -1;
-    }
-    if (state < 0) {
-        state = Pc_Chara_SpawnState(charaId);
-    }
-    const int slot = gs::characters().create(charaId, sh::entities::Vec3{x, 0, z},
-                                             sh::entities::Angles{0, static_cast<std::int16_t>(yaw & 0xFFF), 0}, state);
-    if (slot >= 1) {
-        const int run = Pc_Chara_AiResolve(charaId, ai);
-        if (s_ports.set_spawn_run != nullptr) {
-            s_ports.set_spawn_run(slot, run);
-        }
-        if (run != PcSpawnRun_None && s_ports.harry_reactions_ensure != nullptr) {
-            const std::string_view kind = Pc_Chara_AiKind(charaId);
-            s_ports.harry_reactions_ensure(charaId, kind == "enemy" || kind == "boss");
-        }
-        if (run != PcSpawnRun_None && s_ports.sound_banks_ensure != nullptr) {
-            s_ports.sound_banks_ensure(charaId);
-        }
-    }
-    return slot;
+    return spawn(charaId, state, x, z, yaw, ai, 0);
+}
+
+int Pc_Spawn_CharacterBring(int charaId, int x, int z, int yaw, unsigned int id) {
+    return spawn(charaId, -1, x, z, yaw, PcSpawnAi_Full, id);
 }
 
 int Pc_Spawn_Character(int charaId, int state, int x, int z, int yaw) {

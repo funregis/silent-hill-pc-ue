@@ -216,9 +216,11 @@ public:
         emit_quad(polygon, bucket, true);
     }
     // A quad lying on the ground: `corners` are its points in the view's units, so the renderer can test each corner
-    // against the scene at its own depth and light it as the ground under it.
-    virtual void emit_ground_quad(const draw3d::Polygon& polygon, const Vec3s corners[4], std::int32_t bucket) {
-        (void)corners;
+    // against the scene at its own depth and light it as the ground under it. `set_back`: view units it is tested
+    // further from the eye than a mark on the ground is.
+    virtual void emit_ground_quad(const draw3d::Polygon& polygon, const Vec3s corners[4], std::int32_t bucket,
+                                  std::int32_t set_back = 0) {
+        (void)corners, (void)set_back;
         emit_quad(polygon, bucket, false);
     }
 };

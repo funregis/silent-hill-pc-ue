@@ -30,6 +30,11 @@ void parallel_ranges(std::size_t count, std::size_t grain, Body&& body) {
         const_cast<void*>(static_cast<const void*>(std::addressof(body))));
 }
 
+// The calling thread works behind the game (background_read.h): from now on its loops take helpers of their own and
+// both run below the game's threads. With one set of helpers a picture packed in the background held them for
+// milliseconds, and the loops of the frame ran on the drawing thread alone meanwhile.
+void work_behind_the_game();
+
 // The same loop with a result: `part(begin, end)` gives the one of a block of `grain` items, `join(all, one)` adds
 // them in order, so the answer does not depend on which thread did what.
 template <typename Value, typename Part, typename Join>

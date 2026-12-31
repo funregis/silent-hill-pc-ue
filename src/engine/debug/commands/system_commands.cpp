@@ -5,6 +5,7 @@
 // the log, the frame counter, the console's own scale, the menu style and the voice volume.
 
 #include "audio/game/game_sound_driver.h"
+#include "audio/pad/dualsense_output.h"
 #include "audio/voice/voice_line_player.h"
 #include "engine/audio/engine.h"
 #include "engine/audio/file_player.h"
@@ -364,6 +365,15 @@ void register_system_commands(Registry& registry) {
             sh::config::save_value("fps_profiler", sh::config::settings().fpsProfiler ? "1" : "0");
             say(ctx, "profiler overlay %s (fps_profiler in config.cfg keeps it)",
                 sh::config::settings().fpsProfiler ? "on" : "off");
+            return done();
+        });
+
+    add(registry, "pad_test", "audio",
+        "a tone in a PS5 controller's speaker, then a pulse in its left and its right grip", {},
+        [](Context& ctx, const Args&) {
+            sh::audio::DualSenseOutput& pad = sh::audio::DualSenseOutput::instance();
+            const bool played = pad.play_test();
+            say(ctx, "%s: %s", played ? "played" : "nothing to play on", pad.status().c_str());
             return done();
         });
 

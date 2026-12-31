@@ -67,6 +67,15 @@ public:
     int create(int chara_id, const Vec3& position, const Angles& rotation, int spawn_state);
     bool remove(int slot);
 
+    // What names a character create() made in every game of a shared world: a number made of its type and the place it
+    // was asked for (never below kFirstSpawnId, which leaves room for the rows of a map's spawn table), since each game
+    // fills its slots in its own order. 0 for a slot nothing was created in.
+    static constexpr std::uint32_t kFirstSpawnId = 0x10000;
+    std::uint32_t spawn_id(int slot) const;
+    // create() for a character of a partner's game under that game's number. When this game's own script asks for the
+    // same one afterwards, create() hands it this slot instead of a second character.
+    int bring(int chara_id, const Vec3& position, const Angles& rotation, int spawn_state, std::uint32_t id);
+
     // A behaviour variable of the slot by name: its type's layout first, then any type's (a map event sets a
     // boss's variables before the record becomes the boss: the bytes are the same block). Nothing when no layout
     // names it. Slot -1 is the record the original reads before the NPC table when Harry's grab index is unset.
@@ -87,6 +96,8 @@ private:
     CharacterSlots* storage_ = nullptr;
     std::array<Character, kSlotCount> slots_{};
     std::array<std::uint32_t, kSlotCount> generations_{};
+    std::array<std::uint32_t, kSlotCount> spawn_ids_{};
+    std::array<bool, kSlotCount> brought_{};
 };
 
 // The world of the running game (one per process, like the game's own character records).

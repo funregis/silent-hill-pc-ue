@@ -49,6 +49,27 @@ SH_TEST(inventory_merges_counts_past_a_byte) {
     SH_CHECK(!inv.take(44, 1, 40).found);  // 300 is not item 44 (300 & 0xFF)
 }
 
+// large_stacks: what stacks goes up to the raised limit, never below its own; a duplicate of what does not is still
+// dropped.
+SH_TEST(inventory_stacks_up_to_a_raised_limit) {
+    ItemRules rules;
+    rules[20].stack_limit = 200;
+    rules[300].stack_limit = 1500;
+    rules[40].order = 3;
+    rules.raise_stack_limits(999);
+    SH_CHECK(rules[300].stack_limit == 1500 && rules[40].stack_limit == 0);
+    Slots slots = empty_slots();
+    slots[0] = {20, 990, 0, 0};
+    slots[1] = {20, 15, 0, 0};
+    slots[2] = {40, 1, 0, 0};
+    slots[3] = {40, 1, 0, 0};
+    SH_CHECK(Inventory(slots, rules).tidy());
+    SH_CHECK(slots[0].item == 20 && slots[0].count == 999);
+    SH_CHECK(slots[1].item == 40 && slots[1].count == 1 && slots[2].item == kNoItem);
+    rules.raise_stack_limits(0);
+    SH_CHECK(rules[20].stack_limit == 999);
+}
+
 SH_TEST(usable_ammo_of_a_gun_past_a_byte) {
     ItemRules rules;
     rules[300].usable_ammo = UsableAmmo::Loaded;

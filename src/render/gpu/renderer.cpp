@@ -16,6 +16,7 @@
 #include "render/gpu/textures.h"
 #include "engine/devtools/perf_monitor.h"
 #include "render/gpu/vram.h"
+#include "render/post/hdr.h"
 #include "render/rhi/prim_batch.h"
 #include "render/rhi/rhi_vulkan.h"
 
@@ -172,6 +173,33 @@ void Renderer::present() {
     SH_PERF_SCOPE("render_submit_and_swap", "end_scene");
     host_->submit();
     scene_ended_ = false;
+}
+
+namespace {
+rhi::TextureFormat scene_format_wanted(rhi::Device& device) {
+    return post::hdr().frame && device.caps().floatTargets ? rhi::TextureFormat::RGBA16F : rhi::TextureFormat::RGBA8;
+}
+}  // namespace
+
+bool Renderer::prepare_pipelines(const std::function<void()>& more) {
+    rhi::Device& dev = device();
+    if (!dev.beginPreparation(scene_format_wanted(dev))) return false;
+    prims_->preparePipelines();
+    splits_->prepare_pipelines();
+    feedback_->prepare_pipelines();
+    shadow_->prepare_pipelines();
+    sun_shadow_->prepare_pipelines();
+    post_->prepare_pipelines();
+    more();
+    dev.endPreparation();
+    return true;
+}
+
+void Renderer::prepare_compute() {
+    const rhi::TextureFormat color = scene_format_wanted(device());
+    atmosphere_->prepare_pipelines(color);
+    temporal_->prepare_pipelines(color);
+    splits_->prepare_ray_tracing();
 }
 
 void Renderer::present_picture() {

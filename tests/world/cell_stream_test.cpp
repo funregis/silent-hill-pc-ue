@@ -25,6 +25,7 @@ public:
     std::vector<std::pair<std::string, std::int32_t>> grid_files;
     bool preload = false;
     bool resident = false;
+    std::int32_t lit = 0;
 
     std::int32_t pace_read(std::int32_t, bool) override { return next++; }
     std::int32_t read_texture(std::int32_t file, const TexturePlace&) override {
@@ -57,6 +58,7 @@ public:
     bool preload_exteriors() override { return preload; }
     bool resident_textures() override { return resident; }
     int draw_distance_pct() override { return 100; }
+    std::int32_t lit_distance() override { return lit; }
     bool free_camera() override { return false; }
     bool modern_culling() override { return true; }
     bool whole_map_enabled() override { return false; }
@@ -154,6 +156,30 @@ SH_TEST(cell_stream_interior_window) {
     SH_CHECK(s.slot(1).ticket == kNoTicket);
     SH_CHECK(s.texture(texture_name("WALL"))->ref_count == 1);
     SH_CHECK(s.texture(texture_name("DOOR"))->ref_count == 0);
+}
+
+SH_TEST(cell_stream_lit_distance) {
+    FakeHost host;
+    host.grid_files = {{"THR0000.IPD", 100}, {"THR0100.IPD", 101}, {"THR0300.IPD", 103}};
+    host.cells = {{100, names({"A"})}, {101, names({"B"})}, {103, names({"C"})}};
+    host.textures = {{"A", 500}, {"B", 501}, {"C", 502}};
+    host.preload = true;
+    host.resident = true;
+    CellStream s;
+    s.init(host);
+    s.set_map_files(host, "THR", kNoFile, 16, true, 0, 0);
+    auto drawn = [&](const char* texture) {
+        s.update(host, mid(0), mid(0), mid(0), mid(0));
+        host.drain();
+        const PoolTexture* t = s.texture(texture_name(texture));
+        return t != nullptr && t->ref_count > 0;
+    };
+    // The next cell begins 20 m from the middle of this one, past the 16 m an exterior reaches.
+    SH_CHECK(drawn("A") && !drawn("B"));
+    host.lit = 60 * 256;
+    SH_CHECK(drawn("A") && drawn("B") && !drawn("C"));  // C begins at 100 m
+    host.lit = 0;
+    SH_CHECK(!drawn("B"));
 }
 
 SH_TEST(cell_stream_library_pages_and_missing_texture) {

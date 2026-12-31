@@ -69,6 +69,8 @@ public:
     // the pass that draws it over `dst` of the scene target as the apply would have (sharpened by `sharpness`),
     // for a frame whose resolve does not read it there. Until the next apply; applyResult() at most once.
     virtual TextureH result() const { return {}; }
+    // Makes ahead the pipelines apply() makes for a target of this format.
+    virtual void prepare(TextureFormat /*color*/) {}
     virtual Result<void> applyResult() { return Result<void>::fail("temporal: no result"); }
 };
 
