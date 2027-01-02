@@ -116,6 +116,30 @@ SH_TEST(added_collision_walls_stop_rays_from_both_sides) {
     SH_CHECK(!hit.hit);
 }
 
+SH_TEST(added_collision_walls_far_away_stop_no_ray) {
+    // Two rooms of a mod 512 m apart: the 16-bit coordinates of a cell repeat every 256 m, and the wall of one room
+    // must not stop a shot in the other.
+    const std::vector<w::AddedWall> walls{{{{m(-458), m(-262)}, {m(-458), m(-254)}}, m(-2.5)},
+                                          {{{m(56), m(-262)}, {m(56), m(-254)}}, m(-2.5)}};
+    std::vector<std::string> problems;
+    std::vector<w::AddedCell> cells = w::build_added_cells({}, walls, problems);
+    SH_CHECK(cells.size() == 2);
+    std::vector<w::RayCell> ray_cells;
+    for (w::AddedCell& c : cells) {
+        ray_cells.push_back(
+            w::RayCell{w::PlacedCell{&c.cell, c.origin_x, c.origin_z}, w::VisitLedger{&c.pass, c.marks}});
+    }
+    w::RayRequest r;
+    r.mode = w::RayMode::Solid;
+    r.enabled_groups = 0xFFFF;
+    r.from = w::Vec3{m(-457), m(-1), m(-258)};
+    r.offset = w::Vec3{m(3), 0, 0};
+    SH_CHECK(!w::trace_ray(r, ray_cells, {}).hit);
+    r.offset = w::Vec3{m(-3), 0, 0};
+    const w::RayHit hit = w::trace_ray(r, ray_cells, {});
+    SH_CHECK(hit.hit && hit.point.x == m(-458));
+}
+
 SH_TEST(added_collision_reads_mod_file) {
     std::vector<std::string> warnings;
     const auto read = sh::convert::mapdata::read_added_solids(

@@ -74,6 +74,18 @@ bool open_side(const CellCollision& cell, CellIndex floor) {
     return type == kGroundDefault || type == kGroundNothing;
 }
 
+// Whether the ray comes near the cell at all. The cell-local coordinates are 16-bit and wrap every 256 m: without this
+// a wall of a cell that far away (a mod's rooms stand all over the map at once) would stop the ray here.
+bool reaches_cell(const Ray& ray, const PlacedCell& placed) {
+    const std::int32_t size = placed.cell->square_size;
+    const std::int32_t left = placed.origin_x - size;
+    const std::int32_t front = placed.origin_z - size;
+    const std::int32_t right = placed.origin_x + size * (placed.cell->columns + 1);
+    const std::int32_t back = placed.origin_z + size * (placed.cell->rows + 1);
+    return std::max(ray.from.x, ray.to.x) >= left && std::min(ray.from.x, ray.to.x) <= right &&
+           std::max(ray.from.z, ray.to.z) >= front && std::min(ray.from.z, ray.to.z) <= back;
+}
+
 // The grid squares the ray crosses, in order, walking the major axis one square at a time (at most kMaxSquares + 1;
 // the walk checks the count only between steps).
 int collect_squares(const CellCollision& cell, const LocalRay& local, std::int16_t dx, std::int16_t dz,
@@ -391,7 +403,7 @@ RayHit trace_ray(const RayRequest& request, std::span<const RayCell> cells, std:
 
     Best best;
     for (const RayCell& rc : cells) {
-        if (rc.placed.cell == nullptr || rc.placed.cell->empty()) {
+        if (rc.placed.cell == nullptr || rc.placed.cell->empty() || !reaches_cell(ray, rc.placed)) {
             continue;
         }
         const CellCollision& cell = *rc.placed.cell;
